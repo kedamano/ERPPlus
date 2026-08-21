@@ -27,7 +27,7 @@ describe('认证模块', () => {
       expect(res.body).toHaveProperty('token');
       expect(res.body).toHaveProperty('user');
       expect(res.body.user).toHaveProperty('username', 'admin');
-      expect(res.body.user).toHaveProperty('role');
+      expect(res.body.user).toHaveProperty('role_name');
       
       // 验证 token 有效性
       const decoded = jwt.verify(res.body.token, process.env.JWT_SECRET);
@@ -89,7 +89,7 @@ describe('认证模块', () => {
 
       expect(res.status).toBe(200);
       expect(res.body).toHaveProperty('username', 'admin');
-      expect(res.body).toHaveProperty('role');
+      expect(res.body).toHaveProperty('role_name');
     });
 
     it('应该拒绝无 token 的请求', async () => {
@@ -108,7 +108,7 @@ describe('认证模块', () => {
     });
   });
 
-  describe('POST /api/auth/logout', () => {
+  describe('POST /api/auth/change-password', () => {
     let authToken;
 
     beforeAll(async () => {
@@ -118,18 +118,20 @@ describe('认证模块', () => {
       authToken = loginRes.body.token;
     });
 
-    it('应该成功登出', async () => {
+    it('应该拒绝不匹配的当前密码', async () => {
       const res = await request(app)
-        .post('/api/auth/logout')
-        .set('Authorization', `Bearer ${authToken}`);
+        .post('/api/auth/change-password')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ oldPassword: 'wrong', newPassword: 'NewPass123' });
 
-      expect(res.status).toBe(200);
-      expect(res.body).toHaveProperty('message');
+      expect(res.status).toBe(400);
+      expect(res.body).toHaveProperty('error');
     });
 
-    it('应该拒绝未认证的登出请求', async () => {
+    it('应该拒绝未认证的请求', async () => {
       const res = await request(app)
-        .post('/api/auth/logout');
+        .post('/api/auth/change-password')
+        .send({ oldPassword: 'Admin@123', newPassword: 'NewPass123' });
 
       expect(res.status).toBe(401);
     });

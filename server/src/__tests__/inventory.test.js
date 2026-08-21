@@ -1,0 +1,192 @@
+/**
+ * 供应链模块单元测试
+ * TDD 覆盖：供应商 / 产品 / 采购订单 / 库存统计
+ */
+const request = require('supertest');
+
+process.env.JWT_SECRET = 'test-jwt-secret-key-at-least-32-characters-long';
+
+const app = require('../index');
+
+describe('供应链模块', () => {
+  let authToken;
+
+  beforeAll(async () => {
+    const loginRes = await request(app)
+      .post('/api/auth/login')
+      .send({ username: 'admin', password: 'Admin@123' });
+    authToken = loginRes.body.token;
+  });
+
+  describe('供应商管理', () => {
+    it('GET /api/inventory/suppliers 应该返回供应商列表', async () => {
+      const res = await request(app).get('/api/inventory/suppliers').set('Authorization', `Bearer ${authToken}`);
+      expect(res.status).toBe(200);
+      expect(res.body).toHaveProperty('data');
+      expect(res.body).toHaveProperty('total');
+    });
+
+    it('POST /api/inventory/suppliers 应该创建供应商', async () => {
+      const res = await request(app)
+        .post('/api/inventory/suppliers')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ name: '测试供应商_' + Date.now(), contact_person: '张三', contact_phone: '13800000001' });
+      expect(res.status).toBe(200);
+      expect(res.body).toHaveProperty('id');
+    });
+
+    it('POST /api/inventory/suppliers 应该验证必填字段', async () => {
+      const res = await request(app)
+        .post('/api/inventory/suppliers')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ contact_person: '无名称' });
+      expect(res.status).toBe(400);
+    });
+
+    it('PUT /api/inventory/suppliers/:id 应该更新供应商', async () => {
+      const createRes = await request(app)
+        .post('/api/inventory/suppliers')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ name: '待更新供应商_' + Date.now() });
+      const id = createRes.body.id;
+      const res = await request(app)
+        .put('/api/inventory/suppliers/' + id)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ name: '已更新供应商' });
+      expect(res.status).toBe(200);
+    });
+
+    it('DELETE /api/inventory/suppliers/:id 应该删除供应商', async () => {
+      const createRes = await request(app)
+        .post('/api/inventory/suppliers')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ name: '待删除供应商_' + Date.now() });
+      const id = createRes.body.id;
+      const res = await request(app).delete('/api/inventory/suppliers/' + id).set('Authorization', `Bearer ${authToken}`);
+      expect(res.status).toBe(200);
+    });
+  });
+
+  describe('产品管理', () => {
+    let supplierId;
+    beforeAll(async () => {
+      const res = await request(app)
+        .post('/api/inventory/suppliers')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ name: '产品关联供应商_' + Date.now() });
+      supplierId = res.body.id;
+    });
+
+    it('GET /api/inventory/products 应该返回产品列表', async () => {
+      const res = await request(app).get('/api/inventory/products').set('Authorization', `Bearer ${authToken}`);
+      expect(res.status).toBe(200);
+      expect(res.body).toHaveProperty('data');
+    });
+
+    it('GET /api/inventory/products?low_stock=1 应该返回低库存产品', async () => {
+      const res = await request(app).get('/api/inventory/products?low_stock=1').set('Authorization', `Bearer ${authToken}`);
+      expect(res.status).toBe(200);
+    });
+
+    it('POST /api/inventory/products 应该创建产品', async () => {
+      const res = await request(app)
+        .post('/api/inventory/products')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ code: 'P' + Date.now(), name: '测试产品_' + Date.now(), category: '电子', supplier_id: supplierId });
+      expect(res.status).toBe(200);
+      expect(res.body).toHaveProperty('id');
+    });
+
+    it('POST /api/inventory/products 应该验证必填字段', async () => {
+      const res = await request(app)
+        .post('/api/inventory/products')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ name: '无编码' });
+      expect(res.status).toBe(400);
+    });
+
+    it('PUT /api/inventory/products/:id 应该更新产品', async () => {
+      const createRes = await request(app)
+        .post('/api/inventory/products')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ code: 'P' + Date.now(), name: '待更新产品_' + Date.now() });
+      const id = createRes.body.id;
+      const res = await request(app)
+        .put('/api/inventory/products/' + id)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ name: '已更新产品' });
+      expect(res.status).toBe(200);
+    });
+  });
+
+  describe('采购订单', () => {
+    let supplierId;
+    let productId;
+    beforeAll(async () => {
+      const sRes = await request(app)
+        .post('/api/inventory/suppliers')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ name: '订单供应商_' + Date.now() });
+      supplierId = sRes.body.id;
+      const pRes = await request(app)
+        .post('/api/inventory/products')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ code: 'P' + Date.now(), name: '订单产品_' + Date.now(), supplier_id: supplierId });
+      productId = pRes.body.id;
+    });
+
+    it('GET /api/inventory/purchase-orders 应该返回采购订单列表', async () => {
+      const res = await request(app).get('/api/inventory/purchase-orders').set('Authorization', `Bearer ${authToken}`);
+      expect(res.status).toBe(200);
+      expect(res.body).toHaveProperty('data');
+    });
+
+    it('POST /api/inventory/purchase-orders 应该创建采购订单', async () => {
+      const res = await request(app)
+        .post('/api/inventory/purchase-orders')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({
+          supplier_id: supplierId,
+          items: [{ product_id: productId, quantity: 5, unit_price: 100 }],
+        });
+      expect(res.status).toBe(200);
+      expect(res.body).toHaveProperty('id');
+      expect(res.body).toHaveProperty('order_no');
+    });
+
+    it('PUT /api/inventory/purchase-orders/:id/status received 应该增加库存', async () => {
+      const createRes = await request(app)
+        .post('/api/inventory/purchase-orders')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({
+          supplier_id: supplierId,
+          items: [{ product_id: productId, quantity: 3, unit_price: 50 }],
+        });
+      const id = createRes.body.id;
+      const res = await request(app)
+        .put('/api/inventory/purchase-orders/' + id + '/status')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ status: 'received' });
+      expect(res.status).toBe(200);
+    });
+  });
+
+  describe('库存统计', () => {
+    it('GET /api/inventory/inventory/stats 应该返回库存统计数据', async () => {
+      const res = await request(app).get('/api/inventory/inventory/stats').set('Authorization', `Bearer ${authToken}`);
+      expect(res.status).toBe(200);
+      expect(res.body).toHaveProperty('totalProducts');
+      expect(res.body).toHaveProperty('lowStock');
+      expect(res.body).toHaveProperty('totalValue');
+      expect(res.body).toHaveProperty('categoryStats');
+      expect(res.body).toHaveProperty('recentTx');
+    });
+  });
+
+  describe('认证', () => {
+    it('GET /api/inventory/products 应该拒绝未认证请求', async () => {
+      const res = await request(app).get('/api/inventory/products');
+      expect(res.status).toBe(401);
+    });
+  });
+});

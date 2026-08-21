@@ -1,0 +1,75 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { render, screen, fireEvent } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import Layout from '@/components/Layout'
+import { AuthContext, ThemeContext } from '@/App'
+
+vi.mock('@/utils/api', () => ({
+  default: {
+    get: vi.fn(() => Promise.resolve({ notifications: [] })),
+    post: vi.fn(), put: vi.fn(), delete: vi.fn(), patch: vi.fn(),
+    interceptors: { request: { use: vi.fn() }, response: { use: vi.fn() } },
+  }
+}))
+
+function renderLayout(overrides = {}) {
+  const user = overrides.user || { username: 'admin', permissions: '["*"]' }
+  const defaultCtx = { user, login: vi.fn(), logout: overrides.logout || vi.fn() }
+  const themeCtx = { theme: 'light', toggleTheme: vi.fn() }
+  return {
+    ...render(
+      <ThemeContext.Provider value={themeCtx}>
+        <AuthContext.Provider value={defaultCtx}>
+          <MemoryRouter>
+            <Layout>
+              <div data-testid="child-content">Page Content</div>
+            </Layout>
+          </MemoryRouter>
+        </AuthContext.Provider>
+      </ThemeContext.Provider>
+    ),
+    ctx: defaultCtx,
+  }
+}
+
+describe('Layout component', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it(' renders children content ', () => {
+    renderLayout()
+    expect(screen.getByTestId('child-content')).toBeInTheDocument()
+  })
+
+  it(' renders navigation groups ', () => {
+    renderLayout()
+    expect(screen.getByText('核心模块')).toBeInTheDocument()
+    expect(screen.getByText('智能助手')).toBeInTheDocument()
+  })
+
+  it(' renders all module links for super admin ', () => {
+    renderLayout({ user: { permissions: '["*"]' } })
+    expect(screen.getAllByText('工作台').length).toBeGreaterThan(0)
+    expect(screen.getByText('人力资源')).toBeInTheDocument()
+    expect(screen.getByText('客户关系')).toBeInTheDocument()
+    expect(screen.getByText('供应链')).toBeInTheDocument()
+    expect(screen.getByText('财务管理')).toBeInTheDocument()
+  })
+
+  it(' hides links when user lacks permission ', () => {
+    renderLayout({ user: { permissions: '["dashboard"]' } })
+    expect(screen.queryByText('人力资源')).not.toBeInTheDocument()
+    expect(screen.queryByText('客户关系')).not.toBeInTheDocument()
+  })
+
+  it(' shows user name in header ', () => {
+    renderLayout({ user: { username: 'testuser', permissions: '["*"]' } })
+    expect(screen.getByText('testuser')).toBeInTheDocument()
+  })
+
+  it(' calls logout on button click ', async () => {
+    const logout = vi.fn()
+    renderLayout({ logout })
+    fireEvent.click(screen.getByRole('button', { name: /退出/ }))
+    expect(logout).toHaveBeenCalled()
+  })
+})

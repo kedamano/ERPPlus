@@ -86,18 +86,20 @@ app.use((req, res) => {
   res.status(404).json({ error: '接口不存在' });
 });
 
-// 启动
+// 启动（仅在直接运行时启动服务器，被 require 时由调用方控制）
 initDatabase();
 migratePermissions();
 migrateDatabase();
 seedDatabase();
 
-app.listen(PORT, () => {
-  logger.info(`ERP后端服务启动成功`, { port: PORT, env: process.env.NODE_ENV || 'development' });
-  console.log(`\n🚀 ERP后端服务启动成功！`);
-  console.log(`📡 服务地址: http://localhost:${PORT}`);
-  console.log(`📚 API文档: http://localhost:${PORT}/api-docs`);
-  console.log(`🔒 登录账号: admin / Admin@123\n`);
-});
+if (require.main === module) {
+  app.listen(PORT, () => {
+    logger.info(`ERP后端服务启动成功`, { port: PORT, env: process.env.NODE_ENV || 'development' });
+    console.log(`\n🚀 ERP后端服务启动成功！`);
+    console.log(`📡 服务地址: http://localhost:${PORT}`);
+    console.log(`📚 API文档: http://localhost:${PORT}/api-docs`);
+    console.log(`🔒 登录账号: admin / Admin@123\n`);
+  });
+}
 
 module.exports = app;
