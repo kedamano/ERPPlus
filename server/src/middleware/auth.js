@@ -56,4 +56,22 @@ function optionalAuth(req, res, next) {
   next();
 }
 
-module.exports = { authenticate, optionalAuth, JWT_SECRET };
+function parsePermissions(value) {
+  try {
+    const permissions = typeof value === 'string' ? JSON.parse(value) : value;
+    return Array.isArray(permissions) ? permissions.filter(item => typeof item === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+function requirePermission(permission) {
+  return (req, res, next) => {
+    const permissions = parsePermissions(req.user?.permissions);
+    const allowed = permissions.some(item => item === '*' || item === permission || item === `${permission}.*`);
+    if (!allowed) return res.status(403).json({ error: '无权访问此模块' });
+    next();
+  };
+}
+
+module.exports = { authenticate, optionalAuth, parsePermissions, requirePermission, JWT_SECRET };

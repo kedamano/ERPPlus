@@ -6,7 +6,7 @@ const request = require('supertest');
 
 process.env.JWT_SECRET = 'test-jwt-secret-key-at-least-32-characters-long';
 
-const app = require('../index');
+const app = require('../app');
 
 describe('项目管理模块', () => {
   let authToken;

@@ -1,0 +1,42 @@
+/* Layout 布局样式 - 补充组件内样式 */
+
+/* 头部用户下拉菜单触发按鈕 */
+.user-dropdown-trigger {
+  display: flex; align-items: center; gap: 8; padding: 6px 12px 6px 6px;
+  border-radius: 20px; border: none; background: var(--bg-hover);
+  cursor: pointer; transition: background .15s;
+}
+.user-dropdown-trigger:hover { background: var(--border); }
+
+/* 用户头像 */
+.user-menu-avatar {
+  width: 32px; height: 32px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  color: white; font-size: 13px; font-weight: 700;
+  background: linear-gradient(135deg, #2563eb, #3b82f6);
+}
+
+/* 用户名称 */
+.user-menu-name {
+  font-size: 13px; font-weight: 500; color: var(--text);
+  max-width: 80px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+
+/* 下拉菜单容器 */
+.user-dropdown-menu {
+  position: absolute; top: calc(100% + 8px); right: 0; min-width: 180px;
+  background: var(--bg-card); border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(0,0,0,.12);
+  border: 1px solid var(--border); z-index: 100; overflow: hidden;
+}
+.user-dropdown-menu.show { display: block; }
+
+/* 下拉菜单项 */
+.dropdown-item {
+  display: flex; align-items: center; gap: 10; padding: 10px 16px;
+  font-size: 13px; color: var(--text); text-decoration: none;
+  transition: background .15s; background: none; border: none;
+  width: 100%; cursor: pointer;
+}
+.dropdown-item:hover { background: var(--bg-hover); }
+.dropdown-item i { width: 16px; }

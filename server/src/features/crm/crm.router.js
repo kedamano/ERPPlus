@@ -1,12 +1,13 @@
 const express = require('express');
 const { getDb } = require('../../database/db');
-const { authenticate } = require('../../middleware/auth');
+const { authenticate, requirePermission } = require('../../middleware/auth');
 const { v4: uuidv4 } = require('uuid');
 const { parsePagination, paginate } = require('../../middleware/pagination');
 const { paginationValidation, customerValidation, leadValidation, serviceValidation } = require('../../middleware/validation');
+const { auditLog } = require('../../middleware/audit');
 
 const router = express.Router();
-router.use(authenticate);
+router.use(authenticate, requirePermission('crm'));
 
 // 客户列表
 router.get('/customers', paginationValidation, (req, res) => {
@@ -29,7 +30,7 @@ router.get('/customers', paginationValidation, (req, res) => {
 });
 
 // 新增客户
-router.post('/customers', customerValidation.create, (req, res) => {
+router.post('/customers', auditLog('crm', 'create_customer'), customerValidation.create, (req, res) => {
   const db = getDb();
   const d = req.body;
   const id = uuidv4();
@@ -41,7 +42,7 @@ router.post('/customers', customerValidation.create, (req, res) => {
 });
 
 // 更新客户
-router.put('/customers/:id', customerValidation.update, (req, res) => {
+router.put('/customers/:id', auditLog('crm', 'update_customer', { getTargetId: (req) => req.params.id }), customerValidation.update, (req, res) => {
   const db = getDb();
   const d = req.body;
   db.prepare(`UPDATE customers SET name=?, type=?, industry=?, contact_person=?, contact_phone=?, contact_email=?, city=?, province=?, credit_level=?, status=?, annual_value=?, updated_at=datetime('now') WHERE id=?`
@@ -149,7 +150,7 @@ router.put('/service/:id', serviceValidation.update, (req, res) => {
 });
 
 // 删除服务请求
-router.delete('/service/:id', (req, res) => {
+router.delete('/service/:id', auditLog('crm', 'delete_service_request', { getTargetId: (req) => req.params.id }), (req, res) => {
   const db = getDb();
   db.prepare('DELETE FROM service_requests WHERE id = ?').run(req.params.id);
   res.json({ message: '删除成功' });
@@ -170,19 +171,21 @@ router.patch('/service/:id/status', serviceValidation.updateStatus, (req, res) =
 
 // CRM统计
 router.get('/stats', (req, res) => {
-  const db = getDb();
-  const totalCustomers = db.prepare("SELECT COUNT(*) as cnt FROM customers WHERE status='active'").get().cnt;
-  const totalLeadValue = db.prepare("SELECT SUM(amount) as total FROM sales_leads WHERE stage NOT IN ('lost')").get().total || 0;
-  const wonDeals = db.prepare("SELECT COUNT(*) as cnt, SUM(amount) as total FROM sales_leads WHERE stage='won'").get();
-  const openService = db.prepare("SELECT COUNT(*) as cnt FROM service_requests WHERE status='open'").get().cnt;
-  const stageStats = db.prepare(`SELECT stage, COUNT(*) as count, SUM(amount) as amount FROM sales_leads GROUP BY stage`).all();
-  const topCustomers = db.prepare(`SELECT name, annual_value, credit_level FROM customers ORDER BY annual_value DESC LIMIT 5`).all();
-  const monthlyLeads = db.prepare(`
-    SELECT strftime('%m', created_at) as month, COUNT(*) as count, SUM(amount) as amount
-    FROM sales_leads WHERE created_at >= date('now', '-6 months')
-    GROUP BY strftime('%Y-%m', created_at) ORDER BY month
-  `).all();
-  res.json({ totalCustomers, totalLeadValue, wonDeals, openService, stageStats, topCustomers, monthlyLeads });
+  try {
+    const db = getDb();
+    const totalCustomers = db.prepare("SELECT COUNT(*) as cnt FROM customers WHERE status='active'").get().cnt;
+    const totalLeadValue = db.prepare("SELECT SUM(amount) as total FROM sales_leads WHERE stage NOT IN ('lost')").get().total || 0;
+    const wonDeals = db.prepare("SELECT COUNT(*) as cnt, SUM(amount) as total FROM sales_leads WHERE stage='won'").get();
+    const openService = db.prepare("SELECT COUNT(*) as cnt FROM service_requests WHERE status='open'").get().cnt;
+    const stageStats = db.prepare(`SELECT stage, COUNT(*) as count, SUM(amount) as amount FROM sales_leads GROUP BY stage`).all();
+    const topCustomers = db.prepare(`SELECT name, annual_value, credit_level FROM customers ORDER BY annual_value DESC LIMIT 5`).all();
+    const monthlyLeads = db.prepare(`
+      SELECT strftime('%m', created_at) as month, COUNT(*) as count, SUM(amount) as amount
+      FROM sales_leads WHERE created_at >= date('now', '-6 months')
+      GROUP BY strftime('%Y-%m', created_at) ORDER BY month
+    `).all();
+    res.json({ totalCustomers, totalLeadValue, wonDeals, openService, stageStats, topCustomers, monthlyLeads });
+  } catch (e) { res.status(500).json({ error: '获取CRM统计失败: ' + e.message }); }
 });
 
 module.exports = router;

@@ -2,11 +2,12 @@ const express = require('express');
 const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
-const { authenticate } = require('../../middleware/auth');
+const { authenticate, requirePermission } = require('../../middleware/auth');
 const { getDb } = require('../../database/db');
 
 function createAIRouter() {
   const router = express.Router();
+  router.use(authenticate, requirePermission('ai'));
 
   // 文件上传配置
   const uploadsDir = path.join(__dirname, '../../../uploads/ai');

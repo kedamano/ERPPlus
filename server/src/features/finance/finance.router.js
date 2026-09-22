@@ -1,11 +1,12 @@
 const express = require('express');
 const { getDb } = require('../../database/db');
-const { authenticate } = require('../../middleware/auth');
+const { authenticate, requirePermission } = require('../../middleware/auth');
 const { v4: uuidv4 } = require('uuid');
 const { parsePagination, paginate } = require('../../middleware/pagination');
+const { auditLog } = require('../../middleware/audit');
 
 const router = express.Router();
-router.use(authenticate);
+router.use(authenticate, requirePermission('finance'));
 
 // 科目列表
 router.get('/accounts', (req, res) => {
@@ -16,34 +17,53 @@ router.get('/accounts', (req, res) => {
 
 // 凭证列表
 router.get('/vouchers', (req, res) => {
-  const db = getDb();
-  const { page, limit, offset } = parsePagination(req.query);
-  const { status = '', date_from = '', date_to = '' } = req.query;
-  let where = 'WHERE 1=1';
-  const params = [];
-  if (status) { where += ' AND v.status = ?'; params.push(status); }
-  if (date_from) { where += ' AND v.date >= ?'; params.push(date_from); }
-  if (date_to) { where += ' AND v.date <= ?'; params.push(date_to); }
+  try {
+    const db = getDb();
+    const { page, limit, offset } = parsePagination(req.query);
+    const { status = '', date_from = '', date_to = '' } = req.query;
+    let where = 'WHERE 1=1';
+    const params = [];
+    if (status) { where += ' AND v.status = ?'; params.push(status); }
+    if (date_from) { where += ' AND v.date >= ?'; params.push(date_from); }
+    if (date_to) { where += ' AND v.date <= ?'; params.push(date_to); }
 
-  const total = db.prepare(`SELECT COUNT(*) as cnt FROM vouchers v ${where}`).get(...params).cnt;
-  const vouchers = db.prepare(`
-    SELECT v.*, u.full_name as creator_name FROM vouchers v
-    LEFT JOIN users u ON v.created_by = u.id
-    ${where} ORDER BY v.date DESC, v.voucher_no DESC LIMIT ? OFFSET ?
-  `).all(...params, limit, offset);
+    const total = db.prepare(`SELECT COUNT(*) as cnt FROM vouchers v ${where}`).get(...params).cnt;
 
-  const result = vouchers.map(v => {
-    const items = db.prepare(`
-      SELECT vi.*, a.name as account_name, a.code as account_code FROM voucher_items vi
-      JOIN accounts a ON vi.account_id = a.id WHERE vi.voucher_id = ?
-    `).all(v.id);
-    return { ...v, items };
-  });
-  res.json(paginate(result, total, page, limit));
+    // 一次性查询凭证 + 明细（避免 N+1 查询问题）
+    const rows = db.prepare(`
+      SELECT v.*, u.full_name as creator_name,
+             COALESCE(json_group_array(
+               json_object(
+                 'id', vi.id,
+                 'account_id', vi.account_id,
+                 'description', vi.description,
+                 'debit', vi.debit,
+                 'credit', vi.credit,
+                 'account_name', a.name,
+                 'account_code', a.code
+               )
+             ), '[]') as items_json
+      FROM vouchers v
+      LEFT JOIN users u ON v.created_by = u.id
+      LEFT JOIN voucher_items vi ON vi.voucher_id = v.id
+      LEFT JOIN accounts a ON vi.account_id = a.id
+      ${where}
+      GROUP BY v.id
+      ORDER BY v.date DESC, v.voucher_no DESC
+      LIMIT ? OFFSET ?
+    `).all(...params, limit, offset);
+
+    const result = rows.map(v => ({
+      ...v,
+      items: JSON.parse(v.items_json).filter(item => item.id !== null)
+    }));
+
+    res.json(paginate(result, total, page, limit));
+  } catch (e) { res.status(500).json({ error: '获取凭证列表失败: ' + e.message }); }
 });
 
 // 新增凭证
-router.post('/vouchers', (req, res) => {
+router.post('/vouchers', auditLog('finance', 'create_voucher'), (req, res) => {
   try {
     const db = getDb();
     const d = req.body;
@@ -97,7 +117,7 @@ router.get('/invoices', (req, res) => {
 });
 
 // 新增发票
-router.post('/invoices', (req, res) => {
+router.post('/invoices', auditLog('finance', 'create_invoice'), (req, res) => {
   const db = getDb();
   const d = req.body;
   const id = uuidv4();
@@ -112,15 +132,21 @@ router.post('/invoices', (req, res) => {
 
 // 发票付款
 router.patch('/invoices/:id/pay', (req, res) => {
-  const db = getDb();
-  const { amount } = req.body;
-  const inv = db.prepare('SELECT * FROM invoices WHERE id = ?').get(req.params.id);
-  if (!inv) return res.status(404).json({ error: '发票不存在' });
-  const payAmt = amount || (inv.total - inv.paid_amount);
-  const newPaid = inv.paid_amount + payAmt;
-  const newStatus = newPaid >= inv.total ? 'paid' : 'partial';
-  db.prepare('UPDATE invoices SET paid_amount=?, status=?, updated_at=datetime(\'now\') WHERE id=?').run(newPaid, newStatus, req.params.id);
-  res.json({ message: newStatus === 'paid' ? '已全部付清' : '部分付款成功', paid_amount: newPaid, status: newStatus });
+  try {
+    const db = getDb();
+    const { amount } = req.body;
+    const inv = db.prepare('SELECT * FROM invoices WHERE id = ?').get(req.params.id);
+    if (!inv) return res.status(404).json({ error: '发票不存在' });
+    if (inv.status === 'paid') return res.status(400).json({ error: '该发票已全部付清，无需重复付款' });
+    if (amount <= 0) return res.status(400).json({ error: '付款金额必须大于0' });
+    const remaining = inv.total - inv.paid_amount;
+    const payAmt = amount || remaining;
+    if (payAmt > remaining) return res.status(400).json({ error: `付款金额不能超过未付金额 ¥${remaining}` });
+    const newPaid = inv.paid_amount + payAmt;
+    const newStatus = newPaid >= inv.total ? 'paid' : 'partial';
+    db.prepare('UPDATE invoices SET paid_amount=?, status=?, updated_at=datetime(\'now\') WHERE id=?').run(newPaid, newStatus, req.params.id);
+    res.json({ message: newStatus === 'paid' ? '已全部付清' : '部分付款成功', paid_amount: newPaid, status: newStatus });
+  } catch (e) { res.status(500).json({ error: '付款处理失败: ' + e.message }); }
 });
 
 // 删除发票
@@ -134,25 +160,27 @@ router.delete('/invoices/:id', (req, res) => {
 
 // 财务统计
 router.get('/stats', (req, res) => {
-  const db = getDb();
-  const cashBalance = db.prepare("SELECT balance FROM accounts WHERE code = '1001'").get()?.balance || 0;
-  const bankBalance = db.prepare("SELECT balance FROM accounts WHERE code = '1002'").get()?.balance || 0;
-  const receivables = db.prepare("SELECT SUM(total - paid_amount) as amt FROM invoices WHERE type='receivable' AND status!='paid'").get()?.amt || 0;
-  const payables = db.prepare("SELECT SUM(total - paid_amount) as amt FROM invoices WHERE type='payable' AND status!='paid'").get()?.amt || 0;
-  const overdueReceivables = db.prepare("SELECT COUNT(*) as cnt FROM invoices WHERE type='receivable' AND due_date < date('now') AND status != 'paid'").get().cnt;
-  const monthlyIncome = db.prepare(`
-    SELECT strftime('%Y-%m', created_at) as month, SUM(amount) as total
-    FROM invoices WHERE type='receivable' AND created_at >= date('now', '-6 months')
-    GROUP BY strftime('%Y-%m', created_at) ORDER BY month
-  `).all();
-  const monthlyExpense = db.prepare(`
-    SELECT strftime('%Y-%m', created_at) as month, SUM(amount) as total
-    FROM invoices WHERE type='payable' AND created_at >= date('now', '-6 months')
-    GROUP BY strftime('%Y-%m', created_at) ORDER BY month
-  `).all();
-  res.json({ cashBalance, bankBalance, receivables, payables, overdueReceivables, monthlyIncome, monthlyExpense,
-    totalAssets: cashBalance + bankBalance + receivables,
-    taxPayable: db.prepare("SELECT balance FROM accounts WHERE code='2221'").get()?.balance || 0 });
+  try {
+    const db = getDb();
+    const cashBalance = db.prepare("SELECT balance FROM accounts WHERE code = '1001'").get()?.balance || 0;
+    const bankBalance = db.prepare("SELECT balance FROM accounts WHERE code = '1002'").get()?.balance || 0;
+    const receivables = db.prepare("SELECT SUM(total - paid_amount) as amt FROM invoices WHERE type='receivable' AND status!='paid'").get()?.amt || 0;
+    const payables = db.prepare("SELECT SUM(total - paid_amount) as amt FROM invoices WHERE type='payable' AND status!='paid'").get()?.amt || 0;
+    const overdueReceivables = db.prepare("SELECT COUNT(*) as cnt FROM invoices WHERE type='receivable' AND due_date < date('now') AND status != 'paid'").get().cnt;
+    const monthlyIncome = db.prepare(`
+      SELECT strftime('%Y-%m', created_at) as month, SUM(amount) as total
+      FROM invoices WHERE type='receivable' AND created_at >= date('now', '-6 months')
+      GROUP BY strftime('%Y-%m', created_at) ORDER BY month
+    `).all();
+    const monthlyExpense = db.prepare(`
+      SELECT strftime('%Y-%m', created_at) as month, SUM(amount) as total
+      FROM invoices WHERE type='payable' AND created_at >= date('now', '-6 months')
+      GROUP BY strftime('%Y-%m', created_at) ORDER BY month
+    `).all();
+    res.json({ cashBalance, bankBalance, receivables, payables, overdueReceivables, monthlyIncome, monthlyExpense,
+      totalAssets: cashBalance + bankBalance + receivables,
+      taxPayable: db.prepare("SELECT balance FROM accounts WHERE code='2221'").get()?.balance || 0 });
+  } catch (e) { res.status(500).json({ error: '获取财务统计失败: ' + e.message }); }
 });
 
 module.exports = router;

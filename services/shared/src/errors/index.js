@@ -1,0 +1,97 @@
+/**
+ * 错误码体系 — 参照 yudao-cloud 的分段编号设计
+ * 格式：1-XXX-YYY-ZZZ
+ *   XXX = 模块编号 (001=通用, 002=认证, 003=系统, 004=HR, 005=CRM, 006=供应链, 007=财务, 008=项目)
+ *   YYY = 子模块/类型
+ *   ZZZ = 具体错误
+ */
+
+class AppError extends Error {
+  constructor(code, message, status = 500) {
+    super(message)
+    this.name = 'AppError'
+    this.code = code
+    this.status = status
+  }
+}
+
+// ========== 通用错误 1-001-000-000 ==========
+const COMMON = {
+  SUCCESS: { code: 0, message: 'OK' },
+  INVALID_PARAM: new AppError(10010000001, '请求参数不正确', 400),
+  UNAUTHORIZED: new AppError(10010000002, '未登录或登录已过期', 401),
+  FORBIDDEN: new AppError(10010000003, '无权访问', 403),
+  NOT_FOUND: new AppError(10010000004, '资源不存在', 404),
+  SERVER_ERROR: new AppError(10010000005, '服务器内部错误', 500),
+}
+
+// ========== 认证模块 1-002-000-000 ==========
+const AUTH = {
+  LOGIN_BAD_CREDENTIALS: new AppError(10020000001, '登录失败，账号密码不正确', 401),
+  LOGIN_USER_DISABLED: new AppError(10020000002, '登录失败，账号被禁用', 401),
+  TOKEN_EXPIRED: new AppError(10020000003, '令牌已过期或无效', 401),
+  PERMISSION_DENIED: new AppError(10020000004, '无权访问此模块', 403),
+  USER_NOT_EXISTS: new AppError(10020000005, '用户不存在', 404),
+  OLD_PASSWORD_ERROR: new AppError(10020000006, '原密码不正确', 400),
+}
+
+// ========== 系统模块 1-003-000-000 ==========
+const SYSTEM = {
+  USER_NOT_EXISTS: new AppError(1003001000, '用户不存在', 404),
+  USER_EMAIL_USED: new AppError(1003001001, '邮箱已被使用', 400),
+  ROLE_NOT_EXISTS: new AppError(1003002000, '角色不存在', 404),
+  DEPT_NOT_EXISTS: new AppError(1003003000, '部门不存在', 404),
+  CONFIG_KEY_EXISTS: new AppError(1003004000, '配置键已存在', 400),
+  ANNOUNCEMENT_NOT_EXISTS: new AppError(1003005000, '公告不存在', 404),
+}
+
+// ========== HR 模块 1-004-000-000 ==========
+const HR = {
+  EMPLOYEE_NOT_EXISTS: new AppError(1004001000, '员工不存在', 404),
+  JOB_POSTING_NOT_EXISTS: new AppError(1004002000, '招聘职位不存在', 404),
+  CANDIDATE_NOT_EXISTS: new AppError(1004003000, '候选人不存在', 404),
+  REVIEW_NOT_EXISTS: new AppError(1004004000, '考核记录不存在', 404),
+}
+
+// ========== CRM 模块 1-005-000-000 ==========
+const CRM = {
+  CUSTOMER_NOT_EXISTS: new AppError(1005001000, '客户不存在', 404),
+  LEAD_NOT_EXISTS: new AppError(1005002000, '销售线索不存在', 404),
+  SERVICE_REQUEST_NOT_EXISTS: new AppError(1005003000, '服务工单不存在', 404),
+}
+
+// ========== 供应链模块 1-006-000-000 ==========
+const INVENTORY = {
+  PRODUCT_NOT_EXISTS: new AppError(1006001000, '产品不存在', 404),
+  PRODUCT_CODE_EXISTS: new AppError(1006001001, '产品编码已存在', 400),
+  SUPPLIER_NOT_EXISTS: new AppError(1006002000, '供应商不存在', 404),
+  PURCHASE_ORDER_NOT_EXISTS: new AppError(1006003000, '采购订单不存在', 404),
+  INSUFFICIENT_STOCK: new AppError(1006004000, '库存不足', 400),
+}
+
+// ========== 财务模块 1-007-000-000 ==========
+const FINANCE = {
+  ACCOUNT_NOT_EXISTS: new AppError(1007001000, '科目不存在', 404),
+  ACCOUNT_CODE_EXISTS: new AppError(1007001001, '科目编码已存在', 400),
+  VOUCHER_NOT_EXISTS: new AppError(1007002000, '凭证不存在', 404),
+  VOUCHER_NOT_BALANCED: new AppError(1007002001, '借贷方金额不平衡', 400),
+  INVOICE_NOT_EXISTS: new AppError(1007003000, '发票不存在', 404),
+}
+
+// ========== 项目模块 1-008-000-000 ==========
+const PROJECT = {
+  PROJECT_NOT_EXISTS: new AppError(1008001000, '项目不存在', 404),
+  TASK_NOT_EXISTS: new AppError(1008002000, '任务不存在', 404),
+}
+
+module.exports = {
+  AppError,
+  COMMON,
+  AUTH,
+  SYSTEM,
+  HR,
+  CRM,
+  INVENTORY,
+  FINANCE,
+  PROJECT,
+}

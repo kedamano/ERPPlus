@@ -7,7 +7,7 @@ const jwt = require('jsonwebtoken');
 // 在加载应用前设置环境变量
 process.env.JWT_SECRET = 'test-jwt-secret-key-at-least-32-characters-long';
 
-const app = require('../index');
+const app = require('../app');
 const { getDb } = require('../database/db');
 
 describe('认证模块', () => {

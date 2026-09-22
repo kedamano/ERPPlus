@@ -14,15 +14,23 @@ process.env.DB_PATH = path.join(__dirname, '../../data/test.db');
 // 全局测试超时
 jest.setTimeout(30000);
 
+const { bootstrapDatabase } = require('../bootstrap');
+const { closeDb } = require('../database/db');
+
+beforeAll(() => {
+  bootstrapDatabase();
+});
+
 // 测试完成后清理
 afterAll(async () => {
+  closeDb();
   // 清理测试数据库
   const fs = require('fs');
-  try {
-    if (fs.existsSync(process.env.DB_PATH)) {
-      fs.unlinkSync(process.env.DB_PATH);
+  for (const suffix of ['', '-wal', '-shm']) {
+    try {
+      fs.rmSync(process.env.DB_PATH + suffix, { force: true });
+    } catch (err) {
+      // 忽略清理错误
     }
-  } catch (err) {
-    // 忽略清理错误
   }
 });

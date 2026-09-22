@@ -1,0 +1,54 @@
+/* 通用页面样式 - Profile/Announcements/SystemLogs/SystemConfigs 等 */
+
+/* 左侧导航卡片 */
+.side-nav-card { padding: 8px !important; height: fit-content; }
+.side-nav-item {
+  display: flex; align-items: center; width: 100%; padding: 12px 16px;
+  border: none; border-radius: 8px; cursor: pointer; font-size: 14px;
+  transition: all .15s; background: transparent; color: #475569;
+}
+.side-nav-item:hover { background: var(--bg-hover); }
+.side-nav-item.active { background: #eff6ff; color: #2563eb; font-weight: 600; }
+.side-nav-item i { width: 20px; margin-right: 10px; }
+
+/* 信息卡片 */
+.info-card {
+  padding: 16px; background: #f8fafc; border-radius: 10px;
+}
+.info-card-label { font-size: 12px; color: #94a3b8; margin-bottom: 4px; }
+.info-card-value { font-weight: 600; color: #1e293b; }
+
+/* 弹窗覆盖层 */
+.modal-overlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,.4);
+  display: flex; align-items: center; justify-content: center; z-index: 100;
+}
+.modal-card {
+  width: 520px; max-width: 90vw; padding: 28px;
+}
+
+/* 表格空状态 */
+.empty-cell { text-align: center; padding: 40px; color: #94a3b8; }
+.empty-cell i { margin-right: 8px; }
+
+/* 单元格通用 */
+.cell-bold { font-weight: 500; }
+.cell-muted { color: var(--text-muted); font-size: 13px; }
+.cell-danger { color: var(--danger); font-size: 13px; }
+
+/* 标题图标 */
+.title-icon { margin-right: 8px; color: #2563eb; }
+.title-icon-danger { margin-right: 8px; color: var(--danger); }
+.title-icon-success { margin-right: 8px; color: #16a34a; }
+.title-icon-warning { margin-right: 8px; color: #f59e0b; }
+
+/* 搜索框 */
+.search-input { width: 240px; }
+
+/* 头像圆形 */
+.avatar-circle {
+  width: 72px; height: 72px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  color: white; font-size: 28px; font-weight: 700;
+  background: linear-gradient(135deg, #2563eb, #3b82f6);
+}

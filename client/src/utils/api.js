@@ -5,6 +5,26 @@ const api = axios.create({
   timeout: 15000,
 });
 
+// 是否正在刷新 Token（防止多个并发请求同时触发刷新）
+let isRefreshing = false;
+// 等待刷新完成的请求队列
+let refreshSubscribers = [];
+
+/**
+ * 将等待中的请求推入队列（等待 Token 刷新后重试）
+ */
+function subscribeTokenRefresh(callback) {
+  refreshSubscribers.push(callback);
+}
+
+/**
+ * Token 刷新完成后，通知队列中的请求使用新 Token 重试
+ */
+function onTokenRefreshed(newToken) {
+  refreshSubscribers.forEach(cb => cb(newToken));
+  refreshSubscribers = [];
+}
+
 api.interceptors.request.use(config => {
   const token = localStorage.getItem('erp_token');
   if (token) config.headers.Authorization = `Bearer ${token}`;
@@ -13,7 +33,53 @@ api.interceptors.request.use(config => {
 
 api.interceptors.response.use(
   res => res.data,
-  err => {
+  async err => {
+    const originalRequest = err.config;
+
+    // 401 且不是刷新接口本身 → 尝试自动刷新 Token
+    if (err.response?.status === 401 && !originalRequest._retry && !originalRequest.url.includes('/auth/refresh')) {
+      originalRequest._retry = true;
+
+      if (!isRefreshing) {
+        isRefreshing = true;
+        try {
+          const currentToken = localStorage.getItem('erp_token');
+          if (!currentToken) throw new Error('No token');
+
+          const res = await fetch('/api/auth/refresh', {
+            method: 'POST',
+            headers: { 'Authorization': `Bearer ${currentToken}` },
+          }).then(r => r.json());
+
+          if (res.token) {
+            localStorage.setItem('erp_token', res.token);
+            if (res.user) localStorage.setItem('erp_user', JSON.stringify(res.user));
+            onTokenRefreshed(res.token);
+            originalRequest.headers.Authorization = `Bearer ${res.token}`;
+            return api(originalRequest);
+          }
+          throw new Error('Refresh failed');
+        } catch (_refreshError) {
+          // 刷新失败，清除会话并跳转登录
+          localStorage.removeItem('erp_token');
+          localStorage.removeItem('erp_user');
+          window.location.href = '/login';
+          return Promise.reject(_refreshError);
+        } finally {
+          isRefreshing = false;
+        }
+      }
+
+      // 如果已经在刷新中，将当前请求排队等待
+      return new Promise(resolve => {
+        subscribeTokenRefresh(newToken => {
+          originalRequest.headers.Authorization = `Bearer ${newToken}`;
+          resolve(api(originalRequest));
+        });
+      });
+    }
+
+    // 非 401 错误或无 Token，直接返回错误
     if (err.response?.status === 401) {
       localStorage.removeItem('erp_token');
       localStorage.removeItem('erp_user');

@@ -33,8 +33,14 @@
   --secondary: #0f172a;
   --shadow: 0 1px 3px rgba(0,0,0,.4);
   --shadow-md: 0 4px 6px rgba(0,0,0,.4);
-  --shadow-lg: 0 10px 15px rgba(0,0,0,.5);
+    --shadow-lg: 0 10px 15px rgba(0,0,0,.5);
 }
+
+/* 用户下拉菜单 */
+.user-dropdown-menu.show { display: block !important; animation: dropIn .15s ease-out; }
+@keyframes dropIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: translateY(0); } }
+.dropdown-item:hover { background: var(--bg-hover) !important; }
+.user-dropdown-trigger:hover { background: var(--border) !important; }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -395,3 +401,8 @@ tbody tr:hover { background: rgba(37,99,235,.04); }
   .stats-grid { grid-template-columns: 1fr 1fr; }
   #menu-btn { display: flex !important; }
 }
+
+/* �û������˵� */
+.user-dropdown-menu.show { display: block !important; }
+.dropdown-item:hover { background: var(--bg-hover) !important; }
+.user-dropdown-trigger:hover { background: var(--border) !important; }

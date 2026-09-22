@@ -1,11 +1,11 @@
 const express = require('express');
 const { getDb } = require('../../database/db');
-const { authenticate } = require('../../middleware/auth');
+const { authenticate, requirePermission } = require('../../middleware/auth');
 const { v4: uuidv4 } = require('uuid');
 const { parsePagination, paginate } = require('../../middleware/pagination');
 
 const router = express.Router();
-router.use(authenticate);
+router.use(authenticate, requirePermission('hr'));
 
 // 员工列表
 router.get('/employees', (req, res) => {
@@ -106,15 +106,17 @@ router.delete('/jobs/:id', (req, res) => {
 
 // 应聘者列表
 router.get('/candidates', (req, res) => {
-  const db = getDb();
-  const { page, limit, offset } = parsePagination(req.query);
-  const total = db.prepare('SELECT COUNT(*) as cnt FROM candidates c').get().cnt;
-  const candidates = db.prepare(`
-    SELECT c.*, j.title as job_title FROM candidates c
-    LEFT JOIN job_postings j ON c.job_id = j.id
-    ORDER BY c.created_at DESC LIMIT ? OFFSET ?
-  `).all(limit, offset);
-  res.json(paginate(candidates, total, page, limit));
+  try {
+    const db = getDb();
+    const { page, limit, offset } = parsePagination(req.query);
+    const total = db.prepare('SELECT COUNT(*) as cnt FROM candidates c').get().cnt;
+    const candidates = db.prepare(`
+      SELECT c.*, j.title as job_title FROM candidates c
+      LEFT JOIN job_postings j ON c.job_id = j.id
+      ORDER BY c.created_at DESC LIMIT ? OFFSET ?
+    `).all(limit, offset);
+    res.json(paginate(candidates, total, page, limit));
+  } catch (e) { res.status(500).json({ error: '获取候选人列表失败: ' + e.message }); }
 });
 
 // 绩效考核列表
@@ -149,28 +151,32 @@ router.get('/trainings', (req, res) => {
 
 // 新增培训
 router.post('/trainings', (req, res) => {
-  const db = getDb();
-  const d = req.body;
-  const id = uuidv4();
-  db.prepare(`INSERT INTO trainings (id, title, type, trainer, start_date, end_date, location, max_participants, cost, status, description)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(id, d.title, d.type, d.trainer, d.start_date, d.end_date, d.location, d.max_participants || 30, d.cost || 0, 'planned', d.description);
-  res.json({ id, message: '培训计划创建成功' });
+  try {
+    const db = getDb();
+    const d = req.body;
+    const id = uuidv4();
+    db.prepare(`INSERT INTO trainings (id, title, type, trainer, start_date, end_date, location, max_participants, cost, status, description)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(id, d.title, d.type, d.trainer, d.start_date, d.end_date, d.location, d.max_participants || 30, d.cost || 0, 'planned', d.description);
+    res.json({ id, message: '培训计划创建成功' });
+  } catch (e) { res.status(400).json({ error: '创建培训计划失败: ' + e.message }); }
 });
 
 // HR统计
 router.get('/stats', (req, res) => {
-  const db = getDb();
-  const totalEmployees = db.prepare("SELECT COUNT(*) as cnt FROM employees WHERE status='active'").get().cnt;
-  const newHires = db.prepare("SELECT COUNT(*) as cnt FROM employees WHERE hire_date >= date('now', '-30 days') AND status='active'").get().cnt;
-  const openJobs = db.prepare("SELECT COUNT(*) as cnt FROM job_postings WHERE status='open'").get().cnt;
-  const totalCandidates = db.prepare("SELECT COUNT(*) as cnt FROM candidates").get().cnt;
-  const deptStats = db.prepare(`
-    SELECT d.name, COUNT(e.id) as count
-    FROM departments d LEFT JOIN employees e ON d.id = e.department_id AND e.status='active'
-    GROUP BY d.id ORDER BY count DESC
-  `).all();
-  const avgSalary = db.prepare("SELECT AVG(salary) as avg FROM employees WHERE status='active'").get().avg || 0;
-  res.json({ totalEmployees, newHires, openJobs, totalCandidates, deptStats, avgSalary: Math.round(avgSalary) });
+  try {
+    const db = getDb();
+    const totalEmployees = db.prepare("SELECT COUNT(*) as cnt FROM employees WHERE status='active'").get().cnt;
+    const newHires = db.prepare("SELECT COUNT(*) as cnt FROM employees WHERE hire_date >= date('now', '-30 days') AND status='active'").get().cnt;
+    const openJobs = db.prepare("SELECT COUNT(*) as cnt FROM job_postings WHERE status='open'").get().cnt;
+    const totalCandidates = db.prepare("SELECT COUNT(*) as cnt FROM candidates").get().cnt;
+    const deptStats = db.prepare(`
+      SELECT d.name, COUNT(e.id) as count
+      FROM departments d LEFT JOIN employees e ON d.id = e.department_id AND e.status='active'
+      GROUP BY d.id ORDER BY count DESC
+    `).all();
+    const avgSalary = db.prepare("SELECT AVG(salary) as avg FROM employees WHERE status='active'").get().avg || 0;
+    res.json({ totalEmployees, newHires, openJobs, totalCandidates, deptStats, avgSalary: Math.round(avgSalary) });
+  } catch (e) { res.status(500).json({ error: '获取HR统计数据失败: ' + e.message }); }
 });
 
 module.exports = router;

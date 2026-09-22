@@ -358,7 +358,105 @@ function initDatabase() {
       description TEXT,
       created_at TEXT DEFAULT (datetime('now'))
     );
+
+    -- API 请求日志
+    CREATE TABLE IF NOT EXISTS api_logs (
+      id TEXT PRIMARY KEY,
+      user_id TEXT REFERENCES users(id),
+      method TEXT NOT NULL,
+      path TEXT NOT NULL,
+      status_code INTEGER,
+      duration_ms INTEGER,
+      ip TEXT,
+      user_agent TEXT,
+      error TEXT,
+      created_at TEXT DEFAULT (datetime('now'))
+    );
+
+    -- 登录日志
+    CREATE TABLE IF NOT EXISTS login_logs (
+      id TEXT PRIMARY KEY,
+      user_id TEXT REFERENCES users(id),
+      username TEXT NOT NULL,
+      ip TEXT,
+      user_agent TEXT,
+      status TEXT NOT NULL,
+      fail_reason TEXT,
+      created_at TEXT DEFAULT (datetime('now'))
+    );
+
+    -- 通知公告
+    CREATE TABLE IF NOT EXISTS announcements (
+      id TEXT PRIMARY KEY,
+      title TEXT NOT NULL,
+      content TEXT,
+      type TEXT DEFAULT 'notice',
+      priority TEXT DEFAULT 'normal',
+      status TEXT DEFAULT 'draft',
+      publish_at TEXT,
+      expire_at TEXT,
+      created_by TEXT REFERENCES users(id),
+      created_at TEXT DEFAULT (datetime('now')),
+      updated_at TEXT DEFAULT (datetime('now'))
+    );
+
+    -- 系统配置（字典管理）
+    CREATE TABLE IF NOT EXISTS system_configs (
+      id TEXT PRIMARY KEY,
+      config_key TEXT UNIQUE NOT NULL,
+      config_value TEXT,
+      config_type TEXT DEFAULT 'text',
+      description TEXT,
+      is_public INTEGER DEFAULT 0,
+      created_at TEXT DEFAULT (datetime('now')),
+      updated_at TEXT DEFAULT (datetime('now'))
+    );
   `);
+
+  // 添加高频查询索引（IF NOT EXISTS 保证幂等）
+  db.exec(`
+    CREATE INDEX IF NOT EXISTS idx_users_username ON users(username);
+    CREATE INDEX IF NOT EXISTS idx_users_email ON users(email);
+    CREATE INDEX IF NOT EXISTS idx_users_role_id ON users(role_id);
+    CREATE INDEX IF NOT EXISTS idx_users_department_id ON users(department_id);
+    CREATE INDEX IF NOT EXISTS idx_users_status ON users(status);
+    CREATE INDEX IF NOT EXISTS idx_employees_employee_no ON employees(employee_no);
+    CREATE INDEX IF NOT EXISTS idx_employees_department_id ON employees(department_id);
+    CREATE INDEX IF NOT EXISTS idx_employees_status ON employees(status);
+    CREATE INDEX IF NOT EXISTS idx_sales_leads_stage ON sales_leads(stage);
+    CREATE INDEX IF NOT EXISTS idx_sales_leads_customer_id ON sales_leads(customer_id);
+    CREATE INDEX IF NOT EXISTS idx_sales_leads_owner_id ON sales_leads(owner_id);
+    CREATE INDEX IF NOT EXISTS idx_service_requests_status ON service_requests(status);
+    CREATE INDEX IF NOT EXISTS idx_service_requests_customer_id ON service_requests(customer_id);
+    CREATE INDEX IF NOT EXISTS idx_customers_status ON customers(status);
+    CREATE INDEX IF NOT EXISTS idx_products_status ON products(status);
+    CREATE INDEX IF NOT EXISTS idx_products_category ON products(category);
+    CREATE INDEX IF NOT EXISTS idx_purchase_orders_status ON purchase_orders(status);
+    CREATE INDEX IF NOT EXISTS idx_invoices_status ON invoices(status);
+    CREATE INDEX IF NOT EXISTS idx_invoices_type ON invoices(type);
+    CREATE INDEX IF NOT EXISTS idx_invoices_due_date ON invoices(due_date);
+    CREATE INDEX IF NOT EXISTS idx_tasks_project_id ON tasks(project_id);
+    CREATE INDEX IF NOT EXISTS idx_tasks_status ON tasks(status);
+    CREATE INDEX IF NOT EXISTS idx_tasks_assignee_id ON tasks(assignee_id);
+    CREATE INDEX IF NOT EXISTS idx_notifications_user_id ON notifications(user_id);
+    CREATE INDEX IF NOT EXISTS idx_notifications_is_read ON notifications(is_read);
+    CREATE INDEX IF NOT EXISTS idx_vouchers_status ON vouchers(status);
+    CREATE INDEX IF NOT EXISTS idx_vouchers_date ON vouchers(date);
+    CREATE INDEX IF NOT EXISTS idx_job_postings_status ON job_postings(status);
+    CREATE INDEX IF NOT EXISTS idx_projects_status ON projects(status);
+    CREATE INDEX IF NOT EXISTS idx_inventory_tx_product_id ON inventory_transactions(product_id);
+    CREATE INDEX IF NOT EXISTS idx_audit_logs_user_id ON audit_logs(user_id);
+    CREATE INDEX IF NOT EXISTS idx_audit_logs_module ON audit_logs(module);
+    CREATE INDEX IF NOT EXISTS idx_api_logs_user_id ON api_logs(user_id);
+    CREATE INDEX IF NOT EXISTS idx_api_logs_path ON api_logs(path);
+    CREATE INDEX IF NOT EXISTS idx_api_logs_created_at ON api_logs(created_at);
+    CREATE INDEX IF NOT EXISTS idx_login_logs_user_id ON login_logs(user_id);
+    CREATE INDEX IF NOT EXISTS idx_login_logs_username ON login_logs(username);
+    CREATE INDEX IF NOT EXISTS idx_login_logs_status ON login_logs(status);
+    CREATE INDEX IF NOT EXISTS idx_announcements_status ON announcements(status);
+    CREATE INDEX IF NOT EXISTS idx_system_configs_key ON system_configs(config_key);
+  `)
+  console.log('索引创建完成');
 
   // 数据库迁移：为已有表补缺失的列
   const tableInfo = (table) => {

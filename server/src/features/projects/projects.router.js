@@ -1,11 +1,11 @@
 const express = require('express');
 const { getDb } = require('../../database/db');
-const { authenticate } = require('../../middleware/auth');
+const { authenticate, requirePermission } = require('../../middleware/auth');
 const { v4: uuidv4 } = require('uuid');
 const { parsePagination, paginate } = require('../../middleware/pagination');
 
 const router = express.Router();
-router.use(authenticate);
+router.use(authenticate, requirePermission('projects'));
 
 // 项目列表
 router.get('/', (req, res) => {
@@ -109,16 +109,18 @@ router.delete('/:id', (req, res) => {
 
 // 项目统计
 router.get('/stats/overview', (req, res) => {
-  const db = getDb();
-  const total = db.prepare('SELECT COUNT(*) as cnt FROM projects').get().cnt;
-  const inProgress = db.prepare("SELECT COUNT(*) as cnt FROM projects WHERE status = 'in_progress'").get().cnt;
-  const planning = db.prepare("SELECT COUNT(*) as cnt FROM projects WHERE status = 'planning'").get().cnt;
-  const completed = db.prepare("SELECT COUNT(*) as cnt FROM projects WHERE status = 'completed'").get().cnt;
-  const totalBudget = db.prepare('SELECT SUM(budget) as total FROM projects').get().total || 0;
-  const totalCost = db.prepare('SELECT SUM(actual_cost) as total FROM projects').get().total || 0;
-  const taskStats = db.prepare(`SELECT status, COUNT(*) as count FROM tasks GROUP BY status`).all();
-  const overdueProjects = db.prepare("SELECT COUNT(*) as cnt FROM projects WHERE end_date < date('now') AND status NOT IN ('completed', 'cancelled')").get().cnt;
-  res.json({ total, inProgress, planning, completed, totalBudget, totalCost, taskStats, overdueProjects });
+  try {
+    const db = getDb();
+    const total = db.prepare('SELECT COUNT(*) as cnt FROM projects').get().cnt;
+    const inProgress = db.prepare("SELECT COUNT(*) as cnt FROM projects WHERE status = 'in_progress'").get().cnt;
+    const planning = db.prepare("SELECT COUNT(*) as cnt FROM projects WHERE status = 'planning'").get().cnt;
+    const completed = db.prepare("SELECT COUNT(*) as cnt FROM projects WHERE status = 'completed'").get().cnt;
+    const totalBudget = db.prepare('SELECT SUM(budget) as total FROM projects').get().total || 0;
+    const totalCost = db.prepare('SELECT SUM(actual_cost) as total FROM projects').get().total || 0;
+    const taskStats = db.prepare(`SELECT status, COUNT(*) as count FROM tasks GROUP BY status`).all();
+    const overdueProjects = db.prepare("SELECT COUNT(*) as cnt FROM projects WHERE end_date < date('now') AND status NOT IN ('completed', 'cancelled')").get().cnt;
+    res.json({ total, inProgress, planning, completed, totalBudget, totalCost, taskStats, overdueProjects });
+  } catch (e) { res.status(500).json({ error: '获取项目统计失败: ' + e.message }); }
 });
 
 module.exports = router;

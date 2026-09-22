@@ -1,0 +1,17 @@
+{
+  "name": "@erpplus/system-service",
+  "version": "1.0.0",
+  "description": "System Service — 用户管理、角色权限、组织架构、系统配置、公告、日志",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "cors": "^2.8.5",
+    "dotenv": "^16.3.1",
+    "express": "^4.18.2",
+    "uuid": "^9.0.0"
+  }
+}

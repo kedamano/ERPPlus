@@ -1,9 +1,9 @@
 const express = require('express');
 const { getDb } = require('../../database/db');
-const { authenticate } = require('../../middleware/auth');
+const { authenticate, requirePermission } = require('../../middleware/auth');
 
 const router = express.Router();
-router.use(authenticate);
+router.use(authenticate, requirePermission('dashboard'));
 
 // ===================== 综合概览 KPI =====================
 router.get('/overview', (req, res) => {

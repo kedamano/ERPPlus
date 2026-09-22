@@ -1,6 +1,6 @@
 const express = require('express');
 const { getDb } = require('../../database/db');
-const { authenticate } = require('../../middleware/auth');
+const { authenticate, requirePermission } = require('../../middleware/auth');
 const { v4: uuidv4 } = require('uuid');
 const bcrypt = require('bcryptjs');
 const { paginationValidation, userValidation } = require('../../middleware/validation');
@@ -8,8 +8,17 @@ const { paginationValidation, userValidation } = require('../../middleware/valid
 const router = express.Router();
 router.use(authenticate);
 
+router.get('/directory', (req, res) => {
+  const db = getDb();
+  const users = db.prepare(`
+    SELECT id, username, full_name, department_id, status
+    FROM users WHERE status = 'active' ORDER BY full_name
+  `).all();
+  res.json(users);
+});
+
 // 获取用户列表
-router.get('/', paginationValidation, (req, res) => {
+router.get('/', requirePermission('users'), paginationValidation, (req, res) => {
   const db = getDb();
   const { page = 1, limit = 20, search = '', status = '' } = req.query;
   const offset = (page - 1) * limit;
@@ -32,7 +41,7 @@ router.get('/', paginationValidation, (req, res) => {
 });
 
 // 创建用户
-router.post('/', userValidation.create, (req, res) => {
+router.post('/', requirePermission('users'), userValidation.create, (req, res) => {
   const db = getDb();
   const { username, email, full_name, phone, password = 'Admin@123', role_id, department_id } = req.body;
   const id = uuidv4();
@@ -49,7 +58,7 @@ router.post('/', userValidation.create, (req, res) => {
 });
 
 // 更新用户
-router.put('/:id', userValidation.update, (req, res) => {
+router.put('/:id', requirePermission('users'), userValidation.update, (req, res) => {
   const db = getDb();
   const { full_name, phone, email, role_id, department_id, status } = req.body;
   db.prepare(`
@@ -60,7 +69,7 @@ router.put('/:id', userValidation.update, (req, res) => {
 });
 
 // 获取角色列表
-router.get('/roles/list', (req, res) => {
+router.get('/roles/list', requirePermission('users'), (req, res) => {
   const db = getDb();
   const roles = db.prepare('SELECT * FROM roles ORDER BY created_at').all();
   res.json(roles);

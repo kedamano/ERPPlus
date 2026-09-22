@@ -1,12 +1,13 @@
 const express = require('express');
 const { getDb } = require('../../database/db');
-const { authenticate } = require('../../middleware/auth');
+const { authenticate, requirePermission } = require('../../middleware/auth');
 const { v4: uuidv4 } = require('uuid');
 const { parsePagination, paginate } = require('../../middleware/pagination');
 const { paginationValidation, productValidation, supplierValidation } = require('../../middleware/validation');
+const { auditLog } = require('../../middleware/audit');
 
 const router = express.Router();
-router.use(authenticate);
+router.use(authenticate, requirePermission('inventory'));
 
 // 供应商列表
 router.get('/suppliers', paginationValidation, (req, res) => {
@@ -45,7 +46,7 @@ router.put('/suppliers/:id', supplierValidation.update, (req, res) => {
 });
 
 // 删除供应商
-router.delete('/suppliers/:id', (req, res) => {
+router.delete('/suppliers/:id', auditLog('inventory', 'delete_supplier', { getTargetId: (req) => req.params.id }), (req, res) => {
   const db = getDb();
   try {
     db.prepare('DELETE FROM suppliers WHERE id = ?').run(req.params.id);
@@ -184,17 +185,19 @@ router.put('/purchase-orders/:id/status', (req, res) => {
 
 // 库存统计
 router.get('/inventory/stats', (req, res) => {
-  const db = getDb();
-  const totalProducts = db.prepare('SELECT COUNT(*) as cnt FROM products WHERE status=\'active\'').get().cnt;
-  const lowStock = db.prepare('SELECT COUNT(*) as cnt FROM products WHERE stock_qty <= min_stock AND status=\'active\'').get().cnt;
-  const totalValue = db.prepare('SELECT SUM(stock_qty * cost_price) as val FROM products WHERE status=\'active\'').get().val || 0;
-  const categoryStats = db.prepare('SELECT category, COUNT(*) as count, SUM(stock_qty) as total_qty FROM products WHERE status=\'active\' GROUP BY category').all();
-  const recentTx = db.prepare(`
-    SELECT it.*, p.name as product_name, u.full_name as operator_name
-    FROM inventory_transactions it JOIN products p ON it.product_id = p.id
-    LEFT JOIN users u ON it.operator_id = u.id ORDER BY it.created_at DESC LIMIT 20
-  `).all();
-  res.json({ totalProducts, lowStock, totalValue: Math.round(totalValue), categoryStats, recentTx });
+  try {
+    const db = getDb();
+    const totalProducts = db.prepare('SELECT COUNT(*) as cnt FROM products WHERE status=\'active\'').get().cnt;
+    const lowStock = db.prepare('SELECT COUNT(*) as cnt FROM products WHERE stock_qty <= min_stock AND status=\'active\'').get().cnt;
+    const totalValue = db.prepare('SELECT SUM(stock_qty * cost_price) as val FROM products WHERE status=\'active\'').get().val || 0;
+    const categoryStats = db.prepare('SELECT category, COUNT(*) as count, SUM(stock_qty) as total_qty FROM products WHERE status=\'active\' GROUP BY category').all();
+    const recentTx = db.prepare(`
+      SELECT it.*, p.name as product_name, u.full_name as operator_name
+      FROM inventory_transactions it JOIN products p ON it.product_id = p.id
+      LEFT JOIN users u ON it.operator_id = u.id ORDER BY it.created_at DESC LIMIT 20
+    `).all();
+    res.json({ totalProducts, lowStock, totalValue: Math.round(totalValue), categoryStats, recentTx });
+  } catch (e) { res.status(500).json({ error: '获取库存统计失败: ' + e.message }); }
 });
 
 module.exports = router;

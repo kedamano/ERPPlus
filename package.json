@@ -1,0 +1,19 @@
+{
+  "name": "erpplus-microservices",
+  "version": "2.0.0",
+  "description": "ERPPlus 微服务架构 — 参考 yudao-cloud 设计",
+  "private": true,
+  "workspaces": [
+    "services/shared",
+    "services/auth-service",
+    "services/system-service",
+    "services/erp-service",
+    "services/gateway"
+  ],
+  "scripts": {
+    "start:auth": "node services/auth-service/src/index.js",
+    "start:system": "node services/system-service/src/index.js",
+    "start:erp": "node services/erp-service/src/index.js",
+    "start:gateway": "node services/gateway/src/index.js"
+  }
+}

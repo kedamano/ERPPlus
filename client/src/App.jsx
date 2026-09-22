@@ -1,17 +1,25 @@
+import { Suspense, lazy } from 'react'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { useState, useEffect, createContext, useContext } from 'react'
 import Layout from './components/Layout'
+import ErrorBoundary from './components/ErrorBoundary'
 import LoginPage from './pages/Login'
-import Dashboard from './pages/Dashboard'
-import HRPage from './pages/HR'
-import CRMPage from './pages/CRM'
-import InventoryPage from './pages/Inventory'
-import FinancePage from './pages/Finance'
-import ProjectsPage from './pages/Projects'
-import UsersPage from './pages/Users'
-import AIAssistant from './pages/AIAssistant'
-import Analytics from './pages/Analytics'
 import { hasPermission, parsePermissions } from './utils/permissions'
+
+// 路由级代码分割 — 非首屏页面懒加载
+const Dashboard = lazy(() => import('./pages/Dashboard'))
+const HRPage = lazy(() => import('./pages/HR'))
+const CRMPage = lazy(() => import('./pages/CRM'))
+const InventoryPage = lazy(() => import('./pages/Inventory'))
+const FinancePage = lazy(() => import('./pages/Finance'))
+const ProjectsPage = lazy(() => import('./pages/Projects'))
+const UsersPage = lazy(() => import('./pages/Users'))
+const AIAssistant = lazy(() => import('./pages/AIAssistant'))
+const Analytics = lazy(() => import('./pages/Analytics'))
+const Profile = lazy(() => import('./pages/Profile'))
+const Announcements = lazy(() => import('./pages/Announcements'))
+const SystemConfigs = lazy(() => import('./pages/SystemConfigs'))
+const SystemLogs = lazy(() => import('./pages/SystemLogs'))
 
 export const AuthContext = createContext(null)
 export const ThemeContext = createContext(null)
@@ -31,10 +39,26 @@ function AuthorizedRoute({ children, permission }) {
   return children
 }
 
+/** 懒加载占位骨架 */
+function PageLoader() {
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '60vh' }}>
+      <div style={{ textAlign: 'center' }}>
+        <div className="spinner" style={{ margin: '0 auto 16px' }} />
+        <div style={{ fontSize: 14, color: '#94a3b8' }}>页面加载中...</div>
+      </div>
+    </div>
+  )
+}
+
 export default function App() {
   const [user, setUser] = useState(() => {
-    const stored = localStorage.getItem('erp_user')
-    return stored ? JSON.parse(stored) : null
+    try {
+      const stored = localStorage.getItem('erp_user')
+      return stored ? JSON.parse(stored) : null
+    } catch {
+      return null
+    }
   })
   const [theme, setTheme] = useState(() => localStorage.getItem('erp_theme') || 'light')
 
@@ -61,27 +85,37 @@ export default function App() {
     <ThemeContext.Provider value={{ theme, toggleTheme }}>
       <AuthContext.Provider value={{ user, login, logout }}>
         <BrowserRouter>
-          <Routes>
-            <Route path="/login" element={user ? <Navigate to="/" replace /> : <LoginPage />} />
-            <Route path="/*" element={
-              <PrivateRoute>
-                <Layout>
-                  <Routes>
-                    <Route path="/" element={<Dashboard />} />
-                    <Route path="/hr/*" element={<AuthorizedRoute permission="hr"><HRPage /></AuthorizedRoute>} />
-                    <Route path="/crm/*" element={<AuthorizedRoute permission="crm"><CRMPage /></AuthorizedRoute>} />
-                    <Route path="/inventory/*" element={<AuthorizedRoute permission="inventory"><InventoryPage /></AuthorizedRoute>} />
-                    <Route path="/finance/*" element={<AuthorizedRoute permission="finance"><FinancePage /></AuthorizedRoute>} />
-                    <Route path="/projects/*" element={<AuthorizedRoute permission="projects"><ProjectsPage /></AuthorizedRoute>} />
-                    <Route path="/users/*" element={<AuthorizedRoute permission="users"><UsersPage /></AuthorizedRoute>} />
-                    <Route path="/ai/*" element={<AuthorizedRoute permission="ai"><AIAssistant /></AuthorizedRoute>} />
-                    <Route path="/analytics/*" element={<AuthorizedRoute permission="dashboard"><Analytics /></AuthorizedRoute>} />
-                    <Route path="*" element={<Navigate to="/" replace />} />
-                  </Routes>
-                </Layout>
-              </PrivateRoute>
-            } />
-          </Routes>
+          <ErrorBoundary>
+            <Routes>
+              <Route path="/login" element={user ? <Navigate to="/" replace /> : <LoginPage />} />
+              <Route path="/*" element={
+                <PrivateRoute>
+                  <Layout>
+                    <ErrorBoundary>
+                      <Suspense fallback={<PageLoader />}>
+                        <Routes>
+                          <Route path="/" element={<Dashboard />} />
+                          <Route path="/hr/*" element={<AuthorizedRoute permission="hr"><HRPage /></AuthorizedRoute>} />
+                          <Route path="/crm/*" element={<AuthorizedRoute permission="crm"><CRMPage /></AuthorizedRoute>} />
+                          <Route path="/inventory/*" element={<AuthorizedRoute permission="inventory"><InventoryPage /></AuthorizedRoute>} />
+                          <Route path="/finance/*" element={<AuthorizedRoute permission="finance"><FinancePage /></AuthorizedRoute>} />
+                          <Route path="/projects/*" element={<AuthorizedRoute permission="projects"><ProjectsPage /></AuthorizedRoute>} />
+                          <Route path="/users/*" element={<AuthorizedRoute permission="users"><UsersPage /></AuthorizedRoute>} />
+                          <Route path="/ai/*" element={<AuthorizedRoute permission="ai"><AIAssistant /></AuthorizedRoute>} />
+                          <Route path="/analytics/*" element={<AuthorizedRoute permission="dashboard"><Analytics /></AuthorizedRoute>} />
+                          <Route path="/profile" element={<Profile />} />
+                          <Route path="/announcements" element={<Announcements />} />
+                          <Route path="/system/configs" element={<AuthorizedRoute permission="system"><SystemConfigs /></AuthorizedRoute>} />
+                          <Route path="/system/logs" element={<AuthorizedRoute permission="system"><SystemLogs /></AuthorizedRoute>} />
+                          <Route path="*" element={<Navigate to="/" replace />} />
+                        </Routes>
+                      </Suspense>
+                    </ErrorBoundary>
+                  </Layout>
+                </PrivateRoute>
+              } />
+            </Routes>
+          </ErrorBoundary>
         </BrowserRouter>
       </AuthContext.Provider>
     </ThemeContext.Provider>

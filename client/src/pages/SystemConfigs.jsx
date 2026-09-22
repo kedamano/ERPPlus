@@ -1,0 +1,173 @@
+import { useState, useEffect, useContext } from 'react'
+import { AuthContext } from '../App'
+import api from '../utils/api'
+import './SharedPages.css'
+
+export default function SystemConfigs() {
+  const { user } = useContext(AuthContext)
+  const [configs, setConfigs] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [search, setSearch] = useState('')
+  const [showForm, setShowForm] = useState(false)
+  const [editing, setEditing] = useState(null)
+  const [form, setForm] = useState({ config_key: '', config_value: '', config_type: 'text', description: '', is_public: false })
+  const isAdmin = user?.permissions?.includes('*')
+
+  const fetchConfigs = () => {
+    setLoading(true)
+    api.get('/system/configs').then(data => {
+      setConfigs(Array.isArray(data) ? data : [])
+    }).catch(() => setConfigs([])).finally(() => setLoading(false))
+  }
+
+  useEffect(() => { fetchConfigs() }, [])
+
+  const handleSubmit = async (e) => {
+    e.preventDefault()
+    if (!form.config_key.trim()) return alert('配置键不能为空')
+    try {
+      await api.post('/system/configs', form)
+      setShowForm(false)
+      setEditing(null)
+      setForm({ config_key: '', config_value: '', config_type: 'text', description: '', is_public: false })
+      fetchConfigs()
+    } catch (e) { alert('保存失败: ' + (e.error || '未知错误')) }
+  }
+
+  const handleDelete = async (key) => {
+    if (!confirm('确定删除这个配置项？')) return
+    try {
+      await api.delete('/system/configs/' + key)
+      fetchConfigs()
+    } catch (e) { alert('删除失败: ' + (e.error || '')) }
+  }
+
+  const handleEdit = (item) => {
+    setEditing(item)
+    setForm({ config_key: item.config_key, config_value: item.config_value || '', config_type: item.config_type, description: item.description || '', is_public: !!item.is_public })
+    setShowForm(true)
+  }
+
+  const filtered = search
+    ? configs.filter(c => c.config_key.toLowerCase().includes(search.toLowerCase()) || (c.description || '').toLowerCase().includes(search.toLowerCase()))
+    : configs
+
+  const typeLabels = { text: '文本', number: '数字', boolean: '布尔', json: 'JSON', select: '选项' }
+
+  return (
+    <div>
+      <div className="page-header">
+        <div>
+          <h2><i className="fa-solid fa-sliders" style={{ marginRight: 8 }} />字典管理</h2>
+          <p className="page-subtitle">管理系统配置项（键值对），支持文本、数字、布尔、JSON 等类型</p>
+        </div>
+        <div style={{ display: 'flex', gap: 10 }}>
+          <input className="form-control search-input" placeholder="搜索配置..." value={search} onChange={e => setSearch(e.target.value)} />
+          {isAdmin && (
+            <button className="btn btn-primary" onClick={() => { setEditing(null); setForm({ config_key: '', config_value: '', config_type: 'text', description: '', is_public: false }); setShowForm(true) }}>
+              <i className="fa-solid fa-plus" style={{ marginRight: 6 }} />添加配置
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* 表单弹窗 */}
+      {showForm && isAdmin && (
+        <div className="modal-overlay">
+          <div className="card modal-card" style={{ width: 480 }}>
+            <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 16 }}>
+              {editing ? '编辑配置' : '新增配置'}
+            </h3>
+            <form onSubmit={handleSubmit}>
+              <div className="form-group">
+                <label className="form-label">配置键 *</label>
+                <input className="form-control" value={form.config_key} onChange={e => setForm(f => ({ ...f, config_key: e.target.value }))} disabled={!!editing} placeholder="例如: system.name" required />
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+                <div className="form-group">
+                  <label className="form-label">类型</label>
+                  <select className="form-control" value={form.config_type} onChange={e => setForm(f => ({ ...f, config_type: e.target.value }))}>
+                    <option value="text">文本</option>
+                    <option value="number">数字</option>
+                    <option value="boolean">布尔</option>
+                    <option value="json">JSON</option>
+                    <option value="select">选项</option>
+                  </select>
+                </div>
+                <div className="form-group">
+                  <label className="form-label">公开</label>
+                  <select className="form-control" value={form.is_public ? '1' : '0'} onChange={e => setForm(f => ({ ...f, is_public: e.target.value === '1' }))}>
+                    <option value="0">仅管理员可见</option>
+                    <option value="1">所有人可见</option>
+                  </select>
+                </div>
+              </div>
+              <div className="form-group">
+                <label className="form-label">配置值</label>
+                {form.config_type === 'boolean' ? (
+                  <select className="form-control" value={form.config_value} onChange={e => setForm(f => ({ ...f, config_value: e.target.value }))}>
+                    <option value="true">True</option>
+                    <option value="false">False</option>
+                  </select>
+                ) : (
+                  <textarea className="form-control" rows={form.config_type === 'json' ? 4 : 2} value={form.config_value} onChange={e => setForm(f => ({ ...f, config_value: e.target.value }))} placeholder={form.config_type === 'json' ? '{' + '"key": "value"}' : '输入配置值'} />
+                )}
+              </div>
+              <div className="form-group">
+                <label className="form-label">说明</label>
+                <input className="form-control" value={form.description} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} placeholder="配置项用途描述" />
+              </div>
+              <div style={{ display: 'flex', gap: 10, marginTop: 20 }}>
+                <button type="submit" className="btn btn-primary"><i className="fa-solid fa-check" style={{ marginRight: 6 }} />保存</button>
+                <button type="button" className="btn btn-secondary" onClick={() => setShowForm(false)}>取消</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* 配置列表 */}
+      <div className="card">
+        {loading ? (
+          <div className="empty-cell"><div className="spinner" style={{ margin: 'auto' }} /></div>
+        ) : (
+          <div className="table-container">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>配置键</th>
+                  <th>值</th>
+                  <th>类型</th>
+                  <th>可见性</th>
+                  <th>说明</th>
+                  {isAdmin && <th style={{ width: 100 }}>操作</th>}
+                </tr>
+              </thead>
+              <tbody>
+                {filtered.length === 0 ? (
+                  <tr><td colSpan={isAdmin ? 6 : 5} className="empty-cell">
+                    <i className="fa-solid fa-inbox" />暂无配置
+                  </td></tr>
+                ) : filtered.map(c => (
+                  <tr key={c.id || c.config_key}>
+                    <td><code style={{ background: '#f1f5f9', padding: '2px 6px', borderRadius: 4, fontSize: 13 }}>{c.config_key}</code></td>
+                    <td style={{ maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontFamily: 'monospace', fontSize: 13 }}>{c.config_value || '-'}</td>
+                    <td><span className="badge badge-secondary">{typeLabels[c.config_type] || c.config_type}</span></td>
+                    <td>{c.is_public ? <span className="badge badge-success">公开</span> : <span className="badge badge-secondary">私有</span>}</td>
+                    <td style={{ color: '#64748b', fontSize: 13 }}>{c.description || '-'}</td>
+                    {isAdmin && (
+                      <td>
+                        <button className="btn btn-sm btn-secondary" onClick={() => handleEdit(c)} title="编辑"><i className="fa-solid fa-pen" /></button>
+                        <button className="btn btn-sm btn-danger" style={{ marginLeft: 4 }} onClick={() => handleDelete(c.config_key)} title="删除"><i className="fa-solid fa-trash" /></button>
+                      </td>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}

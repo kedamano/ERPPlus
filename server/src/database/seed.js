@@ -227,6 +227,29 @@ function seedDatabase() {
   insertSR.run(uuidv4(), '新能源科技储能系统调试', custIds[5], 'support', 'medium', 'open', '新安装的储能系统需要进行现场调试和参数优化，客户要求安排技术团队本周内到达现场。', userIds.dev, userIds.sales, null);
   insertSR.run(uuidv4(), '川仪自动化仪表标定服务', custIds[6], 'support', 'low', 'in_progress', '客户购买的精密仪表需要年度标定服务，已安排技术人员远程指导。', userIds.dev, userIds.sales, null);
 
+  // 系统配置
+  const insertConfig = db.prepare(`
+    INSERT INTO system_configs (id, config_key, config_value, config_type, description, is_public)
+    VALUES (?, ?, ?, ?, ?, ?)
+  `);
+  insertConfig.run(uuidv4(), 'system.name', 'ERPPlus', 'text', '系统名称', 1);
+  insertConfig.run(uuidv4(), 'system.version', '1.0.0', 'text', '系统版本', 1);
+  insertConfig.run(uuidv4(), 'system.copyright', '© 2026 ERPPlus', 'text', '版权信息', 1);
+  insertConfig.run(uuidv4(), 'theme.default', 'light', 'select', '默认主题', 1);
+  insertConfig.run(uuidv4(), 'pagination.page_size', '20', 'number', '默认分页大小', 0);
+  insertConfig.run(uuidv4(), 'security.max_login_attempts', '5', 'number', '最大登录失败次数', 0);
+  insertConfig.run(uuidv4(), 'security.session_timeout', '1440', 'number', '会话超时时间（分钟）', 0);
+  insertConfig.run(uuidv4(), 'inventory.low_stock_alert', 'true', 'boolean', '库存不足时发送告警', 1);
+
+  // 通知公告
+  const insertAnnouncement = db.prepare(`
+    INSERT INTO announcements (id, title, content, type, priority, status, created_by, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, datetime('now'))
+  `);
+  insertAnnouncement.run(uuidv4(), 'ERP系统正式上线通知', '各位同事：\n\n企业资源计划（ERP）系统已正式上线运行。系统集成了人力资源、客户关系、供应链、财务、项目管理和商业智能等核心模块。\n\n请各部门积极配合使用，如有问题请联系信息技术部。\n\n祝大家使用愉快！', 'notice', 'high', 'published', userIds.admin);
+  insertAnnouncement.run(uuidv4(), '2026年Q2绩效考核安排', '根据公司绩效考核管理规定，2026年Q2绩效考核将于6月中旬启动。\n\n请各部门负责人按时完成员工评价，具体安排请关注HR部门通知。', 'notice', 'normal', 'published', userIds.admin);
+  insertAnnouncement.run(uuidv4(), '系统维护通知', '系统将于本周六凌晨2:00-4:00进行例行维护升级，期间可能会有短暂的服务中断，请提前保存工作内容。', 'maintenance', 'normal', 'published', userIds.admin);
+
   console.log('种子数据插入完成！');
   console.log('管理员账号: admin / Admin@123');
 }

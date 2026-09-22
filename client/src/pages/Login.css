@@ -1,0 +1,175 @@
+/* 登录页样式 */
+
+.login-page {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #0f172a 0%, #1e3a5f 40%, #1e40af 70%, #0f172a 100%);
+  padding: 20px;
+  position: relative;
+  overflow: hidden;
+}
+
+.login-decorations {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.login-circle {
+  position: absolute;
+  border-radius: 50%;
+  animation: login-pulse 3s ease-in-out infinite;
+}
+
+.login-circle-right {
+  position: absolute;
+  border-radius: 50%;
+  animation: login-pulse 4s ease-in-out infinite reverse;
+}
+
+@keyframes login-pulse {
+  0%, 100% { opacity: 0.6; transform: translate(-50%, -50%) scale(1); }
+  50% { opacity: 1; transform: translate(-50%, -50%) scale(1.08); }
+}
+
+.login-wrapper {
+  width: 100%;
+  max-width: 440px;
+  position: relative;
+  z-index: 1;
+}
+
+.login-logo {
+  text-align: center;
+  margin-bottom: 32px;
+}
+
+.login-logo-icon {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #2563eb, #3b82f6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 16px;
+  box-shadow: 0 8px 24px rgba(37, 99, 235, 0.4);
+}
+
+.login-logo-icon i {
+  font-size: 30px;
+  color: white;
+}
+
+.login-logo h1 {
+  color: white;
+  font-size: 30px;
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+
+.login-logo p {
+  color: rgba(147, 197, 253, 0.8);
+  font-size: 14px;
+}
+
+.login-card {
+  background: rgba(255, 255, 255, 0.97);
+  border-radius: 20px;
+  padding: 40px 40px 36px;
+  box-shadow: 0 25px 60px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(255, 255, 255, 0.1);
+}
+
+.login-card-title {
+  font-size: 20px;
+  font-weight: 700;
+  margin-bottom: 6px;
+  color: #1e293b;
+  display: flex;
+  align-items: center;
+}
+
+.login-card-title i {
+  margin-right: 8px;
+  color: #2563eb;
+}
+
+.login-card-subtitle {
+  color: #64748b;
+  font-size: 14px;
+  margin-bottom: 28px;
+}
+
+.login-demo-info {
+  margin-top: 24px;
+  padding: 14px;
+  background: #f1f5f9;
+  border-radius: 10px;
+  font-size: 13px;
+  color: #64748b;
+  border: 1px solid #e2e8f0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.login-demo-info i {
+  color: #2563eb;
+  font-size: 16px;
+}
+
+.login-footer {
+  text-align: center;
+  margin-top: 20px;
+  color: rgba(147, 197, 253, 0.6);
+  font-size: 12px;
+}
+
+.login-footer i {
+  margin-right: 4px;
+}
+
+.login-submit-btn {
+  width: 100%;
+  margin-top: 8px;
+  justify-content: center;
+  gap: 8px;
+}
+
+.login-input-wrapper {
+  position: relative;
+}
+
+.login-input-icon {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #2563eb;
+  font-size: 14px;
+}
+
+.login-input {
+  padding-left: 36px !important;
+}
+
+.login-input-with-toggle {
+  padding-left: 36px !important;
+  padding-right: 40px !important;
+}
+
+.login-pwd-toggle {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: none;
+  border: none;
+  color: #64748b;
+  cursor: pointer;
+  font-size: 14px;
+  padding: 4px;
+}

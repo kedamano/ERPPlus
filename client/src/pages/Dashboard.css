@@ -1,0 +1,56 @@
+/* Dashboard 工作台样式 */
+
+/* 页面标题图标 */
+.page-header h1 i { margin-right: 10px; color: var(--primary); }
+
+/* 图标通用边距 */
+.header-icon-inline { margin-right: 8px; color: var(--primary); }
+.header-icon-danger { margin-right: 8px; color: var(--danger); }
+
+/* 图表容器空状态 */
+.chart-empty {
+  display: flex; align-items: center; justify-content: center;
+  height: 100%; color: #94a3b8; font-size: 13px; gap: 8px;
+}
+
+/* 卡片体无内边距（表格全宽） */
+.card-body-no-padding { padding: 0 !important; }
+
+/* 数据表格容器 */
+.table-wrap { overflow-x: auto; }
+.table-wrap table { width: 100%; border-collapse: collapse; }
+.table-wrap th, .table-wrap td { padding: 10px 14px; text-align: left; border-bottom: 1px solid var(--border); font-size: 13px; }
+.table-wrap th { background: var(--bg); font-weight: 600; font-size: 12px; color: var(--text-muted); text-transform: uppercase; }
+.table-wrap tbody tr:hover { background: var(--bg-hover); }
+
+/* 单元格通用样式 */
+.cell-ellipsis { font-weight: 500; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cell-muted { font-size: 12px; color: var(--text-muted); }
+.cell-code { font-size: 12px; color: var(--text-muted); }
+.cell-num { font-weight: 600; }
+.cell-state { font-size: 13px; color: var(--text-muted); }
+.cell-overdue { font-size: 13px; color: var(--danger); }
+
+/* 进度条文本 */
+.progress-text { font-size: 12px; color: var(--text-muted); width: 32px; }
+
+/* 销售漏斗 */
+.funnel-row { margin-bottom: 12px; }
+.funnel-labels { display: flex; justify-content: space-between; margin-bottom: 4px; font-size: 13px; }
+.funnel-amount { color: var(--text-muted); }
+
+/* 库存预警 */
+.cell-stock-danger { color: var(--danger); }
+.cell-stock-warn { color: var(--warning); }
+
+/* 通知列表 */
+.notify-item {
+  padding: 12px 20px; border-bottom: 1px solid var(--border);
+  display: flex; gap: 12px; align-items: flex-start;
+}
+.notify-item-unread { background: rgba(37, 99, 235, .02); }
+.notify-icon { font-size: 16px; }
+.notify-title { font-weight: 500; font-size: 14px; }
+.notify-content { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+.notify-time { font-size: 11px; color: var(--text-muted); margin-top: 4px; }
+.notify-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--primary); flex-shrink: 0; margin-top: 4px; }

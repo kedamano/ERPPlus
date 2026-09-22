@@ -11,7 +11,15 @@
  */
 export function hasPermission(permissions, perm) {
   if (!permissions) return false
-  const perms = typeof permissions === 'string' ? JSON.parse(permissions) : permissions
+  let perms
+  try {
+    perms = typeof permissions === 'string' ? JSON.parse(permissions) : permissions
+  } catch {
+    // JSON 解析失败，返回 false 而不是抛异常
+    console.warn('parsePermissions failed:', permissions)
+    return false
+  }
+  if (!Array.isArray(perms)) return false
   if (perms.includes('*')) return true
   // 支持精确匹配和通配符（如 finance.* 匹配 finance）
   return perms.some(p => p === perm || p === `${perm}.*` || p === '*')
@@ -41,10 +49,17 @@ export function hasAllPermissions(permissions, requiredPerms) {
 
 /**
  * 解析权限列表（统一处理字符串和数组格式）
- * @param {string|string[]} permissions 
+ * @param {string|string[]} permissions
  * @returns {string[]}
  */
 export function parsePermissions(permissions) {
   if (!permissions) return []
-  return typeof permissions === 'string' ? JSON.parse(permissions) : permissions
+  try {
+    const result = typeof permissions === 'string' ? JSON.parse(permissions) : permissions
+    return Array.isArray(result) ? result : []
+  } catch {
+    // JSON 解析失败（如损坏的 localStorage），安全降级为空数组
+    console.warn('parsePermissions failed, returning empty array:', permissions)
+    return []
+  }
 }

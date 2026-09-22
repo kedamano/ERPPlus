@@ -3,6 +3,7 @@ import { NavLink, useLocation, Navigate } from 'react-router-dom'
 import { AuthContext, ThemeContext } from '../App'
 import api from '../utils/api'
 import { hasPermission, parsePermissions } from '../utils/permissions'
+import './Layout.css'
 
 const NAV = [
   { group: '核心模块', items: [
@@ -13,12 +14,15 @@ const NAV = [
     { path: '/finance', icon: 'fa-solid fa-coins', label: '财务管理', perm: 'finance' },
     { path: '/projects', icon: 'fa-solid fa-diagram-project', label: '项目管理', perm: 'projects' },
   ]},
-  { group: '智能助手', items: [
+  { group: '智能工具', items: [
     { path: '/analytics', icon: 'fa-solid fa-chart-pie', label: '商业智能', perm: 'dashboard' },
     { path: '/ai', icon: 'fa-solid fa-robot', label: 'AI 助手', perm: 'ai' },
+    { path: '/announcements', icon: 'fa-solid fa-bullhorn', label: '通知公告', perm: 'dashboard' },
   ]},
   { group: '系统管理', items: [
     { path: '/users', icon: 'fa-solid fa-shield-halved', label: '用户权限', perm: 'users' },
+    { path: '/system/configs', icon: 'fa-solid fa-sliders', label: '字典管理', perm: 'system' },
+    { path: '/system/logs', icon: 'fa-solid fa-clipboard-list', label: '操作日志', perm: 'system' },
   ]},
 ]
 
@@ -33,9 +37,8 @@ export default function Layout({ children }) {
   const location = useLocation()
 
   useEffect(() => {
-    api.get('/dashboard').then(d => {
-      const notifs = d.notifications || []
-      setUnreadCount(notifs.filter(n => !n.is_read).length)
+    api.get('/dashboard/notifications/unread-count').then(d => {
+      setUnreadCount(d.count || 0)
     }).catch(() => {})
   }, [location.pathname])
 
@@ -160,18 +163,39 @@ export default function Layout({ children }) {
           >
             <i className={theme === 'light' ? 'fa-solid fa-moon' : 'fa-solid fa-sun'} />
           </button>
-          <button className="header-icon-btn" title="系统消息" style={{ position: 'relative' }}>
+          <NavLink to="/announcements" className="header-icon-btn" title="通知公告" style={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center', textDecoration: 'none', color: 'inherit' }}>
             <i className="fa-solid fa-bell" />
-            <span className="notif-badge">{unreadCount || ''}</span>
-          </button>
-          <button
-            className="btn btn-secondary btn-sm"
-            onClick={logout}
-            style={{ fontSize: 13, gap: 6 }}
-          >
-            <i className="fa-solid fa-right-from-bracket" />
-            退出
-          </button>
+            {unreadCount > 0 && <span className="notif-badge">{unreadCount > 99 ? '99+' : unreadCount}</span>}
+          </NavLink>
+          {/* 用户菜单 */}
+          <div style={{ position: 'relative' }}>
+            <button
+              className="user-dropdown-trigger"
+              onClick={() => {
+                const menu = document.getElementById('user-dropdown-menu')
+                if (menu) menu.classList.toggle('show')
+              }}
+            >
+              <div className="user-menu-avatar">
+                {user?.full_name?.[0] || user?.username?.[0] || 'U'}
+              </div>
+              <span className="user-menu-name">
+                {user?.full_name || user?.username}
+              </span>
+              <i className="fa-solid fa-chevron-down" style={{ fontSize: 10, color: 'var(--text-muted)' }} />
+            </button>
+            <div id="user-dropdown-menu" className="user-dropdown-menu">
+              <NavLink to="/profile" className="dropdown-item" onClick={() => { const m = document.getElementById('user-dropdown-menu'); if (m) m.classList.remove('show') }}>
+                <i className="fa-solid fa-circle-user" style={{ color: '#2563eb' }} />
+                个人中心
+              </NavLink>
+              <div style={{ height: 1, background: 'var(--border)', margin: '0 8px' }} />
+              <button className="dropdown-item" style={{ color: '#ef4444' }} onClick={() => { logout(); const m = document.getElementById('user-dropdown-menu'); if (m) m.classList.remove('show') }}>
+                <i className="fa-solid fa-right-from-bracket" />
+                退出登录
+              </button>
+            </div>
+          </div>
         </div>
       </header>
 

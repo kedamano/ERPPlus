@@ -22,7 +22,7 @@ export default function InventoryPage() {
   const [limit] = useState(20)
 
   useEffect(() => {
-    api.get('/inventory/inventory/stats').then(setStats)
+    api.get('/inventory/stats').then(setStats)
   }, [])
 
   const loadTab = useCallback((t, p = 1) => {
@@ -84,7 +84,7 @@ export default function InventoryPage() {
   const updateOrderStatus = async (id, status) => {
     try {
       await api.put(`/inventory/purchase-orders/${id}/status`, { status })
-      loadTab('orders', page); api.get('/inventory/inventory/stats').then(setStats)
+      loadTab('orders', page); api.get('/inventory/stats').then(setStats)
     } catch (e) { alert(e.error || '操作失败') }
   }
 
