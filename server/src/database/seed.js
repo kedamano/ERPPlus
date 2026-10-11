@@ -58,14 +58,14 @@ function seedDatabase() {
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
   const empData = [
-    [empIds[0], 'EMP001', '张伟', '男', '13800000002', 'zhangwei@erp.com', deptIds.zb, '总经理', '2020-01-01', '正式', 50000, 'active'],
-    [empIds[1], 'EMP002', '李华', '女', '13800000003', 'lihua@erp.com', deptIds.hr, 'HR经理', '2020-03-01', '正式', 18000, 'active'],
-    [empIds[2], 'EMP003', '王芳', '女', '13800000004', 'wangfang@erp.com', deptIds.cw, '财务经理', '2020-03-15', '正式', 20000, 'active'],
-    [empIds[3], 'EMP004', '陈军', '男', '13800000005', 'chenjun@erp.com', deptIds.xs, '销售经理', '2020-05-01', '正式', 15000, 'active'],
-    [empIds[4], 'EMP005', '赵明', '男', '13800000006', 'zhaoming@erp.com', deptIds.it, '技术总监', '2021-01-01', '正式', 30000, 'active'],
-    [empIds[5], 'EMP006', '刘洋', '男', '13800000007', 'liuyang@erp.com', deptIds.xs, '销售代表', '2021-06-01', '正式', 8000, 'active'],
-    [empIds[6], 'EMP007', '孙静', '女', '13800000008', 'sunjing@erp.com', deptIds.hr, 'HR专员', '2022-03-01', '正式', 8000, 'active'],
-    [empIds[7], 'EMP008', '周强', '男', '13800000009', 'zhouqiang@erp.com', deptIds.sc, '生产主管', '2021-09-01', '正式', 12000, 'active'],
+    [empIds[0], 'EMP001', '张伟', '男', '13800000002', 'zhangwei@erp.com', deptIds.zb, '总经理', '2020-01-01', 'fulltime', 50000, 'active'],
+    [empIds[1], 'EMP002', '李华', '女', '13800000003', 'lihua@erp.com', deptIds.hr, 'HR经理', '2020-03-01', 'fulltime', 18000, 'active'],
+    [empIds[2], 'EMP003', '王芳', '女', '13800000004', 'wangfang@erp.com', deptIds.cw, '财务经理', '2020-03-15', 'fulltime', 20000, 'active'],
+    [empIds[3], 'EMP004', '陈军', '男', '13800000005', 'chenjun@erp.com', deptIds.xs, '销售经理', '2020-05-01', 'fulltime', 15000, 'active'],
+    [empIds[4], 'EMP005', '赵明', '男', '13800000006', 'zhaoming@erp.com', deptIds.it, '技术总监', '2021-01-01', 'fulltime', 30000, 'active'],
+    [empIds[5], 'EMP006', '刘洋', '男', '13800000007', 'liuyang@erp.com', deptIds.xs, '销售代表', '2021-06-01', 'fulltime', 8000, 'active'],
+    [empIds[6], 'EMP007', '孙静', '女', '13800000008', 'sunjing@erp.com', deptIds.hr, 'HR专员', '2022-03-01', 'fulltime', 8000, 'active'],
+    [empIds[7], 'EMP008', '周强', '男', '13800000009', 'zhouqiang@erp.com', deptIds.sc, '生产主管', '2021-09-01', 'fulltime', 12000, 'active'],
   ];
   for (const e of empData) insertEmp.run(...e);
 
@@ -165,7 +165,7 @@ function seedDatabase() {
   insertAcct.run(acctIds.prepay, '1123', '预付账款', 'asset', 120000);
   insertAcct.run(acctIds.ap, '2202', '应付账款', 'liability', 560000);
   insertAcct.run(acctIds.tax, '2221', '应交税费', 'liability', 180000);
-  insertAcct.run(acctIds.income, '6001', '主营业务收入', 'income', 0);
+  insertAcct.run(acctIds.income, '6001', '主营业务收入', 'revenue', 0);
   insertAcct.run(acctIds.cost, '6401', '主营业务成本', 'expense', 0);
   insertAcct.run(acctIds.expense, '6601', '销售费用', 'expense', 0);
 

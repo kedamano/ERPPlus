@@ -158,4 +158,22 @@ router.put('/service-requests/:id', (req, res) => {
   } catch (e) { res.status(500).json({ error: e.message }) }
 })
 
+// CRM统计
+router.get('/stats', (req, res) => {
+  try {
+    const totalCustomers = db.prepare("SELECT COUNT(*) as cnt FROM customers WHERE status='active'").get().cnt;
+    const totalLeadValue = db.prepare("SELECT SUM(amount) as total FROM sales_leads WHERE stage NOT IN ('lost')").get().total || 0;
+    const wonDeals = db.prepare("SELECT COUNT(*) as cnt, SUM(amount) as total FROM sales_leads WHERE stage='won'").get();
+    const openService = db.prepare("SELECT COUNT(*) as cnt FROM service_requests WHERE status='open'").get().cnt;
+    const stageStats = db.prepare(`SELECT stage, COUNT(*) as count, SUM(amount) as amount FROM sales_leads GROUP BY stage`).all();
+    const topCustomers = db.prepare(`SELECT name, annual_value, credit_level FROM customers ORDER BY annual_value DESC LIMIT 5`).all();
+    const monthlyLeads = db.prepare(`
+      SELECT strftime('%m', created_at) as month, COUNT(*) as count, SUM(amount) as amount
+      FROM sales_leads WHERE created_at >= date('now', '-6 months')
+      GROUP BY strftime('%Y-%m', created_at) ORDER BY month
+    `).all();
+    res.json({ totalCustomers, totalLeadValue, wonDeals, openService, stageStats, topCustomers, monthlyLeads });
+  } catch (e) { res.status(500).json({ error: '获取CRM统计失败: ' + e.message }); }
+});
+
 module.exports = router

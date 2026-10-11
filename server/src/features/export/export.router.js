@@ -110,7 +110,7 @@ function createExportRouter() {
       const db = getDb();
       const list = db.prepare(`
         SELECT i.*, 
-          CASE WHEN i.type = 'receivable' THEN c.name ELSE s.name END as counterparty_name
+          CASE WHEN i.type = 'sales' THEN c.name ELSE s.name END as counterparty_name
         FROM invoices i
         LEFT JOIN customers c ON i.customer_id = c.id
         LEFT JOIN suppliers s ON i.supplier_id = s.id

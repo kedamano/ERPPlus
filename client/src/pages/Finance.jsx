@@ -17,7 +17,7 @@ export default function FinancePage() {
     { account_id: '', description: '', debit: 0, credit: 0 },
     { account_id: '', description: '', debit: 0, credit: 0 },
   ])
-  const [invoiceType, setInvoiceType] = useState('receivable')
+  const [invoiceType, setInvoiceType] = useState('sales')
   const [page, setPage] = useState(1)
   const [totalPages, setTotalPages] = useState(1)
   const [total, setTotal] = useState(0)
@@ -35,10 +35,10 @@ export default function FinancePage() {
       vouchers: () => api.get('/finance/vouchers', { params: { page: p, limit } }).then(r => {
         setVouchers(r.data || []); setTotal(r.total || 0); setTotalPages(r.totalPages || 1)
       }),
-      receivable: () => api.get('/finance/invoices', { params: { type: 'receivable', page: p, limit } }).then(r => {
+      receivable: () => api.get('/finance/invoices', { params: { type: 'sales', page: p, limit } }).then(r => {
         setInvoices(r.data || []); setTotal(r.total || 0); setTotalPages(r.totalPages || 1)
       }),
-      payable: () => api.get('/finance/invoices', { params: { type: 'payable', page: p, limit } }).then(r => {
+      payable: () => api.get('/finance/invoices', { params: { type: 'purchase', page: p, limit } }).then(r => {
         setInvoices(r.data || []); setTotal(r.total || 0); setTotalPages(r.totalPages || 1)
       }),
     }
@@ -102,8 +102,8 @@ export default function FinancePage() {
   const tabs = [
     { id: 'dashboard', label: '财务概览', icon: 'fa-solid fa-coins' },
     { id: 'vouchers', label: '凭证管理', icon: 'fa-solid fa-file-invoice' },
-    { id: 'receivable', label: '应收账款', icon: 'fa-solid fa-arrow-down-to-bracket' },
-    { id: 'payable', label: '应付账款', icon: 'fa-solid fa-arrow-up-from-bracket' },
+    { id: 'sales', label: '应收账款', icon: 'fa-solid fa-arrow-down-to-bracket' },
+    { id: 'purchase', label: '应付账款', icon: 'fa-solid fa-arrow-up-from-bracket' },
     { id: 'accounts', label: '会计科目', icon: 'fa-solid fa-book' },
   ]
 
@@ -291,18 +291,18 @@ export default function FinancePage() {
         </>
       )}
 
-      {(tab === 'receivable' || tab === 'payable') && (
+      {(tab === 'sales' || tab === 'purchase') && (
         <>
           <div className="search-bar">
             <input className="form-control search-input" placeholder="搜索..." value={search} onChange={e => setSearch(e.target.value)} />
-            <button className="btn btn-primary" onClick={() => { setInvoiceType(tab); openModal('invoice') }}><i className="fa-solid fa-plus"/>新增{tab === 'receivable' ? '应收' : '应付'}发票</button>
+            <button className="btn btn-primary" onClick={() => { setInvoiceType(tab); openModal('invoice') }}><i className="fa-solid fa-plus"/>新增{tab === 'sales' ? '应收' : '应付'}发票</button>
           </div>
           {loading ? <div className="loading"><div className="spinner" /></div> : (
             <div className="card">
               <div className="card-body" style={{ padding: 0 }}>
                 <div className="table-wrap">
                   <table>
-                    <thead><tr><th>发票号</th><th>{tab === 'receivable' ? '客户' : '供应商'}</th><th>金额</th><th>税额</th><th>合计</th><th>到期日</th><th>已付金额</th><th>状态</th><th>操作</th></tr></thead>
+                    <thead><tr><th>发票号</th><th>{tab === 'sales' ? '客户' : '供应商'}</th><th>金额</th><th>税额</th><th>合计</th><th>到期日</th><th>已付金额</th><th>状态</th><th>操作</th></tr></thead>
                     <tbody>
                       {invoices.map(inv => (
                         <tr key={inv.id}>
@@ -422,10 +422,10 @@ export default function FinancePage() {
       {modal === 'invoice' && (
         <div className="modal-overlay" onClick={closeModal}>
           <div className="modal" style={{ maxWidth: 480 }} onClick={e => e.stopPropagation()}>
-            <div className="modal-header"><h2>新增{invoiceType === 'receivable' ? '应收' : '应付'}发票</h2><button className="modal-close" onClick={closeModal}><i className="fa-solid fa-xmark"/></button></div>
+            <div className="modal-header"><h2>新增{invoiceType === 'sales' ? '应收' : '应付'}发票</h2><button className="modal-close" onClick={closeModal}><i className="fa-solid fa-xmark"/></button></div>
             <div className="modal-body">
               <div className="grid-2">
-                <div className="form-group"><label className="form-label">{invoiceType === 'receivable' ? '客户名称' : '供应商名称'}</label><input className="form-control" value={form.party_name || ''} onChange={e => setForm(f => ({ ...f, party_name: e.target.value }))} /></div>
+                <div className="form-group"><label className="form-label">{invoiceType === 'sales' ? '客户名称' : '供应商名称'}</label><input className="form-control" value={form.party_name || ''} onChange={e => setForm(f => ({ ...f, party_name: e.target.value }))} /></div>
                 <div className="form-group"><label className="form-label">发票金额</label><input className="form-control" type="number" value={form.amount || ''} onChange={e => setForm(f => ({ ...f, amount: e.target.value }))} /></div>
                 <div className="form-group"><label className="form-label">税率</label>
                   <select className="form-control" value={form.tax_rate || 0.13} onChange={e => setForm(f => ({ ...f, tax_rate: Number(e.target.value) }))}>

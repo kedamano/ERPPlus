@@ -20,6 +20,11 @@ uploads/
 *.sqlite3
 *.db-shm
 *.db-wal
+server/data/
+
+# Coverage
+coverage/
+.nyc_output/
 
 # WorkBuddy
 .workbuddy/

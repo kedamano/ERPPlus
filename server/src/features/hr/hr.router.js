@@ -37,7 +37,7 @@ router.post('/employees', (req, res) => {
     db.prepare(`
       INSERT INTO employees (id, employee_no, full_name, gender, birth_date, id_card, phone, email, department_id, position, hire_date, contract_type, contract_end, salary, status)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(id, data.employee_no || empNo, data.full_name, data.gender, data.birth_date, data.id_card, data.phone, data.email, data.department_id, data.position, data.hire_date, data.contract_type || '正式', data.contract_end, data.salary || 0, 'active');
+    `).run(id, data.employee_no || empNo, data.full_name, data.gender, data.birth_date, data.id_card, data.phone, data.email, data.department_id, data.position, data.hire_date, data.contract_type || 'fulltime', data.contract_end, data.salary || 0, 'active');
     res.json({ id, employee_no: data.employee_no || empNo, message: '员工创建成功' });
   } catch (e) { res.status(400).json({ error: e.message }); }
 });

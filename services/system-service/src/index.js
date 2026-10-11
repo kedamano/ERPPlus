@@ -220,6 +220,29 @@ systemRouter.get('/logs/audit', (req, res) => {
   } catch (e) { res.status(500).json({ error: e.message }) }
 })
 
+// 获取单个配置
+systemRouter.get('/configs/:key', (req, res) => {
+  try {
+    const db = getDb()
+    const item = db.prepare('SELECT * FROM system_configs WHERE config_key = ?').get(req.params.key)
+    if (!item) return res.status(404).json({ error: '配置不存在' })
+    res.json(item)
+  } catch (e) { res.status(500).json({ error: e.message }) }
+})
+
+// 日志统计摘要
+systemRouter.get('/logs/summary', (req, res) => {
+  if (!req.user?.permissions?.includes('*')) return res.status(403).json({ error: '无权访问' })
+  try {
+    const db = getDb()
+    const today = db.prepare("SELECT COUNT(*) as cnt FROM api_logs WHERE date(created_at) = date('now')").get().cnt
+    const errors = db.prepare("SELECT COUNT(*) as cnt FROM api_logs WHERE status_code >= 400 AND date(created_at) = date('now')").get().cnt
+    const logins = db.prepare("SELECT COUNT(*) as cnt FROM login_logs WHERE date(created_at) = date('now') AND status = 'success'").get().cnt
+    const loginFails = db.prepare("SELECT COUNT(*) as cnt FROM login_logs WHERE date(created_at) = date('now') AND status = 'fail'").get().cnt
+    res.json({ today, errors, logins, loginFails })
+  } catch (e) { res.status(500).json({ error: e.message }) }
+})
+
 app.use('/system', systemRouter)
 
 const server = app.listen(PORT, () => {

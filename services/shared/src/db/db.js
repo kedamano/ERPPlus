@@ -1,13 +1,17 @@
 /**
- * 数据库连接 — 每个微服务共享同一个 SQLite 数据库
- * 所有微服务进程读写同一文件，通过 WAL 模式保证并发安全
+ * 数据库连接 — 所有微服务与单体后端共享同一个 SQLite 数据库文件
+ * 默认指向单体 server 的数据目录 (server/data/erp.db)，通过 WAL 模式保证多进程并发安全。
+ * 可用环境变量 DB_PATH 覆盖（测试或自定义路径）。
  */
 const Database = require('better-sqlite3')
 const path = require('path')
 const fs = require('fs')
 
-const DEFAULT_DB_PATH = path.join(__dirname, '../../../data/erp.db')
-const DB_PATH = path.resolve(process.env.DB_PATH || DEFAULT_DB_PATH)
+// 单体后端与微服务共享同一数据库文件，避免数据分裂。
+// 默认指向单体 server 的数据目录；可通过 DB_PATH 环境变量覆盖。
+const REPO_ROOT = path.resolve(__dirname, '../../../..')
+const DEFAULT_DB_PATH = process.env.DB_PATH || path.join(REPO_ROOT, 'server/data/erp.db')
+const DB_PATH = path.resolve(DEFAULT_DB_PATH)
 const DATA_DIR = path.dirname(DB_PATH)
 
 if (!fs.existsSync(DATA_DIR)) {

@@ -5,6 +5,7 @@ const express = require('express')
 const cors = require('cors')
 const http = require('http')
 const { logger } = require('../../shared/src/utils/logger')
+const { sendError } = require('../../shared/src/utils/response')
 
 const app = express()
 const PORT = process.env.GATEWAY_PORT || 3000
@@ -90,14 +91,12 @@ function proxyRequest(req, res, serviceKey) {
 
   proxy.on('error', (err) => {
     logger.error('Gateway proxy error', { service: serviceKey, error: err.message })
-    if (!res.headersSent) {
-      res.status(502).json({ error: `服务暂不可用: ${serviceKey}` })
-    }
+    sendError(res, new Error(`服务暂不可用: ${serviceKey}`), 502)
   })
 
   proxy.on('timeout', () => {
     proxy.destroy()
-    if (!res.headersSent) res.status(504).json({ error: '代理请求超时' })
+    sendError(res, new Error('代理请求超时'), 504)
   })
 
   if (['POST', 'PUT', 'PATCH'].includes(req.method) && req.body && Object.keys(req.body).length > 0) {
@@ -113,21 +112,26 @@ const publicPaths = ['/auth/login', '/auth/refresh', '/auth/directory', '/health
 const sortedPrefixes = Object.keys(SERVICE_REGISTRY).sort((a, b) => b.length - a.length)
 
 app.use((req, res, next) => {
+  // 路由匹配使用「已剥离 /api 前缀」的路径。
+  // 注意：Express 不会因 req.url 被改写而更新 req.path，
+  // 因此必须用 req.url（而非 req.path）进行前缀匹配，否则所有路由都会 404。
+  const routePath = req.url.split('?')[0]
+
   // 找到匹配的前缀
   let targetService = null
   for (const prefix of sortedPrefixes) {
-    if (req.path === `/${prefix}` || req.path.startsWith(`/${prefix}/`)) {
+    if (routePath === `/${prefix}` || routePath.startsWith(`/${prefix}/`)) {
       targetService = prefix
       break
     }
   }
 
   if (!targetService) {
-    return res.status(404).json({ error: '接口不存在', path: req.path })
+    return res.status(404).json({ error: '接口不存在', path: routePath })
   }
 
   // 公开路径不验证
-  if (publicPaths.some(p => req.path.startsWith(p))) {
+  if (publicPaths.some(p => routePath.startsWith(p))) {
     return proxyRequest(req, res, targetService)
   }
 

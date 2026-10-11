@@ -5,6 +5,9 @@ const router = express.Router()
 router.use(authenticate)
 router.use(requirePermission('dashboard'))
 
+// 日期校验下沉到共享模块（单一来源，避免双轨代码漂移）
+const { sanitizeDate } = require('../../../shared/src/utils/date')
+
 /* ===================================================================
  * 辅助：按 period 参数生成月份列表
  * ================================================================= */
@@ -306,11 +309,16 @@ router.get('/report/:type', (req, res) => {
   try {
     const { type } = req.params
     const { start_date, end_date, group_by } = req.query
-    const hasDate = start_date || end_date
+    const sd = sanitizeDate(start_date)
+    const ed = sanitizeDate(end_date)
+    if ((start_date && sd === undefined) || (end_date && ed === undefined)) {
+      return res.status(400).json({ error: '日期格式无效，必须为 YYYY-MM-DD' })
+    }
+    const hasDate = sd || ed
     const dateFilter = hasDate ? (() => {
       const conds = []
-      if (start_date) conds.push(`strftime('%s', created_at||'T00:00:00') >= strftime('%s','${start_date}T00:00:00')`)
-      if (end_date) conds.push(`strftime('%s', created_at||'T23:59:59') <= strftime('%s','${end_date}T23:59:59')`)
+      if (sd) conds.push(`strftime('%s', created_at||'T00:00:00') >= strftime('%s','${sd}T00:00:00')`)
+      if (ed) conds.push(`strftime('%s', created_at||'T23:59:59') <= strftime('%s','${ed}T23:59:59')`)
       return 'WHERE ' + conds.join(' AND ')
     })() : ''
 

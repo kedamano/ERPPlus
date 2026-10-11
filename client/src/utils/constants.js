@@ -131,8 +131,8 @@ export const TASK_PRIORITY_MAP = {
 
 /** 发票类型映射 */
 export const INVOICE_TYPE_MAP = {
-  receivable: '应收账款',
-  payable: '应付账款'
+  sales: '应收账款',
+  purchase: '应付账款'
 }
 
 /** 发票状态映射 */

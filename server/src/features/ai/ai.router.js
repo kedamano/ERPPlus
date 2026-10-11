@@ -639,22 +639,22 @@ function queryFinance(db, type) {
     case 'overview': {
       const cashBalance = db.prepare("SELECT balance FROM accounts WHERE code = '1001'").get()?.balance || 0;
       const bankBalance = db.prepare("SELECT balance FROM accounts WHERE code = '1002'").get()?.balance || 0;
-      const receivables = db.prepare("SELECT SUM(total - paid_amount) as amt FROM invoices WHERE type='receivable' AND status!='paid'").get()?.amt || 0;
-      const payables = db.prepare("SELECT SUM(total - paid_amount) as amt FROM invoices WHERE type='payable' AND status!='paid'").get()?.amt || 0;
-      const overdueReceivables = db.prepare("SELECT COUNT(*) as cnt FROM invoices WHERE type='receivable' AND due_date < date('now') AND status != 'paid'").get().cnt;
+      const receivables = db.prepare("SELECT SUM(total - paid_amount) as amt FROM invoices WHERE type='sales' AND status!='paid'").get()?.amt || 0;
+      const payables = db.prepare("SELECT SUM(total - paid_amount) as amt FROM invoices WHERE type='purchase' AND status!='paid'").get()?.amt || 0;
+      const overdueReceivables = db.prepare("SELECT COUNT(*) as cnt FROM invoices WHERE type='sales' AND due_date < date('now') AND status != 'paid'").get().cnt;
       return { cashBalance, bankBalance, receivables, payables, overdueReceivables, totalAssets: cashBalance + bankBalance + receivables };
     }
     case 'monthly_income': {
       return db.prepare(`
         SELECT strftime('%Y-%m', created_at) as month, SUM(amount) as income, SUM(total) as total_with_tax
-        FROM invoices WHERE type='receivable' AND created_at >= date('now', '-12 months')
+        FROM invoices WHERE type='sales' AND created_at >= date('now', '-12 months')
         GROUP BY strftime('%Y-%m', created_at) ORDER BY month
       `).all();
     }
     case 'monthly_expense': {
       return db.prepare(`
         SELECT strftime('%Y-%m', created_at) as month, SUM(amount) as expense, SUM(total) as total_with_tax
-        FROM invoices WHERE type='payable' AND created_at >= date('now', '-12 months')
+        FROM invoices WHERE type='purchase' AND created_at >= date('now', '-12 months')
         GROUP BY strftime('%Y-%m', created_at) ORDER BY month
       `).all();
     }
@@ -812,7 +812,7 @@ function queryProjects(db, type) {
 }
 
 function queryDashboard(db) {
-  const totalRevenue = db.prepare("SELECT SUM(total) as total FROM invoices WHERE type='receivable'").get()?.total || 0;
+  const totalRevenue = db.prepare("SELECT SUM(total) as total FROM invoices WHERE type='sales'").get()?.total || 0;
   const totalCustomers = db.prepare("SELECT COUNT(*) as cnt FROM customers WHERE status='active'").get().cnt;
   const totalEmployees = db.prepare("SELECT COUNT(*) as cnt FROM employees WHERE status='active'").get().cnt;
   const activeProjects = db.prepare("SELECT COUNT(*) as cnt FROM projects WHERE status='in_progress'").get().cnt;
@@ -821,8 +821,8 @@ function queryDashboard(db) {
 
   const revenueTrend = db.prepare(`
     SELECT strftime('%Y-%m', created_at) as month,
-           SUM(CASE WHEN type='receivable' THEN total ELSE 0 END) as income,
-           SUM(CASE WHEN type='payable' THEN total ELSE 0 END) as expense
+           SUM(CASE WHEN type='sales' THEN total ELSE 0 END) as income,
+           SUM(CASE WHEN type='purchase' THEN total ELSE 0 END) as expense
     FROM invoices WHERE created_at >= date('now', '-6 months')
     GROUP BY strftime('%Y-%m', created_at) ORDER BY month
   `).all();
@@ -858,19 +858,19 @@ function getReportTitle(type, period) {
 function generateFinanceSummary(db) {
   const cashBalance = db.prepare("SELECT balance FROM accounts WHERE code = '1001'").get()?.balance || 0;
   const bankBalance = db.prepare("SELECT balance FROM accounts WHERE code = '1002'").get()?.balance || 0;
-  const receivables = db.prepare("SELECT SUM(total - paid_amount) as amt FROM invoices WHERE type='receivable' AND status!='paid'").get()?.amt || 0;
-  const payables = db.prepare("SELECT SUM(total - paid_amount) as amt FROM invoices WHERE type='payable' AND status!='paid'").get()?.amt || 0;
-  const overdueReceivables = db.prepare("SELECT COUNT(*) as cnt FROM invoices WHERE type='receivable' AND due_date < date('now') AND status != 'paid'").get().cnt;
+  const receivables = db.prepare("SELECT SUM(total - paid_amount) as amt FROM invoices WHERE type='sales' AND status!='paid'").get()?.amt || 0;
+  const payables = db.prepare("SELECT SUM(total - paid_amount) as amt FROM invoices WHERE type='purchase' AND status!='paid'").get()?.amt || 0;
+  const overdueReceivables = db.prepare("SELECT COUNT(*) as cnt FROM invoices WHERE type='sales' AND due_date < date('now') AND status != 'paid'").get().cnt;
 
   const monthlyIncome = db.prepare(`
     SELECT strftime('%Y-%m', created_at) as month, SUM(amount) as total, SUM(tax) as tax, SUM(total) as grand_total
-    FROM invoices WHERE type='receivable' AND created_at >= date('now', '-6 months')
+    FROM invoices WHERE type='sales' AND created_at >= date('now', '-6 months')
     GROUP BY strftime('%Y-%m', created_at) ORDER BY month
   `).all();
 
   const monthlyExpense = db.prepare(`
     SELECT strftime('%Y-%m', created_at) as month, SUM(amount) as total, SUM(tax) as tax, SUM(total) as grand_total
-    FROM invoices WHERE type='payable' AND created_at >= date('now', '-6 months')
+    FROM invoices WHERE type='purchase' AND created_at >= date('now', '-6 months')
     GROUP BY strftime('%Y-%m', created_at) ORDER BY month
   `).all();
 
@@ -921,8 +921,8 @@ function generateFinanceSummary(db) {
 function generateBalanceSheet(db) {
   const cashBalance = db.prepare("SELECT balance FROM accounts WHERE code = '1001'").get()?.balance || 0;
   const bankBalance = db.prepare("SELECT balance FROM accounts WHERE code = '1002'").get()?.balance || 0;
-  const receivables = db.prepare("SELECT SUM(total - paid_amount) as amt FROM invoices WHERE type='receivable' AND status!='paid'").get()?.amt || 0;
-  const payables = db.prepare("SELECT SUM(total - paid_amount) as amt FROM invoices WHERE type='payable' AND status!='paid'").get()?.amt || 0;
+  const receivables = db.prepare("SELECT SUM(total - paid_amount) as amt FROM invoices WHERE type='sales' AND status!='paid'").get()?.amt || 0;
+  const payables = db.prepare("SELECT SUM(total - paid_amount) as amt FROM invoices WHERE type='purchase' AND status!='paid'").get()?.amt || 0;
   const inventoryValue = db.prepare("SELECT SUM(stock_qty * cost_price) as val FROM products WHERE status='active'").get()?.val || 0;
 
   const accounts = db.prepare('SELECT code, name, balance FROM accounts ORDER BY code').all();
@@ -969,10 +969,10 @@ function generateBalanceSheet(db) {
 function generateIncomeStatement(db) {
   const monthlyData = db.prepare(`
     SELECT strftime('%Y-%m', created_at) as month,
-           SUM(CASE WHEN type='receivable' THEN amount ELSE 0 END) as income,
-           SUM(CASE WHEN type='receivable' THEN tax ELSE 0 END) as income_tax,
-           SUM(CASE WHEN type='payable' THEN amount ELSE 0 END) as expense,
-           SUM(CASE WHEN type='payable' THEN tax ELSE 0 END) as expense_tax
+           SUM(CASE WHEN type='sales' THEN amount ELSE 0 END) as income,
+           SUM(CASE WHEN type='sales' THEN tax ELSE 0 END) as income_tax,
+           SUM(CASE WHEN type='purchase' THEN amount ELSE 0 END) as expense,
+           SUM(CASE WHEN type='purchase' THEN tax ELSE 0 END) as expense_tax
     FROM invoices WHERE created_at >= date('now', '-6 months')
     GROUP BY strftime('%Y-%m', created_at) ORDER BY month
   `).all();
@@ -1023,13 +1023,13 @@ function generateIncomeStatement(db) {
 function generateCashFlow(db) {
   const monthlyReceivable = db.prepare(`
     SELECT strftime('%Y-%m', created_at) as month, SUM(amount) as total, SUM(paid_amount) as paid
-    FROM invoices WHERE type='receivable' AND created_at >= date('now', '-6 months')
+    FROM invoices WHERE type='sales' AND created_at >= date('now', '-6 months')
     GROUP BY strftime('%Y-%m', created_at) ORDER BY month
   `).all();
 
   const monthlyPayable = db.prepare(`
     SELECT strftime('%Y-%m', created_at) as month, SUM(amount) as total, SUM(paid_amount) as paid
-    FROM invoices WHERE type='payable' AND created_at >= date('now', '-6 months')
+    FROM invoices WHERE type='purchase' AND created_at >= date('now', '-6 months')
     GROUP BY strftime('%Y-%m', created_at) ORDER BY month
   `).all();
 
@@ -1075,7 +1075,7 @@ function generateReceivableAging(db) {
            CAST(julianday('now') - julianday(i.due_date) AS INTEGER) as overdue_days
     FROM invoices i
     LEFT JOIN customers c ON i.customer_id = c.id
-    WHERE i.type='receivable' AND i.status != 'paid'
+    WHERE i.type='sales' AND i.status != 'paid'
     ORDER BY overdue_days DESC
   `).all();
 
@@ -1118,7 +1118,7 @@ function generatePayableAging(db) {
            CAST(julianday(i.due_date) - julianday('now') AS INTEGER) as remaining_days
     FROM invoices i
     LEFT JOIN suppliers s ON i.supplier_id = s.id
-    WHERE i.type='payable' AND i.status != 'paid'
+    WHERE i.type='purchase' AND i.status != 'paid'
     ORDER BY remaining_days ASC
   `).all();
 
@@ -1162,11 +1162,11 @@ function getSystemContext(db) {
   // 财务
   const cashBalance = db.prepare("SELECT balance FROM accounts WHERE code = '1001'").get()?.balance || 0;
   const bankBalance = db.prepare("SELECT balance FROM accounts WHERE code = '1002'").get()?.balance || 0;
-  const receivables = db.prepare("SELECT SUM(total - paid_amount) as amt FROM invoices WHERE type='receivable' AND status!='paid'").get()?.amt || 0;
-  const payables = db.prepare("SELECT SUM(total - paid_amount) as amt FROM invoices WHERE type='payable' AND status!='paid'").get()?.amt || 0;
-  const overdueReceivables = db.prepare("SELECT COUNT(*) as cnt FROM invoices WHERE type='receivable' AND due_date < date('now') AND status != 'paid'").get().cnt;
-  const monthlyIncome = db.prepare(`SELECT strftime('%Y-%m', created_at) as month, SUM(amount) as total FROM invoices WHERE type='receivable' AND created_at >= date('now', '-6 months') GROUP BY strftime('%Y-%m', created_at) ORDER BY month`).all();
-  const monthlyExpense = db.prepare(`SELECT strftime('%Y-%m', created_at) as month, SUM(amount) as total FROM invoices WHERE type='payable' AND created_at >= date('now', '-6 months') GROUP BY strftime('%Y-%m', created_at) ORDER BY month`).all();
+  const receivables = db.prepare("SELECT SUM(total - paid_amount) as amt FROM invoices WHERE type='sales' AND status!='paid'").get()?.amt || 0;
+  const payables = db.prepare("SELECT SUM(total - paid_amount) as amt FROM invoices WHERE type='purchase' AND status!='paid'").get()?.amt || 0;
+  const overdueReceivables = db.prepare("SELECT COUNT(*) as cnt FROM invoices WHERE type='sales' AND due_date < date('now') AND status != 'paid'").get().cnt;
+  const monthlyIncome = db.prepare(`SELECT strftime('%Y-%m', created_at) as month, SUM(amount) as total FROM invoices WHERE type='sales' AND created_at >= date('now', '-6 months') GROUP BY strftime('%Y-%m', created_at) ORDER BY month`).all();
+  const monthlyExpense = db.prepare(`SELECT strftime('%Y-%m', created_at) as month, SUM(amount) as total FROM invoices WHERE type='purchase' AND created_at >= date('now', '-6 months') GROUP BY strftime('%Y-%m', created_at) ORDER BY month`).all();
 
   // HR
   const totalEmployees = db.prepare("SELECT COUNT(*) as cnt FROM employees WHERE status='active'").get().cnt;

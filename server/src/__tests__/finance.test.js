@@ -88,7 +88,7 @@ describe('财务管理模块', () => {
       const res = await request(app)
         .post('/api/finance/invoices')
         .set('Authorization', `Bearer ${authToken}`)
-        .send({ type: 'receivable', amount: 1000, tax_rate: 0.13, due_date: '2026-12-31' });
+        .send({ type: 'sales', amount: 1000, tax_rate: 0.13, due_date: '2026-12-31' });
       expect(res.status).toBe(200);
       expect(res.body).toHaveProperty('id');
       expect(res.body).toHaveProperty('invoice_no');
@@ -98,7 +98,7 @@ describe('财务管理模块', () => {
       const createRes = await request(app)
         .post('/api/finance/invoices')
         .set('Authorization', `Bearer ${authToken}`)
-        .send({ type: 'receivable', amount: 500, due_date: '2026-12-31' });
+        .send({ type: 'sales', amount: 500, due_date: '2026-12-31' });
       const id = createRes.body.id;
       const res = await request(app)
         .patch('/api/finance/invoices/' + id + '/pay')
@@ -120,7 +120,7 @@ describe('财务管理模块', () => {
       const createRes = await request(app)
         .post('/api/finance/invoices')
         .set('Authorization', `Bearer ${authToken}`)
-        .send({ type: 'receivable', amount: 200, due_date: '2026-12-31' });
+        .send({ type: 'sales', amount: 200, due_date: '2026-12-31' });
       const id = createRes.body.id;
       const res = await request(app).delete('/api/finance/invoices/' + id).set('Authorization', `Bearer ${authToken}`);
       expect(res.status).toBe(200);

@@ -85,4 +85,20 @@ router.get('/audit-logs', authenticate, (req, res) => {
   } catch (e) { res.status(500).json({ error: e.message }) }
 })
 
+// 标记单条通知已读
+router.put('/notifications/:id/read', authenticate, (req, res) => {
+  try {
+    db.prepare('UPDATE notifications SET is_read = 1 WHERE id = ?').run(req.params.id)
+    res.json({ message: 'ok' })
+  } catch (e) { res.status(500).json({ error: e.message }) }
+})
+
+// 全部标记已读
+router.put('/notifications/read-all', authenticate, (req, res) => {
+  try {
+    db.prepare('UPDATE notifications SET is_read = 1 WHERE user_id = ?').run(req.user.id)
+    res.json({ message: 'ok' })
+  } catch (e) { res.status(500).json({ error: e.message }) }
+})
+
 module.exports = router

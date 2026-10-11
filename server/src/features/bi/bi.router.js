@@ -5,6 +5,9 @@ const { authenticate, requirePermission } = require('../../middleware/auth');
 const router = express.Router();
 router.use(authenticate, requirePermission('dashboard'));
 
+// 日期校验下沉到共享模块（单一来源，避免双轨代码漂移）
+const { sanitizeDate } = require('../../../../services/shared/src/utils/date');
+
 // ===================== 综合概览 KPI =====================
 router.get('/overview', (req, res) => {
   try {
@@ -30,9 +33,9 @@ router.get('/overview', (req, res) => {
 
     // 财务 KPI
     const bankBalance = db.prepare("SELECT balance FROM accounts WHERE code='1002'").get()?.balance || 0;
-    const receivables = db.prepare("SELECT SUM(total - paid_amount) as amt FROM invoices WHERE type='receivable' AND status!='paid'").get()?.amt || 0;
-    const payables = db.prepare("SELECT SUM(total - paid_amount) as amt FROM invoices WHERE type='payable' AND status!='paid'").get()?.amt || 0;
-    const monthRevenue = db.prepare("SELECT SUM(amount) as total FROM invoices WHERE type='receivable' AND created_at >= date('now', '-30 days')").get().total || 0;
+    const receivables = db.prepare("SELECT SUM(total - paid_amount) as amt FROM invoices WHERE type='sales' AND status!='paid'").get()?.amt || 0;
+    const payables = db.prepare("SELECT SUM(total - paid_amount) as amt FROM invoices WHERE type='purchase' AND status!='paid'").get()?.amt || 0;
+    const monthRevenue = db.prepare("SELECT SUM(amount) as total FROM invoices WHERE type='sales' AND created_at >= date('now', '-30 days')").get().total || 0;
 
     // 项目 KPI
     const activeProjects = db.prepare("SELECT COUNT(*) as cnt FROM projects WHERE status='in_progress'").get().cnt;
@@ -158,8 +161,8 @@ router.get('/trend', (req, res) => {
     // 财务收支趋势
     const financeTrend = db.prepare(`
       SELECT strftime('%Y-%m', created_at) as month,
-             SUM(CASE WHEN type='receivable' THEN amount ELSE 0 END) as income,
-             SUM(CASE WHEN type='payable' THEN amount ELSE 0 END) as expense
+             SUM(CASE WHEN type='sales' THEN amount ELSE 0 END) as income,
+             SUM(CASE WHEN type='purchase' THEN amount ELSE 0 END) as expense
       FROM invoices WHERE created_at >= date('now', '-${months} months')
       GROUP BY strftime('%Y-%m', created_at) ORDER BY month
     `).all();
@@ -167,10 +170,10 @@ router.get('/trend', (req, res) => {
     // 应收应付趋势
     const arApTrend = db.prepare(`
       SELECT strftime('%Y-%m', created_at) as month,
-             SUM(CASE WHEN type='receivable' THEN total ELSE 0 END) as arTotal,
-             SUM(CASE WHEN type='receivable' THEN paid_amount ELSE 0 END) as arPaid,
-             SUM(CASE WHEN type='payable' THEN total ELSE 0 END) as apTotal,
-             SUM(CASE WHEN type='payable' THEN paid_amount ELSE 0 END) as apPaid
+             SUM(CASE WHEN type='sales' THEN total ELSE 0 END) as arTotal,
+             SUM(CASE WHEN type='sales' THEN paid_amount ELSE 0 END) as arPaid,
+             SUM(CASE WHEN type='purchase' THEN total ELSE 0 END) as apTotal,
+             SUM(CASE WHEN type='purchase' THEN paid_amount ELSE 0 END) as apPaid
       FROM invoices WHERE created_at >= date('now', '-${months} months')
       GROUP BY strftime('%Y-%m', created_at) ORDER BY month
     `).all();
@@ -247,13 +250,13 @@ router.get('/forecast', (req, res) => {
     // 获取最近6个月收入数据
     const incomeData = db.prepare(`
       SELECT strftime('%Y-%m', created_at) as month, SUM(amount) as total
-      FROM invoices WHERE type='receivable' AND created_at >= date('now', '-6 months')
+      FROM invoices WHERE type='sales' AND created_at >= date('now', '-6 months')
       GROUP BY strftime('%Y-%m', created_at) ORDER BY month
     `).all();
 
     const expenseData = db.prepare(`
       SELECT strftime('%Y-%m', created_at) as month, SUM(amount) as total
-      FROM invoices WHERE type='payable' AND created_at >= date('now', '-6 months')
+      FROM invoices WHERE type='purchase' AND created_at >= date('now', '-6 months')
       GROUP BY strftime('%Y-%m', created_at) ORDER BY month
     `).all();
 
@@ -309,7 +312,7 @@ router.get('/forecast', (req, res) => {
              JULIANDAY(date('now')) - JULIANDAY(i.due_date) as overdueDays
       FROM invoices i
       LEFT JOIN customers c ON i.customer_id = c.id
-      WHERE i.type='receivable' AND i.status != 'paid' AND i.due_date < date('now')
+      WHERE i.type='sales' AND i.status != 'paid' AND i.due_date < date('now')
       ORDER BY overdueDays DESC LIMIT 10
     `).all();
 
@@ -333,8 +336,13 @@ router.get('/report/:type', (req, res) => {
     const { type } = req.params;
     const { start_date, end_date, group_by } = req.query;
 
-    const dateRange = start_date && end_date
-      ? `AND created_at >= '${start_date}' AND created_at <= '${end_date} 23:59:59'`
+    const sd = sanitizeDate(start_date);
+    const ed = sanitizeDate(end_date);
+    if ((start_date && sd === undefined) || (end_date && ed === undefined)) {
+      return res.status(400).json({ error: '日期格式无效，必须为 YYYY-MM-DD' });
+    }
+    const dateRange = sd && ed
+      ? `AND created_at >= '${sd}' AND created_at <= '${ed} 23:59:59'`
       : "AND created_at >= date('now', '-30 days')";
 
     let data = {};
@@ -342,8 +350,8 @@ router.get('/report/:type', (req, res) => {
     switch (type) {
       case 'sales': {
         // 销售报表 - 使用独立日期条件，避免共享 dateRange 被污染
-        const salesDateRange = start_date && end_date
-          ? `AND created_at >= '${start_date}' AND created_at <= '${end_date} 23:59:59'`
+        const salesDateRange = sd && ed
+          ? `AND created_at >= '${sd}' AND created_at <= '${ed} 23:59:59'`
           : "AND created_at >= date('now', '-30 days')";
         data.main = db.prepare(`
           SELECT
@@ -367,7 +375,7 @@ router.get('/report/:type', (req, res) => {
         const groupCol = group_by === 'type' ? 'type' : "strftime('%Y-%m', created_at)";
         data.main = db.prepare(`
           SELECT
-            CASE WHEN ? = 'type' THEN CASE WHEN type='receivable' THEN '应收' ELSE '应付' END
+            CASE WHEN ? = 'type' THEN CASE WHEN type='sales' THEN '应收' ELSE '应付' END
                  ELSE strftime('%Y-%m', created_at) END as groupKey,
             COUNT(*) as count, SUM(amount) as totalAmount, SUM(tax) as totalTax, SUM(total) as totalWithTax,
             SUM(paid_amount) as totalPaid
@@ -376,8 +384,8 @@ router.get('/report/:type', (req, res) => {
         `).all(group_by);
         data.summary = db.prepare(`
           SELECT COUNT(*) as totalCount,
-                 SUM(CASE WHEN type='receivable' THEN amount ELSE 0 END) as totalIncome,
-                 SUM(CASE WHEN type='payable' THEN amount ELSE 0 END) as totalExpense,
+                 SUM(CASE WHEN type='sales' THEN amount ELSE 0 END) as totalIncome,
+                 SUM(CASE WHEN type='purchase' THEN amount ELSE 0 END) as totalExpense,
                  SUM(tax) as totalTax,
                  SUM(paid_amount) as totalPaid,
                  SUM(total - paid_amount) as outstanding
@@ -412,8 +420,8 @@ router.get('/report/:type', (req, res) => {
           FROM inventory_transactions it
           JOIN products p ON it.product_id = p.id
           LEFT JOIN users u ON it.operator_id = u.id
-          WHERE 1=1 AND it.created_at >= ${start_date && end_date ? `'${start_date}'` : "date('now', '-30 days')"}
-            ${end_date ? `AND it.created_at <= '${end_date} 23:59:59'` : ''}
+          WHERE 1=1 AND it.created_at >= ${sd && ed ? `'${sd}'` : "date('now', '-30 days')"}
+            ${ed ? `AND it.created_at <= '${ed} 23:59:59'` : ''}
           ORDER BY it.created_at DESC LIMIT 100
         `).all();
         break;
@@ -508,7 +516,7 @@ router.get('/export/:type', (req, res) => {
       case 'finance': {
         const rows = db.prepare(`
           SELECT i.invoice_no as '发票号',
-                 CASE WHEN i.type='receivable' THEN '应收' ELSE '应付' END as '类型',
+                 CASE WHEN i.type='sales' THEN '应收' ELSE '应付' END as '类型',
                  COALESCE(c.name, s.name, '') as '对方单位',
                  i.amount as '金额', i.tax as '税额', i.total as '含税合计',
                  i.paid_amount as '已付金额', i.due_date as '到期日',

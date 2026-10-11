@@ -38,10 +38,10 @@ describe('Login page', () => {
     expect(screen.getByPlaceholderText('请输入密码')).toBeInTheDocument()
   })
 
-  it(' has default credentials pre-filled ', () => {
+  it(' inputs are initially empty (security best practice) ', () => {
     renderLogin()
-    expect(screen.getByPlaceholderText('请输入用户名')).toHaveValue('admin')
-    expect(screen.getByPlaceholderText('请输入密码')).toHaveValue('Admin@123')
+    expect(screen.getByPlaceholderText('请输入用户名')).toHaveValue('')
+    expect(screen.getByPlaceholderText('请输入密码')).toHaveValue('')
   })
 
   it(' updates form on input change ', () => {
@@ -51,9 +51,11 @@ describe('Login page', () => {
     expect(usernameInput).toHaveValue('newuser')
   })
 
-  it(' calls API on form submit ', async () => {
+  it(' calls API on form submit with entered credentials ', async () => {
     api.post.mockResolvedValueOnce({ token: 't', user: { id: '1' } })
     const { ctx } = renderLogin()
+    fireEvent.change(screen.getByPlaceholderText('请输入用户名'), { target: { value: 'admin' } })
+    fireEvent.change(screen.getByPlaceholderText('请输入密码'), { target: { value: 'Admin@123' } })
     fireEvent.click(screen.getByText('登录系统'))
     await waitFor(() => {
       expect(api.post).toHaveBeenCalledWith('/auth/login', expect.objectContaining({ username: 'admin', password: 'Admin@123' }))

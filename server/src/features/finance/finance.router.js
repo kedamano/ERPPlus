@@ -121,7 +121,7 @@ router.post('/invoices', auditLog('finance', 'create_invoice'), (req, res) => {
   const db = getDb();
   const d = req.body;
   const id = uuidv4();
-  const invNo = (d.type === 'receivable' ? 'AR' : 'AP') + new Date().toISOString().slice(0, 10).replace(/-/g, '') + String(Date.now()).slice(-4);
+  const invNo = (d.type === 'sales' ? 'AR' : 'AP') + new Date().toISOString().slice(0, 10).replace(/-/g, '') + String(Date.now()).slice(-4);
   const total = (d.amount || 0) * (1 + (d.tax_rate || 0.13));
   try {
     db.prepare(`INSERT INTO invoices (id, invoice_no, type, customer_id, supplier_id, amount, tax, total, due_date, status, notes)
@@ -164,17 +164,17 @@ router.get('/stats', (req, res) => {
     const db = getDb();
     const cashBalance = db.prepare("SELECT balance FROM accounts WHERE code = '1001'").get()?.balance || 0;
     const bankBalance = db.prepare("SELECT balance FROM accounts WHERE code = '1002'").get()?.balance || 0;
-    const receivables = db.prepare("SELECT SUM(total - paid_amount) as amt FROM invoices WHERE type='receivable' AND status!='paid'").get()?.amt || 0;
-    const payables = db.prepare("SELECT SUM(total - paid_amount) as amt FROM invoices WHERE type='payable' AND status!='paid'").get()?.amt || 0;
-    const overdueReceivables = db.prepare("SELECT COUNT(*) as cnt FROM invoices WHERE type='receivable' AND due_date < date('now') AND status != 'paid'").get().cnt;
+    const receivables = db.prepare("SELECT SUM(total - paid_amount) as amt FROM invoices WHERE type='sales' AND status!='paid'").get()?.amt || 0;
+    const payables = db.prepare("SELECT SUM(total - paid_amount) as amt FROM invoices WHERE type='purchase' AND status!='paid'").get()?.amt || 0;
+    const overdueReceivables = db.prepare("SELECT COUNT(*) as cnt FROM invoices WHERE type='sales' AND due_date < date('now') AND status != 'paid'").get().cnt;
     const monthlyIncome = db.prepare(`
       SELECT strftime('%Y-%m', created_at) as month, SUM(amount) as total
-      FROM invoices WHERE type='receivable' AND created_at >= date('now', '-6 months')
+      FROM invoices WHERE type='sales' AND created_at >= date('now', '-6 months')
       GROUP BY strftime('%Y-%m', created_at) ORDER BY month
     `).all();
     const monthlyExpense = db.prepare(`
       SELECT strftime('%Y-%m', created_at) as month, SUM(amount) as total
-      FROM invoices WHERE type='payable' AND created_at >= date('now', '-6 months')
+      FROM invoices WHERE type='purchase' AND created_at >= date('now', '-6 months')
       GROUP BY strftime('%Y-%m', created_at) ORDER BY month
     `).all();
     res.json({ cashBalance, bankBalance, receivables, payables, overdueReceivables, monthlyIncome, monthlyExpense,

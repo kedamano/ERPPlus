@@ -40,8 +40,8 @@ describe('constants', () => {
   })
 
   it(' INVOICE_TYPE_MAP is complete ', () => {
-    expect(INVOICE_TYPE_MAP.receivable).toBe('应收账款')
-    expect(INVOICE_TYPE_MAP.payable).toBe('应付账款')
+    expect(INVOICE_TYPE_MAP.sales).toBe('应收账款')
+    expect(INVOICE_TYPE_MAP.purchase).toBe('应付账款')
   })
 
   it(' PO_STATUS_MAP is complete ', () => {

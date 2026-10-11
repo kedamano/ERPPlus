@@ -9,7 +9,7 @@ router.get('/', (req, res) => {
   const db = getDb();
 
   // 核心KPI
-  const totalRevenue = db.prepare("SELECT SUM(total) as total FROM invoices WHERE type='receivable'").get()?.total || 0;
+  const totalRevenue = db.prepare("SELECT SUM(total) as total FROM invoices WHERE type='sales'").get()?.total || 0;
   const totalCustomers = db.prepare("SELECT COUNT(*) as cnt FROM customers WHERE status='active'").get().cnt;
   const totalEmployees = db.prepare("SELECT COUNT(*) as cnt FROM employees WHERE status='active'").get().cnt;
   const activeProjects = db.prepare("SELECT COUNT(*) as cnt FROM projects WHERE status='in_progress'").get().cnt;
@@ -21,8 +21,8 @@ router.get('/', (req, res) => {
   // 月度收入趋势（近6个月）
   const revenueTrend = db.prepare(`
     SELECT strftime('%Y-%m', created_at) as month,
-           SUM(CASE WHEN type='receivable' THEN total ELSE 0 END) as income,
-           SUM(CASE WHEN type='payable' THEN total ELSE 0 END) as expense
+           SUM(CASE WHEN type='sales' THEN total ELSE 0 END) as income,
+           SUM(CASE WHEN type='purchase' THEN total ELSE 0 END) as expense
     FROM invoices WHERE created_at >= date('now', '-6 months')
     GROUP BY strftime('%Y-%m', created_at) ORDER BY month
   `).all();
@@ -79,7 +79,7 @@ router.get('/', (req, res) => {
 
   res.json({
     kpis: { totalRevenue, totalCustomers, totalEmployees, activeProjects, totalOrders, pendingOrders, bankBalance, lowStockItems,
-      receivables: db.prepare("SELECT SUM(total - paid_amount) as amt FROM invoices WHERE type='receivable' AND status!='paid'").get()?.amt || 0 },
+      receivables: db.prepare("SELECT SUM(total - paid_amount) as amt FROM invoices WHERE type='sales' AND status!='paid'").get()?.amt || 0 },
     revenueTrend, salesFunnel, deptDistribution, projectProgress, stockAlerts, notifications, recentTasks, customerByProvince
   });
 });

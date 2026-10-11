@@ -30,5 +30,8 @@ module.exports = {
     parsePagination: require('./utils/pagination').parsePagination,
     paginate: require('./utils/pagination').paginate,
     sendCsv: require('./utils/csvExport').sendCsv,
+    sanitizeDate: require('./utils/date').sanitizeDate,
+    sendError: require('./utils/response').sendError,
+    sendSuccess: require('./utils/response').sendSuccess,
   },
 }
