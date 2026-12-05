@@ -1,13 +1,41 @@
 /**
  * 数据导出模块
  * 提供各业务模块的 CSV 导出功能
+ *
+ * 安全：所有导出均需登录，且按资源映射到对应模块权限。
+ * 导出的是全量业务数据，鉴权缺失会造成匿名越权数据泄露。
  */
 const { getDb } = require('../../database/db');
+const { authenticate, requirePermission } = require('../../middleware/auth');
 const { sendCsv } = require('../../utils/csvExport');
 
 function createExportRouter() {
   const express = require('express');
   const router = express.Router();
+
+  // 全部导出接口都要求登录
+  router.use(authenticate);
+
+  // 导出资源 -> 模块权限映射（新增导出端点必须在此登记）
+  const RESOURCE_PERMISSION = {
+    'customers.csv': 'crm',
+    'sales_leads.csv': 'crm',
+    'products.csv': 'inventory',
+    'suppliers.csv': 'inventory',
+    'vouchers.csv': 'finance',
+    'invoices.csv': 'finance',
+    'employees.csv': 'hr',
+    'projects.csv': 'projects',
+    'tasks.csv': 'projects',
+  };
+
+  // 统一按资源做权限校验，避免逐路由漏配
+  router.use('/:resource', (req, res, next) => {
+    const permission = RESOURCE_PERMISSION[req.params.resource];
+    // 未登记的导出资源默认拒绝，防止新增端点忘记配权限
+    if (!permission) return res.status(404).json({ error: '接口不存在' });
+    return requirePermission(permission)(req, res, next);
+  });
 
   // CRM - 客户导出
   router.get('/customers.csv', (req, res) => {

@@ -66,9 +66,13 @@ describe('Login page', () => {
   it(' shows error message on failed login ', async () => {
     api.post.mockRejectedValueOnce({ error: '用户名或密码错误' })
     renderLogin()
+    // 表单带 required，空表单不会触发提交，需先填入凭据
+    fireEvent.change(screen.getByPlaceholderText('请输入用户名'), { target: { value: 'admin' } })
+    fireEvent.change(screen.getByPlaceholderText('请输入密码'), { target: { value: 'wrong-password' } })
     fireEvent.click(screen.getByText('登录系统'))
     await waitFor(() => {
-      expect(screen.getByText(/用户名或密码错误|登录失败/i)).toBeInTheDocument()
+      expect(screen.getByText('用户名或密码错误')).toBeInTheDocument()
     })
+    expect(api.post).toHaveBeenCalledWith('/auth/login', { username: 'admin', password: 'wrong-password' })
   })
 })

@@ -8,7 +8,7 @@ import api from '@/utils/api'
 vi.mock('@/utils/api', () => ({
   default: {
     get: vi.fn((url) => {
-      if (url === '/inventory/inventory/stats') return Promise.resolve({ totalProducts: 10, lowStock: 2, totalValue: 5000, categoryStats: [], recentTx: [] })
+      if (url === '/inventory/stats') return Promise.resolve({ totalProducts: 10, lowStock: 2, totalValue: 5000, categoryStats: [], recentTx: [] })
       return Promise.resolve({ data: [], total: 0, totalPages: 1 })
     }),
     post: vi.fn(() => Promise.resolve({ id: 'new-id' })),
@@ -38,7 +38,7 @@ describe('Inventory page', () => {
   it(' displays KPI stats ', async () => {
     renderInventory()
     await waitFor(() => {
-      expect(api.get).toHaveBeenCalledWith('/inventory/inventory/stats')
+      expect(api.get).toHaveBeenCalledWith('/inventory/stats')
     })
   })
 

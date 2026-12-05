@@ -118,16 +118,58 @@ router.get('/invoices', (req, res) => {
 
 // 新增发票
 router.post('/invoices', auditLog('finance', 'create_invoice'), (req, res) => {
-  const db = getDb();
-  const d = req.body;
-  const id = uuidv4();
-  const invNo = (d.type === 'sales' ? 'AR' : 'AP') + new Date().toISOString().slice(0, 10).replace(/-/g, '') + String(Date.now()).slice(-4);
-  const total = (d.amount || 0) * (1 + (d.tax_rate || 0.13));
   try {
+    const db = getDb();
+    const d = req.body;
+
+    // 类型必须是应收或应付
+    if (!['sales', 'purchase'].includes(d.type)) {
+      return res.status(400).json({ error: '发票类型必须为 sales(应收) 或 purchase(应付)' });
+    }
+
+    // 金额必须为正数，否则税额与合计均无意义
+    const amount = Number(d.amount);
+    if (!Number.isFinite(amount) || amount <= 0) {
+      return res.status(400).json({ error: '发票金额必须为大于 0 的数字' });
+    }
+
+    // 税率允许为 0，但不能是负数或非数字
+    const taxRate = d.tax_rate === undefined || d.tax_rate === null || d.tax_rate === ''
+      ? 0.13
+      : Number(d.tax_rate);
+    if (!Number.isFinite(taxRate) || taxRate < 0) {
+      return res.status(400).json({ error: '税率必须是非负数' });
+    }
+
+    // 关联往来单位：应收必须挂客户，应付必须挂供应商。
+    // 不再接受自由文本 party_name，避免发票查不到对方单位。
+    let customerId = null;
+    let supplierId = null;
+    if (d.type === 'sales') {
+      customerId = d.customer_id || null;
+      if (!customerId) return res.status(400).json({ error: '应收发票必须选择关联客户' });
+      const customer = db.prepare('SELECT id FROM customers WHERE id = ?').get(customerId);
+      if (!customer) return res.status(400).json({ error: '所选客户不存在，请重新选择' });
+    } else {
+      supplierId = d.supplier_id || null;
+      if (!supplierId) return res.status(400).json({ error: '应付发票必须选择关联供应商' });
+      const supplier = db.prepare('SELECT id FROM suppliers WHERE id = ?').get(supplierId);
+      if (!supplier) return res.status(400).json({ error: '所选供应商不存在，请重新选择' });
+    }
+
+    const id = uuidv4();
+    const invNo = (d.type === 'sales' ? 'AR' : 'AP') + new Date().toISOString().slice(0, 10).replace(/-/g, '') + String(Date.now()).slice(-4);
+    const tax = amount * taxRate;
+    const total = amount + tax;
+
     db.prepare(`INSERT INTO invoices (id, invoice_no, type, customer_id, supplier_id, amount, tax, total, due_date, status, notes)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(id, invNo, d.type, d.customer_id, d.supplier_id, d.amount || 0, (d.amount || 0) * (d.tax_rate || 0.13), total, d.due_date, 'unpaid', d.notes);
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      .run(id, invNo, d.type, customerId, supplierId, amount, tax, total, d.due_date || null, 'unpaid', d.notes || null);
+
     res.json({ id, invoice_no: invNo, message: '发票创建成功' });
-  } catch (e) { res.status(400).json({ error: e.message }); }
+  } catch (e) {
+    res.status(400).json({ error: e.message });
+  }
 });
 
 // 发票付款

@@ -1,28 +1,51 @@
 @echo off
 chcp 65001 >nul
-title ERPPlus Test Runner Node 20
+title ERPPlus Server Test Runner
 
-set NODE_PATH=C:\Users\lcl13\.workbuddy\binaries\node\versions\20.18.0.installing.5052.__extract_temp__\node-v20.18.0-win-x64
-set PATH=%NODE_PATH%;%PATH%
+echo.
+echo  =========================================
+echo    ERPPlus Server Test Runner
+echo  =========================================
+echo.
 
-cd /d E:\ERPPlus\server
-
-if not exist "node_modules\better-sqlite3\package.json" (
-  echo [WARN] better-sqlite3 missing. Reinstalling...
-  echo [INFO] This takes 1-3 minutes...
-  rmdir /s /q node_modules 2>nul
-  del /f /q package-lock.json 2>nul
-  call npm install
-  if errorlevel 1 ( pause & exit /1 )
-  echo [INFO] Done reinstalling.
-) else (
-  echo [INFO] better-sqlite3 present.
+where node >nul 2>nul
+if errorlevel 1 (
+  echo [ERROR] 未检测到 Node.js，请先安装 Node.js 20 LTS。
+  pause
+  exit /b 1
 )
 
-echo [INFO] Running tests...
+echo [INFO] Node 版本:
+node -v
+echo.
+
+cd /d %~dp0
+
+if not exist "node_modules\better-sqlite3\package.json" (
+  echo [INFO] 依赖未安装，开始安装...
+  call npm install
+  if errorlevel 1 (
+    echo [ERROR] npm install 失败，请检查网络后重试。
+    pause
+    exit /b 1
+  )
+) else (
+  echo [INFO] 依赖已存在。
+)
+
+REM better-sqlite3 为原生模块，Node 主版本变化后需重编译以匹配 ABI
+for /f "tokens=1 delims=." %%v in ('node -p "process.versions.node"') do set NODE_MAJOR=%%v
+if not "%NODE_MAJOR%"=="20" (
+  echo [INFO] 当前 Node %NODE_MAJOR%.x，重编译 better-sqlite3 以匹配 ABI...
+  call npm rebuild better-sqlite3
+)
+
+echo.
+echo [INFO] Running tests with coverage...
 echo ========================================================
 call npm test
 
+echo.
 echo ========================================================
-echo [INFO] Tests finished. Press any key to exit...
+echo [INFO] Tests finished. Coverage report: server\coverage\lcov-report\index.html
 pause >nul

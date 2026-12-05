@@ -1,49 +1,44 @@
 @echo off
 chcp 65001 >nul
-title ERPPlus Client Test Runner (Node 20)
+title ERPPlus Client Test Runner
 
 echo.
 echo  =========================================
-echo    ERPPlus Client Test Runner (Node 20)
+echo    ERPPlus Client Test Runner
 echo  =========================================
 echo.
 
-REM Force Node 20.18.0 (same as server startup)
-set NODE_PATH=C:\Users\lcl13\.workbuddy\binaries\node\versions\20.18.0.installing.5052.__extract_temp__\node-v20.18.0-win-x64
-set PATH=%NODE_PATH%;%PATH%
+where node >nul 2>nul
+if errorlevel 1 (
+  echo [ERROR] 未检测到 Node.js，请先安装 Node.js 20 LTS。
+  pause
+  exit /b 1
+)
 
-echo [INFO] Using Node version:
+echo [INFO] Node 版本:
 node -v
 echo.
 
-cd /d E:\ERPPlus\client
+cd /d %~dp0
 
-REM Check if node_modules exists
 if not exist "node_modules\vitest" (
-  echo [WARN] Test dependencies missing, installing...
-  echo [INFO] This may take 1-3 minutes...
-  echo.
+  echo [INFO] 测试依赖缺失，开始安装...
   call npm install
   if errorlevel 1 (
-    echo.
-    echo [ERROR] npm install failed. Check network and retry.
+    echo [ERROR] npm install 失败，请检查网络后重试。
     pause
-    exit /1
+    exit /b 1
   )
-  echo.
-  echo [INFO] Dependencies installed.
 ) else (
-  echo [INFO] Test dependencies present.
+  echo [INFO] 测试依赖已存在。
 )
 
 echo.
-echo [INFO] Running tests...
+echo [INFO] Running tests with coverage...
 echo ========================================================
-echo.
-
-call npx vitest run
+call npm run test:coverage
 
 echo.
 echo ========================================================
-echo [INFO] Tests finished. Press any key to exit...
+echo [INFO] Tests finished.
 pause >nul

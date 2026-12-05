@@ -43,7 +43,8 @@ describe('Layout component', () => {
   it(' renders navigation groups ', () => {
     renderLayout()
     expect(screen.getByText('核心模块')).toBeInTheDocument()
-    expect(screen.getByText('智能助手')).toBeInTheDocument()
+    expect(screen.getByText('智能工具')).toBeInTheDocument()
+    expect(screen.getByText('系统管理')).toBeInTheDocument()
   })
 
   it(' renders all module links for super admin ', () => {
@@ -61,9 +62,10 @@ describe('Layout component', () => {
     expect(screen.queryByText('客户关系')).not.toBeInTheDocument()
   })
 
-  it(' shows user name in header ', () => {
+  it(' shows user name in header and sidebar footer ', () => {
     renderLayout({ user: { username: 'testuser', permissions: '["*"]' } })
-    expect(screen.getByText('testuser')).toBeInTheDocument()
+    // 用户名同时出现在顶栏用户菜单与侧边栏底部，均属正常渲染
+    expect(screen.getAllByText('testuser').length).toBeGreaterThan(0)
   })
 
   it(' calls logout on button click ', async () => {

@@ -18,15 +18,23 @@ export default function FinancePage() {
     { account_id: '', description: '', debit: 0, credit: 0 },
   ])
   const [invoiceType, setInvoiceType] = useState('sales')
+  const [customers, setCustomers] = useState([])
+  const [suppliers, setSuppliers] = useState([])
   const [page, setPage] = useState(1)
   const [totalPages, setTotalPages] = useState(1)
   const [total, setTotal] = useState(0)
   const [limit] = useState(20)
 
   useEffect(() => {
-    api.get('/finance/stats').then(setStats)
-    api.get('/finance/accounts').then(setAccounts)
+    api.get('/finance/stats').then(setStats).catch(() => {})
+    api.get('/finance/accounts').then(setAccounts).catch(() => {})
   }, [])
+
+  // 发票弹窗需要客户/供应商下拉，用于提交真实 ID 而非自由文本
+  const loadInvoiceParties = () => {
+    api.get('/crm/customers', { params: { limit: 100 } }).then(r => setCustomers(r.data || [])).catch(() => setCustomers([]))
+    api.get('/inventory/suppliers', { params: { limit: 100 } }).then(r => setSuppliers(r.data || [])).catch(() => setSuppliers([]))
+  }
 
   const loadTab = useCallback((t, p = 1) => {
     if (t !== tab) setPage(1)
@@ -66,9 +74,23 @@ export default function FinancePage() {
   }
 
   const saveInvoice = async () => {
+    // 提交真实关联 ID；应收挂客户，应付挂供应商，另一个字段清空
+    const partyId = invoiceType === 'sales' ? form.customer_id : form.supplier_id
+    if (!partyId) return alert(invoiceType === 'sales' ? '请选择关联客户' : '请选择关联供应商')
+    const amount = Number(form.amount)
+    if (!Number.isFinite(amount) || amount <= 0) return alert('发票金额必须大于 0')
+    const payload = {
+      type: invoiceType,
+      amount,
+      tax_rate: form.tax_rate ?? 0.13,
+      due_date: form.due_date,
+      notes: form.notes,
+      customer_id: invoiceType === 'sales' ? partyId : null,
+      supplier_id: invoiceType === 'purchase' ? partyId : null,
+    }
     try {
-      await api.post('/finance/invoices', { ...form, type: invoiceType })
-      closeModal(); loadTab(invoiceType, page)
+      await api.post('/finance/invoices', payload)
+      closeModal(); loadTab(invoiceType, page); api.get('/finance/stats').then(setStats).catch(() => {})
     } catch (e) { alert(e.error || '保存失败') }
   }
 
@@ -295,7 +317,7 @@ export default function FinancePage() {
         <>
           <div className="search-bar">
             <input className="form-control search-input" placeholder="搜索..." value={search} onChange={e => setSearch(e.target.value)} />
-            <button className="btn btn-primary" onClick={() => { setInvoiceType(tab); openModal('invoice') }}><i className="fa-solid fa-plus"/>新增{tab === 'sales' ? '应收' : '应付'}发票</button>
+            <button className="btn btn-primary" onClick={() => { setInvoiceType(tab); loadInvoiceParties(); openModal('invoice') }}><i className="fa-solid fa-plus"/>新增{tab === 'sales' ? '应收' : '应付'}发票</button>
           </div>
           {loading ? <div className="loading"><div className="spinner" /></div> : (
             <div className="card">
@@ -425,17 +447,38 @@ export default function FinancePage() {
             <div className="modal-header"><h2>新增{invoiceType === 'sales' ? '应收' : '应付'}发票</h2><button className="modal-close" onClick={closeModal}><i className="fa-solid fa-xmark"/></button></div>
             <div className="modal-body">
               <div className="grid-2">
-                <div className="form-group"><label className="form-label">{invoiceType === 'sales' ? '客户名称' : '供应商名称'}</label><input className="form-control" value={form.party_name || ''} onChange={e => setForm(f => ({ ...f, party_name: e.target.value }))} /></div>
-                <div className="form-group"><label className="form-label">发票金额</label><input className="form-control" type="number" value={form.amount || ''} onChange={e => setForm(f => ({ ...f, amount: e.target.value }))} /></div>
-                <div className="form-group"><label className="form-label">税率</label>
-                  <select className="form-control" value={form.tax_rate || 0.13} onChange={e => setForm(f => ({ ...f, tax_rate: Number(e.target.value) }))}>
+                <div className="form-group" style={{ gridColumn: '1/-1' }}>
+                  <label className="form-label" htmlFor="invoice-party">{invoiceType === 'sales' ? '关联客户' : '关联供应商'} *</label>
+                  <select
+                    id="invoice-party"
+                    className="form-control"
+                    aria-label={invoiceType === 'sales' ? '关联客户' : '关联供应商'}
+                    value={invoiceType === 'sales' ? (form.customer_id || '') : (form.supplier_id || '')}
+                    onChange={e => setForm(f => invoiceType === 'sales'
+                      ? { ...f, customer_id: e.target.value, supplier_id: null }
+                      : { ...f, supplier_id: e.target.value, customer_id: null })}
+                  >
+                    <option value="">-- 请选择{invoiceType === 'sales' ? '客户' : '供应商'} --</option>
+                    {(invoiceType === 'sales' ? customers : suppliers).map(p => (
+                      <option key={p.id} value={p.id}>{p.name}</option>
+                    ))}
+                  </select>
+                  {(invoiceType === 'sales' ? customers : suppliers).length === 0 && (
+                    <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 4 }}>
+                      暂无可选{invoiceType === 'sales' ? '客户，请先在 CRM 模块新增客户' : '供应商，请先在供应链模块新增供应商'}
+                    </div>
+                  )}
+                </div>
+                <div className="form-group"><label className="form-label" htmlFor="invoice-amount">发票金额 *</label><input id="invoice-amount" className="form-control" type="number" min="0" step="0.01" value={form.amount || ''} onChange={e => setForm(f => ({ ...f, amount: e.target.value }))} /></div>
+                <div className="form-group"><label className="form-label" htmlFor="invoice-tax-rate">税率</label>
+                  <select id="invoice-tax-rate" className="form-control" value={form.tax_rate ?? 0.13} onChange={e => setForm(f => ({ ...f, tax_rate: Number(e.target.value) }))}>
                     <option value={0.13}>13%</option><option value={0.09}>9%</option><option value={0.06}>6%</option><option value={0.03}>3%</option><option value={0}>0%</option>
                   </select>
                 </div>
-                <div className="form-group"><label className="form-label">到期日</label><input className="form-control" type="date" value={form.due_date || ''} onChange={e => setForm(f => ({ ...f, due_date: e.target.value }))} /></div>
+                <div className="form-group"><label className="form-label" htmlFor="invoice-due-date">到期日</label><input id="invoice-due-date" className="form-control" type="date" value={form.due_date || ''} onChange={e => setForm(f => ({ ...f, due_date: e.target.value }))} /></div>
               </div>
-              {form.amount && <div style={{ padding: '12px', background: 'var(--bg)', borderRadius: 8, fontSize: 14 }}>
-                税额：¥{(form.amount * (form.tax_rate || 0.13)).toFixed(2)} &nbsp; 含税合计：¥{(form.amount * (1 + (form.tax_rate || 0.13))).toFixed(2)}
+              {Number(form.amount) > 0 && <div style={{ padding: '12px', background: 'var(--bg)', borderRadius: 8, fontSize: 14 }}>
+                税额：¥{(Number(form.amount) * (form.tax_rate ?? 0.13)).toFixed(2)} &nbsp; 含税合计：¥{(Number(form.amount) * (1 + (form.tax_rate ?? 0.13))).toFixed(2)}
               </div>}
             </div>
             <div className="modal-footer"><button className="btn btn-secondary" onClick={closeModal}>取消</button><button className="btn btn-primary" onClick={saveInvoice}>保存</button></div>

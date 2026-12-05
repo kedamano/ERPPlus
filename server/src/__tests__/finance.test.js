@@ -11,6 +11,8 @@ const app = require('../app');
 describe('财务管理模块', () => {
   let authToken;
   let accountId;
+  let customerId;
+  let supplierId;
 
   beforeAll(async () => {
     const loginRes = await request(app)
@@ -19,6 +21,12 @@ describe('财务管理模块', () => {
     authToken = loginRes.body.token;
     const accountsRes = await request(app).get('/api/finance/accounts').set('Authorization', `Bearer ${authToken}`);
     if (accountsRes.body.length > 0) accountId = accountsRes.body[0].id;
+
+    // 发票必须关联真实存在的客户/供应商
+    const { getDb } = require('../database/db');
+    const db = getDb();
+    customerId = db.prepare('SELECT id FROM customers LIMIT 1').get()?.id;
+    supplierId = db.prepare('SELECT id FROM suppliers LIMIT 1').get()?.id;
   });
 
   describe('会计科目', () => {
@@ -84,21 +92,101 @@ describe('财务管理模块', () => {
       expect(res.body).toHaveProperty('data');
     });
 
-    it('POST /api/finance/invoices 应该创建发票', async () => {
+    it('POST /api/finance/invoices 应该创建发票并写入关联客户', async () => {
       const res = await request(app)
         .post('/api/finance/invoices')
         .set('Authorization', `Bearer ${authToken}`)
-        .send({ type: 'sales', amount: 1000, tax_rate: 0.13, due_date: '2026-12-31' });
+        .send({ type: 'sales', amount: 1000, tax_rate: 0.13, due_date: '2026-12-31', customer_id: customerId });
       expect(res.status).toBe(200);
       expect(res.body).toHaveProperty('id');
       expect(res.body).toHaveProperty('invoice_no');
+
+      const { getDb } = require('../database/db');
+      const row = getDb().prepare('SELECT * FROM invoices WHERE id = ?').get(res.body.id);
+      expect(row.customer_id).toBe(customerId);
+      expect(row.supplier_id).toBeNull();
+      expect(row.tax).toBeCloseTo(130, 2);
+      expect(row.total).toBeCloseTo(1130, 2);
+    });
+
+    it('发票列表应能联查出客户名称', async () => {
+      const res = await request(app)
+        .get('/api/finance/invoices')
+        .query({ type: 'sales', limit: 100 })
+        .set('Authorization', `Bearer ${authToken}`);
+      expect(res.status).toBe(200);
+      const withCustomer = res.body.data.filter(i => i.customer_id);
+      expect(withCustomer.length).toBeGreaterThan(0);
+      for (const inv of withCustomer) expect(inv.customer_name).toBeTruthy();
+    });
+
+    it('应付发票应关联供应商并支持零税率', async () => {
+      const res = await request(app)
+        .post('/api/finance/invoices')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ type: 'purchase', amount: 500, tax_rate: 0, supplier_id: supplierId });
+      expect(res.status).toBe(200);
+      const { getDb } = require('../database/db');
+      const row = getDb().prepare('SELECT * FROM invoices WHERE id = ?').get(res.body.id);
+      expect(row.supplier_id).toBe(supplierId);
+      expect(row.customer_id).toBeNull();
+      expect(row.tax).toBe(0);
+      expect(row.total).toBe(500);
+    });
+
+    it('应收发票缺少关联客户应返回 400', async () => {
+      const res = await request(app)
+        .post('/api/finance/invoices')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ type: 'sales', amount: 100, due_date: '2026-12-31' });
+      expect(res.status).toBe(400);
+    });
+
+    it('应付发票缺少关联供应商应返回 400', async () => {
+      const res = await request(app)
+        .post('/api/finance/invoices')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ type: 'purchase', amount: 100 });
+      expect(res.status).toBe(400);
+    });
+
+    it('不存在的客户 ID 应返回 400', async () => {
+      const res = await request(app)
+        .post('/api/finance/invoices')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ type: 'sales', amount: 100, customer_id: '00000000-0000-0000-0000-000000000000' });
+      expect(res.status).toBe(400);
+    });
+
+    it('旧的 party_name 自由文本不再作为关联依据', async () => {
+      const res = await request(app)
+        .post('/api/finance/invoices')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ type: 'sales', amount: 100, party_name: '随便写的公司名' });
+      expect(res.status).toBe(400);
+    });
+
+    it.each([[0], [-5], ['abc']])('非法金额 %s 应返回 400', async amount => {
+      const res = await request(app)
+        .post('/api/finance/invoices')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ type: 'sales', amount, customer_id: customerId });
+      expect(res.status).toBe(400);
+    });
+
+    it('非法发票类型应返回 400', async () => {
+      const res = await request(app)
+        .post('/api/finance/invoices')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ type: 'other', amount: 100, customer_id: customerId });
+      expect(res.status).toBe(400);
     });
 
     it('PATCH /api/finance/invoices/:id/pay 应该更新付款状态', async () => {
       const createRes = await request(app)
         .post('/api/finance/invoices')
         .set('Authorization', `Bearer ${authToken}`)
-        .send({ type: 'sales', amount: 500, due_date: '2026-12-31' });
+        .send({ type: 'sales', amount: 500, due_date: '2026-12-31', customer_id: customerId });
       const id = createRes.body.id;
       const res = await request(app)
         .patch('/api/finance/invoices/' + id + '/pay')
@@ -106,6 +194,31 @@ describe('财务管理模块', () => {
         .send({});
       expect(res.status).toBe(200);
       expect(res.body).toHaveProperty('status');
+    });
+
+    it('重复全额付款应被拒绝', async () => {
+      const createRes = await request(app)
+        .post('/api/finance/invoices')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ type: 'sales', amount: 300, tax_rate: 0, customer_id: customerId });
+      const id = createRes.body.id;
+      const pay = () => request(app)
+        .patch('/api/finance/invoices/' + id + '/pay')
+        .set('Authorization', `Bearer ${authToken}`);
+      expect((await pay().send({})).body.status).toBe('paid');
+      expect((await pay().send({ amount: 10 })).status).toBe(400);
+    });
+
+    it('超过未付余额的付款应被拒绝', async () => {
+      const createRes = await request(app)
+        .post('/api/finance/invoices')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ type: 'sales', amount: 100, tax_rate: 0, customer_id: customerId });
+      const res = await request(app)
+        .patch('/api/finance/invoices/' + createRes.body.id + '/pay')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ amount: 99999 });
+      expect(res.status).toBe(400);
     });
 
     it('PATCH /api/finance/invoices/:id/pay 不存在的发票应该返回 404', async () => {
@@ -120,7 +233,7 @@ describe('财务管理模块', () => {
       const createRes = await request(app)
         .post('/api/finance/invoices')
         .set('Authorization', `Bearer ${authToken}`)
-        .send({ type: 'sales', amount: 200, due_date: '2026-12-31' });
+        .send({ type: 'sales', amount: 200, due_date: '2026-12-31', customer_id: customerId });
       const id = createRes.body.id;
       const res = await request(app).delete('/api/finance/invoices/' + id).set('Authorization', `Bearer ${authToken}`);
       expect(res.status).toBe(200);
