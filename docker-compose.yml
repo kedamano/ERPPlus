@@ -1,0 +1,36 @@
+# ERPPlus Docker Compose
+#
+# 用法：
+#   1. cp server/.env.example .env 并填写 JWT_SECRET（>=32 位）与可选的 GLM_API_KEY、CORS_ORIGINS
+#   2. docker compose up -d --build
+#   3. 访问 http://localhost:3001 （生产模式：API + 前端静态文件同端口）
+#
+# 数据持久化在命名卷中；备份用 `docker compose exec erpplus node -e ...` 或卷导出。
+
+services:
+  erpplus:
+    build: .
+    container_name: erpplus
+    restart: unless-stopped
+    ports:
+      - "3001:3001"
+    volumes:
+      - erpplus-data:/app/server/data
+      - erpplus-uploads:/app/server/uploads
+      - erpplus-logs:/app/server/logs
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      PORT: 3001
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  erpplus-data:
+  erpplus-uploads:
+  erpplus-logs:

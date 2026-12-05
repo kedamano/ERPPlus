@@ -25,8 +25,13 @@ const { createExportRouter } = require('./features/export/export.router');
 const app = express();
 
 app.use(helmet({ crossOriginEmbedderPolicy: false }));
+
+// CORS 来源：生产环境通过 CORS_ORIGINS 环境变量配置（逗号分隔），开发环境保留 localhost 默认值
+const corsOrigins = process.env.CORS_ORIGINS
+  ? process.env.CORS_ORIGINS.split(',').map(s => s.trim())
+  : ['http://localhost:5173', 'http://localhost:3000', 'http://127.0.0.1:5173'];
 app.use(cors({
-  origin: ['http://localhost:5173', 'http://localhost:3000', 'http://127.0.0.1:5173'],
+  origin: corsOrigins,
   credentials: true,
 }));
 // 全局 API 速率限制：每 IP 每分钟最多 120 次请求
@@ -48,6 +53,21 @@ app.use(apiLogger());
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true }));
 app.use('/uploads', express.static(path.join(__dirname, '../uploads')));
+
+// 生产模式托管前端静态文件（Docker 单容器部署前提）
+if (process.env.NODE_ENV === 'production') {
+  const clientDist = path.join(__dirname, '../../client/dist');
+  app.use(express.static(clientDist));
+  // SPA 回退：非 API 请求返回 index.html
+  app.use((req, res, next) => {
+    if (!req.path.startsWith('/api') && !req.path.startsWith('/uploads')) {
+      res.sendFile(path.join(clientDist, 'index.html'));
+    } else {
+      next();
+    }
+  });
+}
+
 app.get('/health', (req, res) => res.json({ status: 'ok', time: new Date().toISOString() }));
 
 if (process.env.NODE_ENV !== 'production') {

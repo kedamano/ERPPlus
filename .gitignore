@@ -6,6 +6,9 @@ client/dist/
 client/build/
 
 # Environment variables (contains API keys & secrets)
+.env
+.env.local
+.env.*.local
 server/.env
 server/.env.local
 server/.env.*.local

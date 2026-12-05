@@ -1,0 +1,70 @@
+# Git
+.git
+.gitignore
+
+# Node
+node_modules
+npm-debug.log*
+
+# 环境变量（不要打包进镜像）
+.env
+.env.local
+.env.*.local
+server/.env
+server/.env.local
+
+# 数据库文件（运行时生成）
+*.db
+*.db-shm
+*.db-wal
+server/data/
+services/data/
+
+# 日志
+*.log
+server/logs/
+logs/
+
+# 上传文件
+server/uploads/
+uploads/
+
+# 测试与覆盖率
+coverage/
+.nyc_output/
+__tests__/
+*.test.js
+*.test.jsx
+client/run-test.bat
+server/run-test.bat
+
+# IDE / OS
+.vscode/
+.idea/
+.cursor/
+.workbuddy/
+.DS_Store
+Thumbs.db
+
+# 文档与仓库元文件（镜像不需要）
+docs/
+README.md
+LICENSE
+CHANGELOG.md
+
+# Docker 自身
+Dockerfile
+docker-compose.yml
+.dockerignore
+
+# 微服务运行时目录（仅保留 shared，单体依赖其授权内核）
+services/auth-service/
+services/system-service/
+services/erp-service/
+services/gateway/
+
+# 启动脚本
+*.bat
+
+# 前端构建产物（镜像内重新构建）
+client/dist/
