@@ -12,7 +12,7 @@
 #       若 npm ci 仍需源码编译，镜像内已带 python3/make/g++ 兜底。
 
 # ===== 阶段 1：前端构建 =====
-FROM node:20-slim AS frontend-builder
+FROM node:26-slim AS frontend-builder
 WORKDIR /build
 COPY client/package*.json ./
 RUN npm ci
@@ -20,7 +20,7 @@ COPY client/ ./
 RUN npm run build
 
 # ===== 阶段 2：生产镜像 =====
-FROM node:20-slim
+FROM node:26-slim
 LABEL org.opencontainers.image.title="ERPPlus"
 LABEL org.opencontainers.image.description="ERPPlus 企业管理系统（单体后端 + 内置前端静态托管）"
 
