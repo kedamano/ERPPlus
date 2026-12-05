@@ -38,7 +38,7 @@ export default function Dashboard() {
   }, [])
 
   if (loading) return <div className="loading"><div className="spinner" /></div>
-  if (!data) return <div className="empty-state"><div className="icon">⚠️</div><p>加载失败</p></div>
+  if (!data) return <div className="empty-state"><div className="icon"><i className="fa-solid fa-triangle-exclamation" /></div><p>加载失败</p></div>
 
   const { kpis, revenueTrend, salesFunnel, deptDistribution, projectProgress, stockAlerts, notifications, recentTasks } = data
 

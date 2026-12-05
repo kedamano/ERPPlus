@@ -431,7 +431,7 @@ export default function FinancePage() {
                 借方：¥{voucherItems.reduce((s, i) => s + (i.debit || 0), 0).toLocaleString()} &nbsp;&nbsp;
                 贷方：¥{voucherItems.reduce((s, i) => s + (i.credit || 0), 0).toLocaleString()}
                 {voucherItems.reduce((s, i) => s + i.debit - i.credit, 0) !== 0 && (
-                  <span style={{ color: 'var(--danger)', marginLeft: 8 }}>⚠️ 借贷不平衡</span>
+                  <span style={{ color: 'var(--danger)', marginLeft: 8 }}><i className="fa-solid fa-triangle-exclamation" /> 借贷不平衡</span>
                 )}
               </div>
             </div>

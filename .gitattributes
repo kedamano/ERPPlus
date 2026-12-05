@@ -1,0 +1,20 @@
+# 行尾统一：与 .editorconfig 一致，文本文件一律 LF；Windows 脚本保留 CRLF
+* text=auto eol=lf
+
+# Windows 批处理必须 CRLF
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# 二进制文件不做转换
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.db binary
+*.sqlite binary
+*.sqlite3 binary
+*.gz binary
+*.ttf binary
+*.woff binary
+*.woff2 binary
