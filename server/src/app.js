@@ -34,11 +34,13 @@ app.use(cors({
   origin: corsOrigins,
   credentials: true,
 }));
+const { COMMON } = require('../../services/shared/src/errors');
+
 // 全局 API 速率限制：每 IP 每分钟最多 120 次请求
 app.use('/api/', rateLimit({
   windowMs: 60 * 1000,
   max: 120,
-  message: { error: '请求过于频繁，请稍后再试' },
+  message: { error: COMMON.RATE_LIMITED.message, code: COMMON.RATE_LIMITED.code },
   standardHeaders: true,
   legacyHeaders: false,
 }));
@@ -46,7 +48,7 @@ app.use('/api/', rateLimit({
 app.use('/api/auth/login', rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 10,
-  message: { error: '登录尝试次数过多，请 15 分钟后再试' },
+  message: { error: '登录尝试次数过多，请 15 分钟后再试', code: COMMON.RATE_LIMITED.code },
 }));
 app.use(requestLogger);
 app.use(apiLogger());
@@ -92,13 +94,24 @@ app.use('/api/system', createSystemRouter());
 app.use('/api/export', createExportRouter());
 
 app.use(errorLogger);
+// 全局错误处理：AppError 携带业务错误码原样输出；其余错误统一为 SERVER_ERROR
 app.use((err, req, res, next) => {
   logger.error('Unhandled error', { error: err.message, stack: err.stack });
-  res.status(err.status || 500).json({ error: err.status === 400 ? '请求格式错误' : '服务器内部错误', detail: err.message });
+  if (err && err.code && err.status) {
+    return res.status(err.status).json({ error: err.message, code: err.code });
+  }
+  if (err?.type === 'entity.parse.failed') {
+    return res.status(400).json({ error: '请求体不是合法 JSON', code: COMMON.INVALID_PARAM.code });
+  }
+  res.status(err.status || 500).json({
+    error: err.status === 400 ? '请求格式错误' : COMMON.SERVER_ERROR.message,
+    code: err.status === 400 ? COMMON.INVALID_PARAM.code : COMMON.SERVER_ERROR.code,
+    detail: err.message,
+  });
 });
 app.use((req, res) => {
   logger.warn('Route not found', { method: req.method, url: req.originalUrl });
-  res.status(404).json({ error: '接口不存在' });
+  res.status(404).json({ error: '接口不存在', code: COMMON.NOT_FOUND.code });
 });
 
 module.exports = app;

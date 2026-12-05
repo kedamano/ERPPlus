@@ -269,6 +269,16 @@ ERPPlus/
 
 **SQLite + WAL 适合轻量部署，不等于无限水平扩展。** 如果需要多实例、高并发写入或独立数据库高可用，应先将数据层迁移到合适的客户端/服务器数据库，并完成兼容性与迁移验证。
 
+完整的 Docker / pm2 / systemd / Nginx / 备份恢复 / 升级流程见 **[docs/deployment.md](docs/deployment.md)**。
+
+### 写操作幂等
+
+对外有副作用的写接口（发票创建与付款、凭证创建、采购下单与收货）支持 `Idempotency-Key` 请求头：同键同体重放返回首次结果且不重复执行业务，同键不同体返回 409。前端 axios 拦截器对 POST/PUT/PATCH 自动生成并携带该键，网络重试与用户连点不会造成重复付款或重复收货。收货另有业务级守卫：已收货订单重复置为 received 不会二次加库存。
+
+### 错误码
+
+所有失败响应携带稳定业务码：`{ "error": "人类可读信息", "code": 1007003006 }`。编码沿用分段编号（1-模块-子模块-错误），定义见 `services/shared/src/errors/index.js`，前端可按 `code` 精确分支处理，不依赖文案匹配。
+
 ## 测试与质量
 
 ```bash
@@ -340,7 +350,7 @@ npm --prefix client run preview
 
 ## 贡献
 
-欢迎围绕真实业务场景提交改进。建议先开 Issue 说明问题、影响范围和验收方式，再提交小而聚焦的 Pull Request。
+欢迎围绕真实业务场景提交改进。完整流程见 **[CONTRIBUTING.md](CONTRIBUTING.md)**，变更历史见 **[CHANGELOG.md](CHANGELOG.md)**。建议先开 Issue 说明问题、影响范围和验收方式，再提交小而聚焦的 Pull Request。
 
 提交前请：
 

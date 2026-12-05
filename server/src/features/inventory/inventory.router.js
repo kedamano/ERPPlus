@@ -1,6 +1,7 @@
 const express = require('express');
 const { getDb } = require('../../database/db');
 const { authenticate, requirePermission } = require('../../middleware/auth');
+const { idempotency } = require('../../../../services/shared/src/middleware/idempotency');
 const { v4: uuidv4 } = require('uuid');
 const { parsePagination, paginate } = require('../../middleware/pagination');
 const { paginationValidation, productValidation, supplierValidation } = require('../../middleware/validation');
@@ -8,6 +9,9 @@ const { auditLog } = require('../../middleware/audit');
 
 const router = express.Router();
 router.use(authenticate, requirePermission('inventory'));
+
+// 写操作幂等保护（收货会改库存，重放会造成库存翻倍）
+const idem = idempotency({ getDb });
 
 // 供应商列表
 router.get('/suppliers', paginationValidation, (req, res) => {
@@ -141,7 +145,7 @@ router.get('/purchase-orders', paginationValidation, (req, res) => {
   res.json(paginate(result, total, page, limit));
 });
 
-router.post('/purchase-orders', (req, res) => {
+router.post('/purchase-orders', idem, (req, res) => {
   const db = getDb();
   const d = req.body;
   const id = uuidv4();
@@ -160,14 +164,20 @@ router.post('/purchase-orders', (req, res) => {
   res.json({ id, order_no: orderNo, message: '采购订单创建成功' });
 });
 
-// 更新采购订单状态
-router.put('/purchase-orders/:id/status', (req, res) => {
+// 更新采购订单状态（收货会写库存流水，必须幂等）
+router.put('/purchase-orders/:id/status', idem, (req, res) => {
   const db = getDb();
   const { status } = req.body;
+  const order = db.prepare('SELECT id, status FROM purchase_orders WHERE id = ?').get(req.params.id);
+  if (!order) return res.status(404).json({ error: '采购订单不存在', code: 1006003000 });
+
+  // 业务级幂等：已收货的订单再次置为 received 不再重复加库存
+  const alreadyReceived = order.status === 'received' && status === 'received';
+
   db.prepare('UPDATE purchase_orders SET status = ? WHERE id = ?').run(status, req.params.id);
-  
+
   // 如果已收货，更新库存
-  if (status === 'received') {
+  if (status === 'received' && !alreadyReceived) {
     const items = db.prepare('SELECT * FROM purchase_order_items WHERE order_id = ?').all(req.params.id);
     for (const item of items) {
       const prod = db.prepare('SELECT stock_qty FROM products WHERE id = ?').get(item.product_id);

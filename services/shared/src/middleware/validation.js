@@ -5,12 +5,14 @@
  * 规则改动请只在此处进行，避免双轨漂移。
  */
 const { body, param, query, validationResult } = require('express-validator')
+const { COMMON } = require('../errors')
 
 const handleValidationErrors = (req, res, next) => {
   const errors = validationResult(req)
   if (!errors.isEmpty()) {
     return res.status(400).json({
       error: '请求参数验证失败',
+      code: COMMON.INVALID_PARAM.code,
       details: errors.array().map(e => ({
         field: e.path,
         message: e.msg,

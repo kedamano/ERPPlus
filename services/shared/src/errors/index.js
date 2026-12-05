@@ -13,6 +13,16 @@ class AppError extends Error {
     this.code = code
     this.status = status
   }
+
+  /** Express 响应体：{ error, code }，前端按 code 精确处理 */
+  toJSON() {
+    return { error: this.message, code: this.code }
+  }
+}
+
+/** 快捷构造：throw AppError.of(FINANCE.INVOICE_OVERPAY) */
+AppError.of = function (template, overrides = {}) {
+  return new AppError(template.code, overrides.message || template.message, overrides.status || template.status)
 }
 
 // ========== 通用错误 1-001-000-000 ==========
@@ -23,6 +33,10 @@ const COMMON = {
   FORBIDDEN: new AppError(10010000003, '无权访问', 403),
   NOT_FOUND: new AppError(10010000004, '资源不存在', 404),
   SERVER_ERROR: new AppError(10010000005, '服务器内部错误', 500),
+  RATE_LIMITED: new AppError(10010000006, '请求过于频繁，请稍后再试', 429),
+  // 幂等：同一 key 的请求体不一致，或并发重放冲突
+  IDEMPOTENCY_CONFLICT: new AppError(10010000007, '幂等键已被用于不同的请求内容', 409),
+  IDEMPOTENCY_REPLAY: new AppError(10010000008, '请求正在处理中，请勿重复提交', 409),
 }
 
 // ========== 认证模块 1-002-000-000 ==========
@@ -75,7 +89,16 @@ const FINANCE = {
   ACCOUNT_CODE_EXISTS: new AppError(1007001001, '科目编码已存在', 400),
   VOUCHER_NOT_EXISTS: new AppError(1007002000, '凭证不存在', 404),
   VOUCHER_NOT_BALANCED: new AppError(1007002001, '借贷方金额不平衡', 400),
+  VOUCHER_MISSING_DATE: new AppError(1007002002, '凭证日期不能为空', 400),
+  VOUCHER_MISSING_ITEMS: new AppError(1007002003, '凭证至少需要一条明细', 400),
   INVOICE_NOT_EXISTS: new AppError(1007003000, '发票不存在', 404),
+  INVOICE_INVALID_TYPE: new AppError(1007003001, '发票类型必须为 sales(应收) 或 purchase(应付)', 400),
+  INVOICE_INVALID_AMOUNT: new AppError(1007003002, '发票金额必须为大于 0 的数字', 400),
+  INVOICE_INVALID_TAX_RATE: new AppError(1007003003, '税率必须是非负数', 400),
+  INVOICE_MISSING_PARTY: new AppError(1007003004, '发票必须关联有效的客户或供应商', 400),
+  INVOICE_ALREADY_PAID: new AppError(1007003005, '该发票已全部付清，无需重复付款', 400),
+  INVOICE_OVERPAY: new AppError(1007003006, '付款金额不能超过未付金额', 400),
+  INVOICE_INVALID_PAY_AMOUNT: new AppError(1007003007, '付款金额必须大于 0', 400),
 }
 
 // ========== 项目模块 1-008-000-000 ==========

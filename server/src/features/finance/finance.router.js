@@ -2,12 +2,17 @@ const express = require('express');
 const { getDb } = require('../../database/db');
 const { authenticate, requirePermission } = require('../../middleware/auth');
 const { scopeFilter } = require('../../utils/scope');
+const { FINANCE, COMMON } = require('../../../../services/shared/src/errors');
+const { idempotency } = require('../../../../services/shared/src/middleware/idempotency');
 const { v4: uuidv4 } = require('uuid');
 const { parsePagination, paginate } = require('../../middleware/pagination');
 const { auditLog } = require('../../middleware/audit');
 
 const router = express.Router();
 router.use(authenticate, requirePermission('finance'));
+
+// 写操作幂等保护：同 Idempotency-Key 重放不重复生效
+const idem = idempotency({ getDb });
 
 // 科目列表
 router.get('/accounts', (req, res) => {
@@ -65,16 +70,16 @@ router.get('/vouchers', (req, res) => {
 });
 
 // 新增凭证
-router.post('/vouchers', auditLog('finance', 'create_voucher'), (req, res) => {
+router.post('/vouchers', idem, auditLog('finance', 'create_voucher'), (req, res) => {
   try {
     const db = getDb();
     const d = req.body;
 
     // 校验必填字段
-    if (!d.date) return res.status(400).json({ error: '凭证日期不能为空' });
-    if (!d.items || d.items.length === 0) return res.status(400).json({ error: '凭证至少需要一条明细' });
+    if (!d.date) return res.status(FINANCE.VOUCHER_MISSING_DATE.status).json(FINANCE.VOUCHER_MISSING_DATE);
+    if (!d.items || d.items.length === 0) return res.status(FINANCE.VOUCHER_MISSING_ITEMS.status).json(FINANCE.VOUCHER_MISSING_ITEMS);
     for (const item of d.items) {
-      if (!item.account_id) return res.status(400).json({ error: '每条明细必须选择会计科目' });
+      if (!item.account_id) return res.status(COMMON.INVALID_PARAM.status).json({ error: '每条明细必须选择会计科目', code: COMMON.INVALID_PARAM.code });
     }
 
     const id = uuidv4();
@@ -120,20 +125,20 @@ router.get('/invoices', (req, res) => {
 });
 
 // 新增发票
-router.post('/invoices', auditLog('finance', 'create_invoice'), (req, res) => {
+router.post('/invoices', idem, auditLog('finance', 'create_invoice'), (req, res) => {
   try {
     const db = getDb();
     const d = req.body;
 
     // 类型必须是应收或应付
     if (!['sales', 'purchase'].includes(d.type)) {
-      return res.status(400).json({ error: '发票类型必须为 sales(应收) 或 purchase(应付)' });
+      return res.status(FINANCE.INVOICE_INVALID_TYPE.status).json(FINANCE.INVOICE_INVALID_TYPE);
     }
 
     // 金额必须为正数，否则税额与合计均无意义
     const amount = Number(d.amount);
     if (!Number.isFinite(amount) || amount <= 0) {
-      return res.status(400).json({ error: '发票金额必须为大于 0 的数字' });
+      return res.status(FINANCE.INVOICE_INVALID_AMOUNT.status).json(FINANCE.INVOICE_INVALID_AMOUNT);
     }
 
     // 税率允许为 0，但不能是负数或非数字
@@ -141,7 +146,7 @@ router.post('/invoices', auditLog('finance', 'create_invoice'), (req, res) => {
       ? 0.13
       : Number(d.tax_rate);
     if (!Number.isFinite(taxRate) || taxRate < 0) {
-      return res.status(400).json({ error: '税率必须是非负数' });
+      return res.status(FINANCE.INVOICE_INVALID_TAX_RATE.status).json(FINANCE.INVOICE_INVALID_TAX_RATE);
     }
 
     // 关联往来单位：应收必须挂客户，应付必须挂供应商。
@@ -150,12 +155,12 @@ router.post('/invoices', auditLog('finance', 'create_invoice'), (req, res) => {
     let supplierId = null;
     if (d.type === 'sales') {
       customerId = d.customer_id || null;
-      if (!customerId) return res.status(400).json({ error: '应收发票必须选择关联客户' });
+      if (!customerId) return res.status(FINANCE.INVOICE_MISSING_PARTY.status).json({ ...FINANCE.INVOICE_MISSING_PARTY.toJSON(), error: '应收发票必须选择关联客户' });
       const customer = db.prepare('SELECT id FROM customers WHERE id = ?').get(customerId);
-      if (!customer) return res.status(400).json({ error: '所选客户不存在，请重新选择' });
+      if (!customer) return res.status(FINANCE.INVOICE_MISSING_PARTY.status).json({ ...FINANCE.INVOICE_MISSING_PARTY.toJSON(), error: '所选客户不存在，请重新选择' });
     } else {
       supplierId = d.supplier_id || null;
-      if (!supplierId) return res.status(400).json({ error: '应付发票必须选择关联供应商' });
+      if (!supplierId) return res.status(FINANCE.INVOICE_MISSING_PARTY.status).json({ ...FINANCE.INVOICE_MISSING_PARTY.toJSON(), error: '应付发票必须选择关联供应商' });
       const supplier = db.prepare('SELECT id FROM suppliers WHERE id = ?').get(supplierId);
       if (!supplier) return res.status(400).json({ error: '所选供应商不存在，请重新选择' });
     }
@@ -175,18 +180,25 @@ router.post('/invoices', auditLog('finance', 'create_invoice'), (req, res) => {
   }
 });
 
-// 发票付款
-router.patch('/invoices/:id/pay', (req, res) => {
+// 发票付款（幂等：同一 Idempotency-Key 重放不会重复扣款）
+router.patch('/invoices/:id/pay', idem, (req, res) => {
   try {
     const db = getDb();
     const { amount } = req.body;
     const inv = db.prepare('SELECT * FROM invoices WHERE id = ?').get(req.params.id);
-    if (!inv) return res.status(404).json({ error: '发票不存在' });
-    if (inv.status === 'paid') return res.status(400).json({ error: '该发票已全部付清，无需重复付款' });
-    if (amount <= 0) return res.status(400).json({ error: '付款金额必须大于0' });
+    if (!inv) return res.status(FINANCE.INVOICE_NOT_EXISTS.status).json(FINANCE.INVOICE_NOT_EXISTS);
+    if (inv.status === 'paid') return res.status(FINANCE.INVOICE_ALREADY_PAID.status).json(FINANCE.INVOICE_ALREADY_PAID);
+    if (amount !== undefined && amount !== null && amount !== '' && !(Number(amount) > 0)) {
+      return res.status(FINANCE.INVOICE_INVALID_PAY_AMOUNT.status).json(FINANCE.INVOICE_INVALID_PAY_AMOUNT);
+    }
     const remaining = inv.total - inv.paid_amount;
-    const payAmt = amount || remaining;
-    if (payAmt > remaining) return res.status(400).json({ error: `付款金额不能超过未付金额 ¥${remaining}` });
+    const payAmt = amount ? Number(amount) : remaining;
+    if (payAmt > remaining) {
+      return res.status(FINANCE.INVOICE_OVERPAY.status).json({
+        ...FINANCE.INVOICE_OVERPAY.toJSON(),
+        error: `付款金额不能超过未付金额 ¥${remaining}`,
+      });
+    }
     const newPaid = inv.paid_amount + payAmt;
     const newStatus = newPaid >= inv.total ? 'paid' : 'partial';
     db.prepare('UPDATE invoices SET paid_amount=?, status=?, updated_at=datetime(\'now\') WHERE id=?').run(newPaid, newStatus, req.params.id);

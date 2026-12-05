@@ -25,9 +25,23 @@ function onTokenRefreshed(newToken) {
   refreshSubscribers = [];
 }
 
+/**
+ * 生成幂等键。写请求（POST/PUT/PATCH）自动携带，
+ * 使网络重试/用户连点不会造成重复业务副作用（重复付款、重复收货等）。
+ * 401 刷新后的重试复用同一 config，因此键不变——重放命中服务端幂等记录，行为正确。
+ */
+function newIdempotencyKey() {
+  if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID();
+  return 'idem-' + Date.now() + '-' + Math.random().toString(36).slice(2, 12);
+}
+
 api.interceptors.request.use(config => {
   const token = localStorage.getItem('erp_token');
   if (token) config.headers.Authorization = `Bearer ${token}`;
+  const method = (config.method || 'get').toLowerCase();
+  if (['post', 'put', 'patch'].includes(method) && !config.headers['Idempotency-Key']) {
+    config.headers['Idempotency-Key'] = newIdempotencyKey();
+  }
   return config;
 });
 

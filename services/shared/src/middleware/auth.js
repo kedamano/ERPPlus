@@ -11,6 +11,7 @@
  */
 const jwt = require('jsonwebtoken')
 const { buildAuthz, hasPermission, hasMenu } = require('./authz')
+const { COMMON, AUTH } = require('../errors')
 
 const JWT_SECRET = process.env.JWT_SECRET
 if (!JWT_SECRET) {
@@ -69,14 +70,14 @@ function authenticate(req, res, next) {
     token = req.query.token
   }
   if (!token) {
-    return res.status(401).json({ error: '未提供认证令牌' })
+    return res.status(401).json({ error: COMMON.UNAUTHORIZED.message, code: COMMON.UNAUTHORIZED.code })
   }
   try {
     req.user = jwt.verify(token, JWT_SECRET)
     attachAuthz(req)
     next()
   } catch (e) {
-    return res.status(401).json({ error: '令牌无效或已过期' })
+    return res.status(401).json({ error: AUTH.TOKEN_EXPIRED.message, code: AUTH.TOKEN_EXPIRED.code })
   }
 }
 
@@ -105,12 +106,14 @@ function parsePermissions(value) {
 function requirePermission(permission) {
   return (req, res, next) => {
     if (req.authz) {
-      if (!hasPermission(req.authz, permission)) return res.status(403).json({ error: '无权访问此模块' })
+      if (!hasPermission(req.authz, permission)) {
+        return res.status(403).json({ error: AUTH.PERMISSION_DENIED.message, code: AUTH.PERMISSION_DENIED.code })
+      }
       return next()
     }
     const permissions = parsePermissions(req.user?.permissions)
     const allowed = permissions.some(item => item === '*' || item === permission || item === `${permission}.*`)
-    if (!allowed) return res.status(403).json({ error: '无权访问此模块' })
+    if (!allowed) return res.status(403).json({ error: AUTH.PERMISSION_DENIED.message, code: AUTH.PERMISSION_DENIED.code })
     next()
   }
 }
@@ -118,7 +121,9 @@ function requirePermission(permission) {
 /** 菜单级守卫：用于仅按菜单开放的接口 */
 function requireMenu(menu) {
   return (req, res, next) => {
-    if (!req.authz || !hasMenu(req.authz, menu)) return res.status(403).json({ error: '无权访问此菜单' })
+    if (!req.authz || !hasMenu(req.authz, menu)) {
+      return res.status(403).json({ error: AUTH.PERMISSION_DENIED.message, code: AUTH.PERMISSION_DENIED.code })
+    }
     next()
   }
 }
