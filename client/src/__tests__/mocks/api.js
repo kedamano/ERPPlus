@@ -23,7 +23,7 @@ export const mockHRStats = { totalEmployees: 20, newHires: 2, openJobs: 3, total
 
 export function installApiMock(overrides = {}) {
   return {
-    get: vi.fn((url, config) => {
+    get: vi.fn((url) => {
       const overridKey = '$' + url
       switch (true) {
         case url === '/dashboard': return Promise.resolve(overrides.dashboard || mockDashboard)

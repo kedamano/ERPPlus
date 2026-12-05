@@ -65,7 +65,7 @@ export default class ErrorBoundary extends Component {
               抱歉，页面发生了意外错误。您可以尝试刷新页面或返回首页。
             </p>
 
-            {process.env.NODE_ENV === 'development' && this.state.error && (
+            {import.meta.env.DEV && this.state.error && (
               <details style={{
                 textAlign: 'left',
                 background: '#f1f5f9',

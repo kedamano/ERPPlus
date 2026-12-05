@@ -49,7 +49,7 @@ function createAIRouter() {
       
       const fileMagic = buffer.toString('hex').toUpperCase();
       return magic.some(m => fileMagic.startsWith(m));
-    } catch (err) {
+    } catch {
       return false;
     }
   };
@@ -919,8 +919,6 @@ function generateFinanceSummary(db) {
 }
 
 function generateBalanceSheet(db) {
-  const cashBalance = db.prepare("SELECT balance FROM accounts WHERE code = '1001'").get()?.balance || 0;
-  const bankBalance = db.prepare("SELECT balance FROM accounts WHERE code = '1002'").get()?.balance || 0;
   const receivables = db.prepare("SELECT SUM(total - paid_amount) as amt FROM invoices WHERE type='sales' AND status!='paid'").get()?.amt || 0;
   const payables = db.prepare("SELECT SUM(total - paid_amount) as amt FROM invoices WHERE type='purchase' AND status!='paid'").get()?.amt || 0;
   const inventoryValue = db.prepare("SELECT SUM(stock_qty * cost_price) as val FROM products WHERE status='active'").get()?.val || 0;

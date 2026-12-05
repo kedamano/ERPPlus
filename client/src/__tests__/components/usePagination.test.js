@@ -3,7 +3,7 @@ import { renderHook, act, waitFor } from '@testing-library/react'
 import { usePagination } from '@/components/Pagination'
 
 describe('usePagination hook', () => {
-  const mockFetch = vi.fn(({ page, limit }) =>
+  const mockFetch = vi.fn(({ page }) =>
     Promise.resolve({ data: [`item-${page}`], total: 50, totalPages: 5 })
   )
 

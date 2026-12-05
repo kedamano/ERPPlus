@@ -162,7 +162,7 @@ function DimensionTab() {
                   <Pie data={data.byIndustry} dataKey="count" nameKey="name" cx="50%" cy="50%" outerRadius={110} innerRadius={50} paddingAngle={2} label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}>
                     {data.byIndustry.map((_, i) => <Cell key={i} fill={COLORS20[i % COLORS20.length]} />)}
                   </Pie>
-                  <Tooltip formatter={(v, n) => [v, '客户数']} />
+                  <Tooltip formatter={(v) => [v, '客户数']} />
                 </PieChart>
               </ResponsiveContainer>
             ) : <EmptyChart />}

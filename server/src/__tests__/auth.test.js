@@ -8,14 +8,8 @@ const jwt = require('jsonwebtoken');
 process.env.JWT_SECRET = 'test-jwt-secret-key-at-least-32-characters-long';
 
 const app = require('../app');
-const { getDb } = require('../database/db');
 
 describe('认证模块', () => {
-  let db;
-
-  beforeAll(() => {
-    db = getDb();
-  });
 
   describe('POST /api/auth/login', () => {
     it('应该成功登录并返回 token', async () => {

@@ -70,7 +70,7 @@ export function usePagination(fetchFn, options = {}) {
  * 分页 UI 组件
  * @param {{ total, page, limit, totalPages, onChange: (page) => void }} props
  */
-export default function Pagination({ total, page, limit, totalPages, onChange }) {
+export default function Pagination({ total, page, totalPages, onChange }) {
   if (!total || totalPages <= 1) return null
 
   // 计算显示的页码范围（最多显示 7 个页码按钮）

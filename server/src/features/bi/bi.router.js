@@ -60,7 +60,6 @@ router.get('/overview', (req, res) => {
 router.get('/multi-dimension', (req, res) => {
   try {
     const db = getDb();
-    const { dimension = 'all' } = req.query;
 
     // 按客户行业分布
     const byIndustry = db.prepare(`
@@ -372,7 +371,6 @@ router.get('/report/:type', (req, res) => {
       }
 
       case 'finance': {
-        const groupCol = group_by === 'type' ? 'type' : "strftime('%Y-%m', created_at)";
         data.main = db.prepare(`
           SELECT
             CASE WHEN ? = 'type' THEN CASE WHEN type='sales' THEN '应收' ELSE '应付' END

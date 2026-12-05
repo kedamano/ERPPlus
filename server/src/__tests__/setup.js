@@ -29,7 +29,7 @@ afterAll(async () => {
   for (const suffix of ['', '-wal', '-shm']) {
     try {
       fs.rmSync(process.env.DB_PATH + suffix, { force: true });
-    } catch (err) {
+    } catch {
       // 忽略清理错误
     }
   }

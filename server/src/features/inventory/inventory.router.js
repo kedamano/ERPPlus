@@ -51,7 +51,7 @@ router.delete('/suppliers/:id', auditLog('inventory', 'delete_supplier', { getTa
   try {
     db.prepare('DELETE FROM suppliers WHERE id = ?').run(req.params.id);
     res.json({ message: '删除成功' });
-  } catch (e) { res.status(400).json({ error: '删除失败，该供应商可能有关联数据' }); }
+  } catch { res.status(400).json({ error: '删除失败，该供应商可能有关联数据' }); }
 });
 
 // 产品列表
@@ -168,7 +168,6 @@ router.put('/purchase-orders/:id/status', (req, res) => {
   
   // 如果已收货，更新库存
   if (status === 'received') {
-    const order = db.prepare('SELECT * FROM purchase_orders WHERE id = ?').get(req.params.id);
     const items = db.prepare('SELECT * FROM purchase_order_items WHERE order_id = ?').all(req.params.id);
     for (const item of items) {
       const prod = db.prepare('SELECT stock_qty FROM products WHERE id = ?').get(item.product_id);

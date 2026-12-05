@@ -85,7 +85,6 @@ router.post('/:id/tasks', (req, res) => {
 router.put('/tasks/:id', (req, res) => {
   const db = getDb();
   const d = req.body;
-  const completedAt = d.status === 'done' ? 'datetime(\'now\')' : 'NULL';
   db.prepare(`UPDATE tasks SET title=?, status=?, progress=?, priority=?, assignee_id=?, due_date=?, completed_at=(CASE WHEN ? = 'done' THEN datetime('now') ELSE NULL END) WHERE id=?`
   ).run(d.title, d.status, d.progress || 0, d.priority, d.assignee_id, d.due_date, d.status, req.params.id);
   res.json({ message: '更新成功' });
@@ -97,7 +96,7 @@ router.delete('/tasks/:id', (req, res) => {
   try {
     db.prepare('DELETE FROM tasks WHERE id = ?').run(req.params.id);
     res.json({ message: '删除成功' });
-  } catch (e) { res.status(400).json({ error: '删除失败' }); }
+  } catch { res.status(400).json({ error: '删除失败' }); }
 });
 
 // 删除项目
@@ -107,7 +106,7 @@ router.delete('/:id', (req, res) => {
     db.prepare('DELETE FROM tasks WHERE project_id = ?').run(req.params.id);
     db.prepare('DELETE FROM projects WHERE id = ?').run(req.params.id);
     res.json({ message: '项目已删除' });
-  } catch (e) { res.status(400).json({ error: '删除失败' }); }
+  } catch { res.status(400).json({ error: '删除失败' }); }
 });
 
 // 项目统计

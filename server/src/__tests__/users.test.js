@@ -11,15 +11,12 @@ const request = require('supertest');
 process.env.JWT_SECRET = 'test-jwt-secret-key-at-least-32-characters-long';
 
 const app = require('../app');
-const { getDb } = require('../database/db');
 
 describe('用户管理模块', () => {
-  let db;
   let authToken;
   let testUserId;
 
   beforeAll(async () => {
-    db = getDb();
     const loginRes = await request(app)
       .post('/api/auth/login')
       .send({ username: 'admin', password: 'Admin@123' });

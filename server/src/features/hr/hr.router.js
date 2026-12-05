@@ -104,7 +104,7 @@ router.delete('/jobs/:id', (req, res) => {
   try {
     db.prepare('DELETE FROM job_postings WHERE id = ?').run(req.params.id);
     res.json({ message: '删除成功' });
-  } catch (e) { res.status(400).json({ error: '删除失败' }); }
+  } catch { res.status(400).json({ error: '删除失败' }); }
 });
 
 // 应聘者列表

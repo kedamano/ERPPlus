@@ -12,7 +12,8 @@
     "init-db": "node src/database/init.js",
     "seed": "node src/database/seed.js",
     "test": "jest --coverage",
-    "test:watch": "jest --watch"
+    "test:watch": "jest --watch",
+    "lint": "eslint src"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
@@ -24,7 +25,6 @@
     "express-validator": "^7.3.2",
     "helmet": "^7.1.0",
     "jsonwebtoken": "^9.0.2",
-    "morgan": "^1.10.0",
     "multer": "^2.1.1",
     "swagger-jsdoc": "^6.2.8",
     "swagger-ui-express": "^5.0.1",
@@ -33,7 +33,10 @@
     "winston-daily-rotate-file": "^5.0.0"
   },
   "devDependencies": {
+    "@eslint/js": "^9.0.0",
     "@types/jest": "^30.0.0",
+    "eslint": "^9.0.0",
+    "globals": "^15.0.0",
     "jest": "^30.3.0",
     "supertest": "^7.2.2"
   },
@@ -50,6 +53,21 @@
     ],
     "setupFilesAfterEnv": [
       "<rootDir>/src/__tests__/setup.js"
-    ]
+    ],
+    "coverageThreshold": {
+      "global": {
+        "lines": 62,
+        "statements": 59
+      },
+      "./src/middleware/": {
+        "lines": 80
+      },
+      "./src/features/users/": {
+        "lines": 80
+      },
+      "./src/features/finance/": {
+        "lines": 80
+      }
+    }
   }
 }

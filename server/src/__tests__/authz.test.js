@@ -8,13 +8,9 @@
  *  - 角色管理 API：CRUD、用户多角色分配、超管保护
  */
 const request = require('supertest');
-const jwt = require('jsonwebtoken');
 const { v4: uuidv4 } = require('uuid');
 const app = require('../app');
 const { getDb } = require('../database/db');
-
-const secret = process.env.JWT_SECRET;
-const token = (permissions) => jwt.sign({ id: 'authz-test-user', username: 'tester', permissions }, secret);
 
 describe('授权体系', () => {
   const db = () => getDb();
@@ -77,7 +73,7 @@ describe('授权体系', () => {
       () => d.prepare('DELETE FROM roles WHERE name LIKE ?').run('授权测试%'),
       () => d.prepare('DELETE FROM departments WHERE id = ?').run(deptHrChildId),
     ];
-    for (const step of steps) { try { step() } catch (e) { /* 清理失败不阻断 */ } }
+    for (const step of steps) { try { step() } catch { /* 清理失败不阻断 */ } }
   });
 
   /** 创建角色并绑定到用户 */
@@ -150,7 +146,7 @@ describe('授权体系', () => {
 
   describe('数据范围（行级过滤）', () => {
     it('dept 范围只见本部门员工', async () => {
-      const roleId = await makeRole('授权测试范围dept', {
+      await makeRole('授权测试范围dept', {
         permissions: ['hr'], menus: ['hr'], data_scope: 'dept', fields: {},
       }, [userSalesId]);
       const body = await loginAs('authz_sales');

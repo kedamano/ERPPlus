@@ -11,6 +11,24 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  lint:
+    name: Lint（前后端）
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: 后端 lint
+        working-directory: server
+        run: npm ci && npm run lint
+
+      - name: 前端 lint
+        working-directory: client
+        run: npm ci && npm run lint
+
   backend:
     name: 后端测试（Node ${{ matrix.node }}）
     runs-on: ubuntu-latest

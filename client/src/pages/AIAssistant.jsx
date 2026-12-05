@@ -465,7 +465,7 @@ export default function AIAssistant() {
           // 过滤掉包含错误信息的 assistant 回复
           let cleanContent = m.content
           if (typeof cleanContent === 'string' && cleanContent.includes('API 调用参数有误')) {
-            cleanContent = cleanContent.replace(/\n*\s*⚠️\s*错误[:：]?\s*\{.*?\}\s*/g, '').trim()
+            cleanContent = cleanContent.replace(/\n*\s*(?:⚠️\s*)?错误[:：]?\s*\{.*?\}\s*/g, '').trim()
             if (!cleanContent) continue // 跳过纯错误消息
           }
           apiMessages.push({ role: 'assistant', content: cleanContent })
@@ -548,10 +548,10 @@ export default function AIAssistant() {
                   })
                   return // 跳出 pump 循环
                 }
-                fullContent += '\n\n⚠️ 请求过于频繁，请稍后再试或切换到免费模型（GLM-4-Flash）。'
+                fullContent += '\n\n请求过于频繁，请稍后再试或切换到免费模型（GLM-4-Flash）。'
                 break
               }
-              if (json.error) { fullContent += `\n\n⚠️ 错误: ${json.message || json.error}`; break }
+              if (json.error) { fullContent += `\n\n错误: ${json.message || json.error}`; break }
               const delta = json.choices?.[0]?.delta?.content || ''
               fullContent += delta
 
@@ -561,7 +561,7 @@ export default function AIAssistant() {
                 msgs[msgs.length - 1] = { ...msgs[msgs.length - 1], content: fullContent }
                 return { ...c, messages: msgs }
               }))
-            } catch (e) { /* skip */ }
+            } catch { /* skip */ }
           }
         }
       }
@@ -647,7 +647,7 @@ export default function AIAssistant() {
         const data = JSON.parse(String(reader.result || ''))
         const list = Array.isArray(data) ? data : data.conversations
         if (!Array.isArray(list)) throw new Error('文件格式无效')
-        const raw = list.map((c, i) => ({
+        const raw = list.map((c) => ({
           id: typeof c?.id === 'string' ? c.id : null,
           title: typeof c?.title === 'string' ? c.title : '导入的对话',
           messages: Array.isArray(c?.messages) ? c.messages : [],

@@ -145,7 +145,6 @@ function seedDatabase() {
     INSERT INTO sales_leads (id, title, customer_id, customer_name, amount, stage, probability, expected_close, owner_id)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
-  const stages = ['lead', 'qualified', 'proposal', 'negotiation', 'won', 'lost'];
   const leadData = [
     [uuidv4(), '格力空调智能控制系统采购', custIds[2], '格力电器股份有限公司', 580000, 'negotiation', 75, '2026-05-30', userIds.sales],
     [uuidv4(), '比亚迪车载控制板批量订单', custIds[3], '深圳比亚迪电子有限公司', 1200000, 'proposal', 60, '2026-06-15', userIds.sales],

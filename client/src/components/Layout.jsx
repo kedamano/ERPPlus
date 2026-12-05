@@ -2,7 +2,7 @@ import { useContext, useState, useEffect } from 'react'
 import { NavLink, useLocation, Navigate } from 'react-router-dom'
 import { AuthContext, ThemeContext } from '../App'
 import api from '../utils/api'
-import { hasPermission, hasMenuAccess, parsePermissions } from '../utils/permissions'
+import { hasMenuAccess, parsePermissions } from '../utils/permissions'
 import './Layout.css'
 
 // menu 为菜单权限键（角色 menus 聚合），perm 为模块权限键（旧令牌回退用）

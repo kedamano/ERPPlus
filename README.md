@@ -272,16 +272,21 @@ ERPPlus/
 ## 测试与质量
 
 ```bash
-# 后端：Jest + Supertest + 覆盖率
+# 后端：Jest + Supertest + 覆盖率（含覆盖率阈值门禁）
 npm --prefix server test
 
 # 前端：Vitest + Testing Library
 npm --prefix client test
 npm --prefix client run test:coverage
 
+# Lint（前后端 ESLint 9 flat config）
+npm run lint
+
 # 前端生产构建
 npm --prefix client run build
 ```
+
+提交门禁：仓库配置了 husky + lint-staged + commitlint。`pre-commit` 对暂存文件自动 `eslint --fix`，`commit-msg` 校验 Conventional Commits 格式。首次克隆后执行 `npm install`（根目录）即自动安装钩子。
 
 最近一轮完整验证（2026-12-05，隔离的 Linux/Node 22 环境，Jest 29 / Vitest 1.6）：
 

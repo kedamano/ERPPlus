@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect } from 'react'
 import api from '../utils/api'
 import Pagination from '../components/Pagination'
 
@@ -262,7 +262,7 @@ export default function UsersPage() {
                 <div key={r.id} className="card">
                   <div className="card-header">
                     <h3 style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <span style={{ fontSize: 20 }}>🔐</span> {r.name}
+                      <i className="fa-solid fa-user-shield" style={{ fontSize: 18, color: 'var(--primary)' }} /> {r.name}
                     </h3>
                     <span className="badge badge-primary">{r.user_count ?? 0} 人</span>
                   </div>
@@ -305,7 +305,7 @@ export default function UsersPage() {
             <div key={d.id} className="card">
               <div className="card-header">
                 <h3 style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <span style={{ fontSize: 20 }}>🏢</span> {d.name}
+                  <i className="fa-solid fa-building" style={{ fontSize: 18, color: 'var(--primary)' }} /> {d.name}
                 </h3>
                 <span className="badge badge-info">{d.member_count} 人</span>
               </div>

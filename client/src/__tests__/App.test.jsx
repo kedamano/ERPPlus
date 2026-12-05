@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render } from '@testing-library/react'
 
 // Mock react-router-dom to avoid nested Router issues
 vi.mock('react-router-dom', async () => {

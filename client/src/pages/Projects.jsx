@@ -76,7 +76,7 @@ export default function ProjectsPage() {
     try {
       await api.put(`/projects/tasks/${task.id}`, { ...task, status })
       loadTasks(selectedProject.id)
-    } catch (e) { alert('更新失败') }
+    } catch { alert('更新失败') }
   }
 
   const deleteTask = async (taskId) => {
@@ -84,7 +84,7 @@ export default function ProjectsPage() {
     try {
       await api.delete(`/projects/tasks/${taskId}`)
       loadTasks(selectedProject.id)
-    } catch (e) { alert('删除失败') }
+    } catch { alert('删除失败') }
   }
 
   const deleteProject = async (projectId) => {
@@ -94,7 +94,7 @@ export default function ProjectsPage() {
       setSelectedProject(null)
       setTab('list')
       loadProjects(page, search)
-    } catch (e) { alert('删除失败') }
+    } catch { alert('删除失败') }
   }
 
   const handleSearch = (e) => { setSearch(e.target.value); setPage(1) }
@@ -203,7 +203,7 @@ export default function ProjectsPage() {
       {tab === 'tasks' && selectedProject && (
         <>
           <div style={{ marginBottom: 16, display: 'flex', alignItems: 'center', gap: 12 }}>
-            <button className="btn btn-secondary btn-sm" onClick={() => setTab('list')}>← 返回</button>
+            <button className="btn btn-secondary btn-sm" onClick={() => setTab('list')}><i className="fa-solid fa-arrow-left" /> 返回</button>
             <div>
               <span style={{ fontWeight: 600, fontSize: 16 }}>{selectedProject.name}</span>
               <span style={{ marginLeft: 12, fontSize: 13, color: 'var(--text-muted)' }}>进度 {selectedProject.progress}%</span>
@@ -212,10 +212,10 @@ export default function ProjectsPage() {
           </div>
 
           <div className="kanban">
-            {[['todo', '待开始', '⏳'], ['in_progress', '进行中', '🚀'], ['done', '已完成', '✅']].map(([status, label, icon]) => (
+            {[['todo', '待开始', 'fa-solid fa-hourglass-half'], ['in_progress', '进行中', 'fa-solid fa-rocket'], ['done', '已完成', 'fa-solid fa-circle-check']].map(([status, label, icon]) => (
               <div className="kanban-col" key={status}>
                 <div className="kanban-col-header">
-                  <span>{icon} {label}</span>
+                  <span><i className={icon} style={{ marginRight: 6 }} /> {label}</span>
                   <span className="badge badge-secondary">{tasksByStatus[status]?.length || 0}</span>
                 </div>
                 <div className="kanban-col-body">

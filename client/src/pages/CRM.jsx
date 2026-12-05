@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import api from '../utils/api'
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from 'recharts'
-import Pagination, { usePagination } from '../components/Pagination'
+import Pagination from '../components/Pagination'
 
 const COLORS = ['#2563eb','#3b82f6','#0ea5e9','#f59e0b','#ef4444','#8b5cf6']
 const STAGE_LABEL = { lead:'线索', qualified:'意向客户', proposal:'方案制定', negotiation:'商务谈判', won:'赢单', lost:'失单' }
@@ -107,7 +107,7 @@ export default function CRMPage() {
     try {
       await api.delete(`/crm/service/${id}`)
       loadTab('service', page); api.get('/crm/stats').then(setStats)
-    } catch (e) { alert('删除失败') }
+    } catch { alert('删除失败') }
   }
 
   const updateServiceStatus = async (id, status) => {
@@ -115,7 +115,7 @@ export default function CRMPage() {
       await api.patch(`/crm/service/${id}/status`, { status })
       loadTab('service', page); api.get('/crm/stats').then(setStats)
       if (modal === 'serviceDetail') closeModal()
-    } catch (e) { alert('更新失败') }
+    } catch { alert('更新失败') }
   }
 
   const tabs = [
@@ -331,7 +331,7 @@ export default function CRMPage() {
                     <div className="chart-container">
                       <ResponsiveContainer>
                         <PieChart>
-                          <Pie data={stats.topCustomers?.map((c, i) => ({ name: c.name?.slice(0, 6), value: c.annual_value })) || []} dataKey="value" cx="50%" cy="50%" outerRadius={100}>
+                          <Pie data={stats.topCustomers?.map((c) => ({ name: c.name?.slice(0, 6), value: c.annual_value })) || []} dataKey="value" cx="50%" cy="50%" outerRadius={100}>
                             {(stats.topCustomers || []).map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
                           </Pie>
                           <Tooltip formatter={v => [`¥${(v/10000).toFixed(0)}万`]} />
@@ -344,7 +344,7 @@ export default function CRMPage() {
               </div>
 
               <div className="card" style={{ marginTop: 20 }}>
-                <div className="card-header"><h3>🏆 TOP5 重要客户</h3></div>
+                <div className="card-header"><h3><i className="fa-solid fa-trophy header-icon-inline" /> TOP5 重要客户</h3></div>
                 <div className="card-body" style={{ padding: 0 }}>
                   <table><thead><tr><th>排名</th><th>客户名称</th><th>年度价值</th><th>信用等级</th></tr></thead>
                     <tbody>
@@ -440,17 +440,17 @@ export default function CRMPage() {
                 <div className="form-group">
                   <label className="form-label">工单类型</label>
                   <select className="form-control" value={form.type || 'support'} onChange={e => setForm(f => ({ ...f, type: e.target.value }))}>
-                    <option value="support">🔧 技术支持</option>
-                    <option value="complaint">⚠️ 投诉</option>
-                    <option value="consult">💬 咨询</option>
+                    <option value="support">技术支持</option>
+                    <option value="complaint">投诉</option>
+                    <option value="consult">咨询</option>
                   </select>
                 </div>
                 <div className="form-group">
                   <label className="form-label">优先级</label>
                   <select className="form-control" value={form.priority || 'medium'} onChange={e => setForm(f => ({ ...f, priority: e.target.value }))}>
-                    <option value="low">🟢 低</option>
-                    <option value="medium">🟡 中</option>
-                    <option value="high">🔴 高</option>
+                    <option value="low">低</option>
+                    <option value="medium">中</option>
+                    <option value="high">高</option>
                   </select>
                 </div>
                 <div className="form-group">
