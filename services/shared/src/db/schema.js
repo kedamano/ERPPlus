@@ -9,7 +9,15 @@ function initDatabase() {
   db.exec(`
     CREATE TABLE IF NOT EXISTS roles (
       id TEXT PRIMARY KEY, name TEXT NOT NULL UNIQUE, description TEXT,
-      permissions TEXT DEFAULT '[]', created_at TEXT DEFAULT (datetime('now'))
+      permissions TEXT DEFAULT '[]', menus TEXT DEFAULT '[]',
+      data_scope TEXT DEFAULT 'self', fields TEXT DEFAULT '{}',
+      created_at TEXT DEFAULT (datetime('now'))
+    );
+    CREATE TABLE IF NOT EXISTS user_roles (
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      role_id TEXT NOT NULL REFERENCES roles(id) ON DELETE CASCADE,
+      created_at TEXT DEFAULT (datetime('now')),
+      PRIMARY KEY (user_id, role_id)
     );
     CREATE TABLE IF NOT EXISTS users (
       id TEXT PRIMARY KEY, username TEXT NOT NULL UNIQUE, email TEXT NOT NULL UNIQUE,
@@ -103,6 +111,7 @@ function initDatabase() {
       customer_id TEXT REFERENCES customers(id), supplier_id TEXT REFERENCES suppliers(id),
       amount REAL DEFAULT 0, tax REAL DEFAULT 0, total REAL DEFAULT 0, due_date TEXT,
       status TEXT DEFAULT 'unpaid', paid_amount REAL DEFAULT 0, notes TEXT,
+      created_by TEXT REFERENCES users(id),
       created_at TEXT DEFAULT (datetime('now')), updated_at TEXT DEFAULT (datetime('now'))
     );
     CREATE TABLE IF NOT EXISTS projects (

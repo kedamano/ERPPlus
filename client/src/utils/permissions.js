@@ -63,3 +63,19 @@ export function parsePermissions(permissions) {
     return []
   }
 }
+
+/**
+ * 判断菜单是否可见。
+ * 菜单权限来自角色的 menus 聚合；'*' 代表全部。
+ * 当账号没有 menus 字段（旧令牌）时，回退到模块权限判断，保证兼容。
+ * @param {string[]} menus 聚合后的菜单列表
+ * @param {string} menu 菜单键
+ * @param {string[]} [fallbackPerms] 回退用的模块权限
+ * @param {string} [fallbackPerm] 回退用的模块权限键
+ */
+export function hasMenuAccess(menus, menu, fallbackPerms = [], fallbackPerm = null) {
+  if (Array.isArray(menus) && menus.length > 0) {
+    return menus.includes('*') || menus.includes(menu)
+  }
+  return fallbackPerm ? hasPermission(fallbackPerms, fallbackPerm) : false
+}

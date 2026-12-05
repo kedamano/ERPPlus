@@ -1,13 +1,15 @@
 const express = require('express');
 const { getDb } = require('../../database/db');
 const { authenticate, requirePermission } = require('../../middleware/auth');
+const { applyFieldMask } = require('../../../../services/shared/src/middleware/authz');
+const { scopeFilter } = require('../../utils/scope');
 const { v4: uuidv4 } = require('uuid');
 const { parsePagination, paginate } = require('../../middleware/pagination');
 
 const router = express.Router();
 router.use(authenticate, requirePermission('hr'));
 
-// 员工列表
+// 员工列表（部门数据范围 + 敏感字段脱敏）
 router.get('/employees', (req, res) => {
   const db = getDb();
   const { page, limit, offset } = parsePagination(req.query);
@@ -17,14 +19,15 @@ router.get('/employees', (req, res) => {
   if (search) { where += ' AND (e.full_name LIKE ? OR e.employee_no LIKE ? OR e.phone LIKE ?)'; params.push(`%${search}%`, `%${search}%`, `%${search}%`); }
   if (department_id) { where += ' AND e.department_id = ?'; params.push(department_id); }
   if (status) { where += ' AND e.status = ?'; params.push(status); }
+  const scope = scopeFilter(req, { deptColumn: 'e.department_id' });
 
-  const total = db.prepare(`SELECT COUNT(*) as cnt FROM employees e ${where}`).get(...params).cnt;
+  const total = db.prepare(`SELECT COUNT(*) as cnt FROM employees e ${where}${scope.sql}`).get(...params, ...scope.params).cnt;
   const employees = db.prepare(`
     SELECT e.*, d.name as dept_name FROM employees e
     LEFT JOIN departments d ON e.department_id = d.id
-    ${where} ORDER BY e.employee_no LIMIT ? OFFSET ?
-  `).all(...params, limit, offset);
-  res.json(paginate(employees, total, page, limit));
+    ${where}${scope.sql} ORDER BY e.employee_no LIMIT ? OFFSET ?
+  `).all(...params, ...scope.params, limit, offset);
+  res.json(paginate(employees.map(row => applyFieldMask(req.authz, 'employees', row)), total, page, limit));
 });
 
 // 新增员工
@@ -119,19 +122,25 @@ router.get('/candidates', (req, res) => {
   } catch (e) { res.status(500).json({ error: '获取候选人列表失败: ' + e.message }); }
 });
 
-// 绩效考核列表
+// 绩效考核列表（按员工部门做数据范围）
 router.get('/performance', (req, res) => {
   const db = getDb();
   const { page, limit, offset } = parsePagination(req.query);
-  const total = db.prepare('SELECT COUNT(*) as cnt FROM performance_reviews pr').get().cnt;
+  const scope = scopeFilter(req, { deptColumn: 'e.department_id' });
+  const total = db.prepare(`
+    SELECT COUNT(*) as cnt FROM performance_reviews pr
+    JOIN employees e ON pr.employee_id = e.id
+    WHERE 1=1${scope.sql}
+  `).get(...scope.params).cnt;
   const reviews = db.prepare(`
     SELECT pr.*, e.full_name as emp_name, e.employee_no, d.name as dept_name, u.full_name as reviewer_name
     FROM performance_reviews pr
     JOIN employees e ON pr.employee_id = e.id
     LEFT JOIN departments d ON e.department_id = d.id
     LEFT JOIN users u ON pr.reviewer_id = u.id
+    WHERE 1=1${scope.sql}
     ORDER BY pr.created_at DESC LIMIT ? OFFSET ?
-  `).all(limit, offset);
+  `).all(...scope.params, limit, offset);
   res.json(paginate(reviews, total, page, limit));
 });
 
@@ -161,12 +170,14 @@ router.post('/trainings', (req, res) => {
   } catch (e) { res.status(400).json({ error: '创建培训计划失败: ' + e.message }); }
 });
 
-// HR统计
+// HR统计（范围过滤 + 无薪资字段权限时隐藏薪资统计）
 router.get('/stats', (req, res) => {
   try {
     const db = getDb();
-    const totalEmployees = db.prepare("SELECT COUNT(*) as cnt FROM employees WHERE status='active'").get().cnt;
-    const newHires = db.prepare("SELECT COUNT(*) as cnt FROM employees WHERE hire_date >= date('now', '-30 days') AND status='active'").get().cnt;
+    const scope = scopeFilter(req, { deptColumn: 'e.department_id' });
+    const empWhere = `FROM employees e WHERE e.status='active'${scope.sql}`;
+    const totalEmployees = db.prepare(`SELECT COUNT(*) as cnt ${empWhere}`).get(...scope.params).cnt;
+    const newHires = db.prepare(`SELECT COUNT(*) as cnt ${empWhere} AND e.hire_date >= date('now', '-30 days')`).get(...scope.params).cnt;
     const openJobs = db.prepare("SELECT COUNT(*) as cnt FROM job_postings WHERE status='open'").get().cnt;
     const totalCandidates = db.prepare("SELECT COUNT(*) as cnt FROM candidates").get().cnt;
     const deptStats = db.prepare(`
@@ -174,8 +185,11 @@ router.get('/stats', (req, res) => {
       FROM departments d LEFT JOIN employees e ON d.id = e.department_id AND e.status='active'
       GROUP BY d.id ORDER BY count DESC
     `).all();
-    const avgSalary = db.prepare("SELECT AVG(salary) as avg FROM employees WHERE status='active'").get().avg || 0;
-    res.json({ totalEmployees, newHires, openJobs, totalCandidates, deptStats, avgSalary: Math.round(avgSalary) });
+    const canSeeSalary = require('../../../../services/shared/src/middleware/authz').canViewField(req.authz, 'employees', 'salary');
+    const avgSalary = canSeeSalary
+      ? Math.round(db.prepare(`SELECT AVG(e.salary) as avg ${empWhere}`).get(...scope.params).avg || 0)
+      : null;
+    res.json({ totalEmployees, newHires, openJobs, totalCandidates, deptStats, avgSalary, salaryMasked: !canSeeSalary });
   } catch (e) { res.status(500).json({ error: '获取HR统计数据失败: ' + e.message }); }
 });
 

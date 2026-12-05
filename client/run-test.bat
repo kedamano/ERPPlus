@@ -10,6 +10,14 @@ echo.
 
 where node >nul 2>nul
 if errorlevel 1 (
+  for /d %%d in ("%USERPROFILE%\.workbuddy\binaries\node\versions\*") do (
+    for /d %%n in ("%%d\node-v*-win-x64") do (
+      if exist "%%n\node.exe" set "PATH=%%n;%PATH%"
+    )
+  )
+)
+where node >nul 2>nul
+if errorlevel 1 (
   echo [ERROR] 未检测到 Node.js，请先安装 Node.js 20 LTS。
   pause
   exit /b 1

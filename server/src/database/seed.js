@@ -14,16 +14,30 @@ function seedDatabase() {
 
   console.log('开始插入种子数据...');
 
-  // 角色 —— 权限采用 module.action 格式，module 对应前端路由，* 代表全部
+  // 角色 —— 权限采用模块名格式，* 代表全部；菜单/数据范围/字段授权随角色配置
   const roles = [
-    { id: uuidv4(), name: '超级管理员', description: '系统最高权限，可访问所有模块', permissions: JSON.stringify(['*']) },
-    { id: uuidv4(), name: '财务经理', description: '财务模块全权限 + 仪表盘', permissions: JSON.stringify(['dashboard', 'finance', 'inventory', 'ai', 'self']) },
-    { id: uuidv4(), name: '人事经理', description: '人力资源模块全权限 + 仪表盘', permissions: JSON.stringify(['dashboard', 'hr', 'ai', 'self']) },
-    { id: uuidv4(), name: '销售经理', description: '客户关系模块全权限 + 仪表盘', permissions: JSON.stringify(['dashboard', 'crm', 'projects', 'ai', 'self']) },
-    { id: uuidv4(), name: '普通员工', description: '仅仪表盘和个人信息', permissions: JSON.stringify(['dashboard', 'ai', 'self']) },
+    { id: uuidv4(), name: '超级管理员', description: '系统最高权限，可访问所有模块与全部数据',
+      permissions: JSON.stringify(['*']), menus: JSON.stringify(['*']), data_scope: 'all',
+      fields: JSON.stringify({ employees: ['salary', 'id_card', 'birth_date'] }) },
+    { id: uuidv4(), name: '财务经理', description: '财务与供应链全权限，公司级数据范围',
+      permissions: JSON.stringify(['dashboard', 'finance', 'inventory', 'ai', 'self']),
+      menus: JSON.stringify(['dashboard', 'analytics', 'announcements', 'finance', 'inventory', 'ai']),
+      data_scope: 'all', fields: JSON.stringify({ employees: ['salary'] }) },
+    { id: uuidv4(), name: '人事经理', description: '人力资源全权限，本部门及下级数据',
+      permissions: JSON.stringify(['dashboard', 'hr', 'ai', 'self']),
+      menus: JSON.stringify(['dashboard', 'analytics', 'announcements', 'hr', 'ai']),
+      data_scope: 'dept_and_child', fields: JSON.stringify({ employees: ['salary', 'id_card', 'birth_date'] }) },
+    { id: uuidv4(), name: '销售经理', description: '客户关系与项目全权限，本部门及下级数据',
+      permissions: JSON.stringify(['dashboard', 'crm', 'projects', 'ai', 'self']),
+      menus: JSON.stringify(['dashboard', 'analytics', 'announcements', 'crm', 'projects', 'ai']),
+      data_scope: 'dept_and_child', fields: JSON.stringify({}) },
+    { id: uuidv4(), name: '普通员工', description: '仅工作台、公告与 AI 助手，数据限本人',
+      permissions: JSON.stringify(['dashboard', 'ai', 'self']),
+      menus: JSON.stringify(['dashboard', 'announcements', 'ai']),
+      data_scope: 'self', fields: JSON.stringify({}) },
   ];
-  const insertRole = db.prepare('INSERT INTO roles (id, name, description, permissions) VALUES (?, ?, ?, ?)');
-  for (const r of roles) insertRole.run(r.id, r.name, r.description, r.permissions);
+  const insertRole = db.prepare('INSERT INTO roles (id, name, description, permissions, menus, data_scope, fields) VALUES (?, ?, ?, ?, ?, ?, ?)');
+  for (const r of roles) insertRole.run(r.id, r.name, r.description, r.permissions, r.menus, r.data_scope, r.fields);
 
   // 部门
   const deptIds = { zb: uuidv4(), hr: uuidv4(), cw: uuidv4(), xs: uuidv4(), it: uuidv4(), sc: uuidv4() };
@@ -50,6 +64,15 @@ function seedDatabase() {
   insertUser.run(userIds.finance, 'wangfang', 'wangfang@erp.com', hash, '王芳', '13800000004', roles[1].id, deptIds.cw, 'active');
   insertUser.run(userIds.sales, 'chenjun', 'chenjun@erp.com', hash, '陈军', '13800000005', roles[3].id, deptIds.xs, 'active');
   insertUser.run(userIds.dev, 'zhaoming', 'zhaoming@erp.com', hash, '赵明', '13800000006', roles[4].id, deptIds.it, 'active');
+
+  // 用户-角色关联（多角色模型；界面可为同一用户追加更多角色，权限取并集）
+  const insertUserRole = db.prepare('INSERT OR IGNORE INTO user_roles (user_id, role_id) VALUES (?, ?)');
+  insertUserRole.run(userIds.admin, roles[0].id);
+  insertUserRole.run(userIds.manager, roles[0].id);
+  insertUserRole.run(userIds.hr, roles[2].id);
+  insertUserRole.run(userIds.finance, roles[1].id);
+  insertUserRole.run(userIds.sales, roles[3].id);
+  insertUserRole.run(userIds.dev, roles[4].id);
 
   // 员工档案
   const empIds = Array.from({ length: 8 }, () => uuidv4());

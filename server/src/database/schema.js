@@ -10,8 +10,21 @@ function initDatabase() {
       name TEXT NOT NULL UNIQUE,
       description TEXT,
       permissions TEXT DEFAULT '[]',
+      menus TEXT DEFAULT '[]',
+      data_scope TEXT DEFAULT 'self',
+      fields TEXT DEFAULT '{}',
       created_at TEXT DEFAULT (datetime('now'))
     );
+
+    -- 用户-角色多对多（多角色模型，权限取并集、数据范围取最宽）
+    CREATE TABLE IF NOT EXISTS user_roles (
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      role_id TEXT NOT NULL REFERENCES roles(id) ON DELETE CASCADE,
+      created_at TEXT DEFAULT (datetime('now')),
+      PRIMARY KEY (user_id, role_id)
+    );
+    CREATE INDEX IF NOT EXISTS idx_user_roles_user ON user_roles(user_id);
+    CREATE INDEX IF NOT EXISTS idx_user_roles_role ON user_roles(role_id);
 
     CREATE TABLE IF NOT EXISTS users (
       id TEXT PRIMARY KEY,
@@ -263,6 +276,7 @@ function initDatabase() {
       status TEXT DEFAULT 'unpaid',
       paid_amount REAL DEFAULT 0,
       notes TEXT,
+      created_by TEXT REFERENCES users(id),
       created_at TEXT DEFAULT (datetime('now')),
       updated_at TEXT DEFAULT (datetime('now'))
     );

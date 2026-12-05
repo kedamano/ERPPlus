@@ -62,6 +62,21 @@ describe('Layout component', () => {
     expect(screen.queryByText('客户关系')).not.toBeInTheDocument()
   })
 
+  it(' filters navigation by aggregated menu permissions ', () => {
+    // menus 存在时以菜单权限为准：即使模块权限包含 hr，菜单未授权也不显示
+    renderLayout({ user: { permissions: '["dashboard","hr"]', menus: '["dashboard"]' } })
+    // 工作台同时出现在导航与面包屑
+    expect(screen.getAllByText('工作台').length).toBeGreaterThan(0)
+    expect(screen.queryByText('人力资源')).not.toBeInTheDocument()
+  })
+
+  it(' menu wildcard shows all navigation groups ', () => {
+    renderLayout({ user: { permissions: '["*"]', menus: '["*"]' } })
+    expect(screen.getByText('核心模块')).toBeInTheDocument()
+    expect(screen.getByText('智能工具')).toBeInTheDocument()
+    expect(screen.getByText('系统管理')).toBeInTheDocument()
+  })
+
   it(' shows user name in header and sidebar footer ', () => {
     renderLayout({ user: { username: 'testuser', permissions: '["*"]' } })
     // 用户名同时出现在顶栏用户菜单与侧边栏底部，均属正常渲染

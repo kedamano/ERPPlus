@@ -17,6 +17,15 @@ echo.
 REM ---- 使用系统 PATH 中的 Node.js，不写死任何机器专属路径 ----
 where node >nul 2>nul
 if errorlevel 1 (
+  REM 回退：探测 ~/.workbuddy 下的便携版 Node
+  for /d %%d in ("%USERPROFILE%\.workbuddy\binaries\node\versions\*") do (
+    for /d %%n in ("%%d\node-v*-win-x64") do (
+      if exist "%%n\node.exe" set "PATH=%%n;%PATH%"
+    )
+  )
+)
+where node >nul 2>nul
+if errorlevel 1 (
   echo [ERROR] 未检测到 Node.js。
   echo         请安装 Node.js 20 LTS: https://nodejs.org/
   echo         安装后重新打开本窗口再运行。

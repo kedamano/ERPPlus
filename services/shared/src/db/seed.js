@@ -13,14 +13,28 @@ function seedDatabase() {
   console.log('插入种子数据...')
 
   const roles = [
-    { id: uuidv4(), name: '超级管理员', description: '系统最高权限，可访问所有模块', permissions: JSON.stringify(['*']) },
-    { id: uuidv4(), name: '财务经理', description: '财务模块全权限 + 仪表盘', permissions: JSON.stringify(['dashboard', 'finance', 'inventory', 'ai', 'self']) },
-    { id: uuidv4(), name: '人事经理', description: '人力资源模块全权限 + 仪表盘', permissions: JSON.stringify(['dashboard', 'hr', 'ai', 'self']) },
-    { id: uuidv4(), name: '销售经理', description: '客户关系模块全权限 + 仪表盘', permissions: JSON.stringify(['dashboard', 'crm', 'projects', 'ai', 'self']) },
-    { id: uuidv4(), name: '普通员工', description: '仅仪表盘和个人信息', permissions: JSON.stringify(['dashboard', 'ai', 'self']) },
+    { id: uuidv4(), name: '超级管理员', description: '系统最高权限，可访问所有模块与全部数据',
+      permissions: JSON.stringify(['*']), menus: JSON.stringify(['*']), data_scope: 'all',
+      fields: JSON.stringify({ employees: ['salary', 'id_card', 'birth_date'] }) },
+    { id: uuidv4(), name: '财务经理', description: '财务与供应链全权限，公司级数据范围',
+      permissions: JSON.stringify(['dashboard', 'finance', 'inventory', 'ai', 'self']),
+      menus: JSON.stringify(['dashboard', 'analytics', 'announcements', 'finance', 'inventory', 'ai']),
+      data_scope: 'all', fields: JSON.stringify({ employees: ['salary'] }) },
+    { id: uuidv4(), name: '人事经理', description: '人力资源全权限，本部门及下级数据',
+      permissions: JSON.stringify(['dashboard', 'hr', 'ai', 'self']),
+      menus: JSON.stringify(['dashboard', 'analytics', 'announcements', 'hr', 'ai']),
+      data_scope: 'dept_and_child', fields: JSON.stringify({ employees: ['salary', 'id_card', 'birth_date'] }) },
+    { id: uuidv4(), name: '销售经理', description: '客户关系与项目全权限，本部门及下级数据',
+      permissions: JSON.stringify(['dashboard', 'crm', 'projects', 'ai', 'self']),
+      menus: JSON.stringify(['dashboard', 'analytics', 'announcements', 'crm', 'projects', 'ai']),
+      data_scope: 'dept_and_child', fields: JSON.stringify({}) },
+    { id: uuidv4(), name: '普通员工', description: '仅工作台、公告与 AI 助手，数据限本人',
+      permissions: JSON.stringify(['dashboard', 'ai', 'self']),
+      menus: JSON.stringify(['dashboard', 'announcements', 'ai']),
+      data_scope: 'self', fields: JSON.stringify({}) },
   ]
-  const insertRole = db.prepare('INSERT INTO roles (id, name, description, permissions) VALUES (?, ?, ?, ?)')
-  for (const r of roles) insertRole.run(r.id, r.name, r.description, r.permissions)
+  const insertRole = db.prepare('INSERT INTO roles (id, name, description, permissions, menus, data_scope, fields) VALUES (?, ?, ?, ?, ?, ?, ?)')
+  for (const r of roles) insertRole.run(r.id, r.name, r.description, r.permissions, r.menus, r.data_scope, r.fields)
 
   const deptIds = { zb: uuidv4(), hr: uuidv4(), cw: uuidv4(), xs: uuidv4(), it: uuidv4(), sc: uuidv4() }
   const insertDept = db.prepare('INSERT INTO departments (id, name, description) VALUES (?, ?, ?)')
@@ -38,7 +52,19 @@ function seedDatabase() {
   insertUser.run(uuidv4(), 'zhangwei', 'zhangwei@erp.com', hash, '张伟', '13800000002', roles[0].id, deptIds.zb, 'active')
   insertUser.run(uuidv4(), 'lihua', 'lihua@erp.com', hash, '李华', '13800000003', roles[2].id, deptIds.hr, 'active')
   insertUser.run(uuidv4(), 'wangfang', 'wangfang@erp.com', hash, '王芳', '13800000004', roles[1].id, deptIds.cw, 'active')
-  insertUser.run(uuidv4(), 'zhaolei', 'zhaolei@erp.com', hash, '赵磊', '13800000005', roles[3].id, deptIds.xs, 'active')
+  const zhaoleiId = uuidv4()
+  insertUser.run(zhaoleiId, 'zhaolei', 'zhaolei@erp.com', hash, '赵磊', '13800000005', roles[3].id, deptIds.xs, 'active')
+
+  // 用户-角色关联（多角色模型）
+  const insertUserRole = db.prepare('INSERT OR IGNORE INTO user_roles (user_id, role_id) VALUES (?, ?)')
+  const userRolePairs = [
+    [adminId, roles[0].id],
+    [db.prepare("SELECT id FROM users WHERE username='zhangwei'").get()?.id, roles[0].id],
+    [db.prepare("SELECT id FROM users WHERE username='lihua'").get()?.id, roles[2].id],
+    [db.prepare("SELECT id FROM users WHERE username='wangfang'").get()?.id, roles[1].id],
+    [zhaoleiId, roles[3].id],
+  ]
+  for (const [uid, rid] of userRolePairs) if (uid) insertUserRole.run(uid, rid)
 
   const insertConfig = db.prepare('INSERT INTO system_configs (id, config_key, config_value, config_type, description, is_public) VALUES (?, ?, ?, ?, ?, ?)')
   insertConfig.run(uuidv4(), 'system.name', 'ERPPlus', 'text', '系统名称', 1)

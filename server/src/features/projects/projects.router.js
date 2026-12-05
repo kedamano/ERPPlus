@@ -1,13 +1,14 @@
 const express = require('express');
 const { getDb } = require('../../database/db');
 const { authenticate, requirePermission } = require('../../middleware/auth');
+const { scopeFilter } = require('../../utils/scope');
 const { v4: uuidv4 } = require('uuid');
 const { parsePagination, paginate } = require('../../middleware/pagination');
 
 const router = express.Router();
 router.use(authenticate, requirePermission('projects'));
 
-// 项目列表
+// 项目列表（按项目经理做数据范围）
 router.get('/', (req, res) => {
   const db = getDb();
   const { page, limit, offset } = parsePagination(req.query);
@@ -16,8 +17,9 @@ router.get('/', (req, res) => {
   const params = [];
   if (status) { where += ' AND p.status = ?'; params.push(status); }
   if (search) { where += ' AND (p.name LIKE ? OR p.code LIKE ?)'; params.push(`%${search}%`, `%${search}%`); }
+  const scope = scopeFilter(req, { ownerColumns: 'p.manager_id' });
 
-  const total = db.prepare(`SELECT COUNT(*) as cnt FROM projects p ${where}`).get(...params).cnt;
+  const total = db.prepare(`SELECT COUNT(*) as cnt FROM projects p ${where}${scope.sql}`).get(...params, ...scope.params).cnt;
   const projects = db.prepare(`
     SELECT p.*, c.name as customer_name, u.full_name as manager_name,
            (SELECT COUNT(*) FROM tasks WHERE project_id = p.id) as task_count,
@@ -25,8 +27,8 @@ router.get('/', (req, res) => {
     FROM projects p
     LEFT JOIN customers c ON p.customer_id = c.id
     LEFT JOIN users u ON p.manager_id = u.id
-    ${where} ORDER BY p.created_at DESC LIMIT ? OFFSET ?
-  `).all(...params, limit, offset);
+    ${where}${scope.sql} ORDER BY p.created_at DESC LIMIT ? OFFSET ?
+  `).all(...params, ...scope.params, limit, offset);
   res.json(paginate(projects, total, page, limit));
 });
 
@@ -50,7 +52,7 @@ router.put('/:id', (req, res) => {
   res.json({ message: '更新成功' });
 });
 
-// 项目任务
+// 项目任务（按负责人做数据范围）
 router.get('/:id/tasks', (req, res) => {
   const db = getDb();
   const { page, limit, offset } = parsePagination(req.query);
@@ -58,13 +60,14 @@ router.get('/:id/tasks', (req, res) => {
   let where = 'WHERE t.project_id = ?';
   const params = [req.params.id];
   if (status) { where += ' AND t.status = ?'; params.push(status); }
+  const scope = scopeFilter(req, { ownerColumns: 't.assignee_id' });
 
-  const total = db.prepare(`SELECT COUNT(*) as cnt FROM tasks t ${where}`).get(...params).cnt;
+  const total = db.prepare(`SELECT COUNT(*) as cnt FROM tasks t ${where}${scope.sql}`).get(...params, ...scope.params).cnt;
   const tasks = db.prepare(`
     SELECT t.*, u.full_name as assignee_name FROM tasks t
     LEFT JOIN users u ON t.assignee_id = u.id
-    ${where} ORDER BY t.created_at DESC LIMIT ? OFFSET ?
-  `).all(...params, limit, offset);
+    ${where}${scope.sql} ORDER BY t.created_at DESC LIMIT ? OFFSET ?
+  `).all(...params, ...scope.params, limit, offset);
   res.json(paginate(tasks, total, page, limit));
 });
 

@@ -16,6 +16,21 @@ describe('BI 分析模块', () => {
       .post('/api/auth/login')
       .send({ username: 'admin', password: 'Admin@123' });
     authToken = loginRes.body.token;
+
+    // 自足数据：BI 报表/导出依赖发票存在，种子数据不含发票，
+    // 不能依赖其他测试套件遗留的数据。
+    const { getDb } = require('../database/db');
+    const db = getDb();
+    const customer = db.prepare('SELECT id FROM customers LIMIT 1').get();
+    const supplier = db.prepare('SELECT id FROM suppliers LIMIT 1').get();
+    if (customer && supplier) {
+      db.prepare(`INSERT INTO invoices (id, invoice_no, type, customer_id, amount, tax, total, due_date, status, created_by)
+        VALUES (?, ?, 'sales', ?, 1000, 130, 1130, '2026-12-31', 'unpaid', ?)`)
+        .run('bi-test-inv-1', 'BI-AR-0001', customer.id, loginRes.body.user.id);
+      db.prepare(`INSERT INTO invoices (id, invoice_no, type, supplier_id, amount, tax, total, due_date, status, created_by)
+        VALUES (?, ?, 'purchase', ?, 500, 0, 500, '2026-12-31', 'unpaid', ?)`)
+        .run('bi-test-inv-2', 'BI-AP-0001', supplier.id, loginRes.body.user.id);
+    }
   });
 
   describe('综合概览', () => {

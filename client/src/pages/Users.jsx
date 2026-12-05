@@ -2,15 +2,55 @@ import { useState, useEffect, useCallback } from 'react'
 import api from '../utils/api'
 import Pagination from '../components/Pagination'
 
+function safeParse(value, fallback) {
+  if (value === null || value === undefined || value === '') return fallback
+  if (typeof value !== 'string') return value
+  try { return JSON.parse(value) } catch { return fallback }
+}
+
+// 功能权限（模块）与菜单权限的可选项，与后端路由守卫、Layout 导航保持一致
+const MODULE_OPTIONS = [
+  { key: 'dashboard', label: '工作台' },
+  { key: 'hr', label: '人力资源' },
+  { key: 'crm', label: '客户关系' },
+  { key: 'inventory', label: '供应链' },
+  { key: 'finance', label: '财务管理' },
+  { key: 'projects', label: '项目管理' },
+  { key: 'users', label: '用户权限' },
+  { key: 'system', label: '系统管理' },
+  { key: 'ai', label: 'AI 助手' },
+]
+const MENU_OPTIONS = [
+  { key: 'dashboard', label: '工作台' },
+  { key: 'hr', label: '人力资源' },
+  { key: 'crm', label: '客户关系' },
+  { key: 'inventory', label: '供应链' },
+  { key: 'finance', label: '财务管理' },
+  { key: 'projects', label: '项目管理' },
+  { key: 'analytics', label: '商业智能' },
+  { key: 'ai', label: 'AI 助手' },
+  { key: 'announcements', label: '通知公告' },
+  { key: 'users', label: '用户权限' },
+  { key: 'system', label: '系统管理' },
+]
+const SCOPE_OPTIONS = [
+  { key: 'all', label: '全部数据' },
+  { key: 'dept_and_child', label: '本部门及下级部门' },
+  { key: 'dept', label: '仅本部门' },
+  { key: 'self', label: '仅本人' },
+]
+
 export default function UsersPage() {
   const [tab, setTab] = useState('users')
   const [users, setUsers] = useState([])
   const [roles, setRoles] = useState([])
   const [depts, setDepts] = useState([])
+  const [fieldRegistry, setFieldRegistry] = useState({ entities: [], dataScopes: SCOPE_OPTIONS.map(s => s.key) })
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
   const [modal, setModal] = useState(null)
   const [form, setForm] = useState({})
+  const [roleForm, setRoleForm] = useState(null)
   const [page, setPage] = useState(1)
   const [total, setTotal] = useState(0)
   const [totalPages, setTotalPages] = useState(1)
@@ -18,6 +58,7 @@ export default function UsersPage() {
 
   useEffect(() => {
     loadAll()
+    api.get('/users/authz/fields').then(setFieldRegistry).catch(() => {})
   }, [])
 
   const loadAll = (p = page, s = search) => {
@@ -44,6 +85,75 @@ export default function UsersPage() {
       else await api.post('/users', form)
       closeModal(); loadAll(page, search)
     } catch (e) { alert(e.error || '保存失败') }
+  }
+
+  // ===== 角色授权编辑 =====
+  const openRoleEditor = (role = null) => {
+    const base = role ? {
+      id: role.id,
+      name: role.name,
+      description: role.description || '',
+      permissions: safeParse(role.permissions, []),
+      menus: safeParse(role.menus, []),
+      data_scope: role.data_scope || 'self',
+      fields: safeParse(role.fields, {}),
+    } : {
+      name: '', description: '', permissions: [], menus: [], data_scope: 'self', fields: {},
+    }
+    setRoleForm(base)
+  }
+
+  const toggleRoleArray = (key, value) => {
+    setRoleForm(f => {
+      const list = f[key] || []
+      return { ...f, [key]: list.includes(value) ? list.filter(v => v !== value) : [...list, value] }
+    })
+  }
+
+  const toggleRoleField = (entity, field) => {
+    setRoleForm(f => {
+      const granted = f.fields?.[entity] || []
+      const next = granted.includes(field) ? granted.filter(x => x !== field) : [...granted, field]
+      return { ...f, fields: { ...f.fields, [entity]: next } }
+    })
+  }
+
+  const saveRole = async () => {
+    if (!roleForm.name?.trim()) return alert('角色名称不能为空')
+    const payload = {
+      name: roleForm.name.trim(),
+      description: roleForm.description,
+      permissions: roleForm.permissions,
+      menus: roleForm.menus,
+      data_scope: roleForm.data_scope,
+      fields: roleForm.fields,
+    }
+    try {
+      if (roleForm.id) await api.put(`/users/roles/${roleForm.id}`, payload)
+      else await api.post('/users/roles', payload)
+      setRoleForm(null); loadAll(page, search)
+    } catch (e) { alert(e.error || '保存角色失败') }
+  }
+
+  const deleteRole = async (role) => {
+    if (!confirm(`确定删除角色「${role.name}」吗？`)) return
+    try {
+      await api.delete(`/users/roles/${role.id}`)
+      loadAll(page, search)
+    } catch (e) { alert(e.error || '删除失败') }
+  }
+
+  // ===== 用户多角色分配 =====
+  const openUserRoles = (user) => {
+    setModal('userRoles')
+    setForm({ ...user, role_ids: user.role_ids || [] })
+  }
+
+  const saveUserRoles = async () => {
+    try {
+      await api.put(`/users/${form.id}/roles`, { role_ids: form.role_ids })
+      closeModal(); loadAll(page, search)
+    } catch (e) { alert(e.error || '角色分配失败') }
   }
 
   const tabs = [
@@ -103,12 +213,24 @@ export default function UsersPage() {
                           </td>
                           <td style={{ fontFamily: 'monospace', fontSize: 13 }}>{u.username}</td>
                           <td>{u.dept_name}</td>
-                          <td><span className="badge badge-info">{u.role_name}</span></td>
+                          <td>
+                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+                              {(u.role_names && u.role_names.length ? u.role_names : [u.role_name]).filter(Boolean).map(name => (
+                                <span key={name} className="badge badge-info">{name}</span>
+                              ))}
+                              {!(u.role_names && u.role_names.length) && !u.role_name && (
+                                <span className="badge badge-secondary">未分配</span>
+                              )}
+                            </div>
+                          </td>
                           <td style={{ fontSize: 13, color: 'var(--text-muted)' }}>{u.last_login?.slice(0, 16) || '从未登录'}</td>
                           <td><span className={`badge ${u.status === 'active' ? 'badge-success' : 'badge-secondary'}`}>{u.status === 'active' ? '启用' : '禁用'}</span></td>
                           <td>
                             <div style={{ display: 'flex', gap: 6 }}>
                               <button className="btn btn-secondary btn-sm" onClick={() => openModal('user', u)}>编辑</button>
+                              <button className="btn btn-secondary btn-sm" onClick={() => openUserRoles(u)} title="分配角色">
+                                <i className="fa-solid fa-user-tag" />角色
+                              </button>
                             </div>
                           </td>
                         </tr>
@@ -125,26 +247,56 @@ export default function UsersPage() {
       )}
 
       {tab === 'roles' && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 16 }}>
-          {roles.map(r => (
-            <div key={r.id} className="card">
-              <div className="card-header">
-                <h3 style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <span style={{ fontSize: 20 }}>🔐</span> {r.name}
-                </h3>
-                <span className="badge badge-primary">{JSON.parse(r.permissions || '[]').length} 权限</span>
-              </div>
-              <div className="card-body">
-                <p style={{ fontSize: 14, color: 'var(--text-muted)', marginBottom: 12 }}>{r.description}</p>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                  {JSON.parse(r.permissions || '[]').map(p => (
-                    <span key={p} className="badge badge-secondary" style={{ fontSize: 11 }}>{p}</span>
-                  ))}
+        <>
+          <div className="search-bar" style={{ justifyContent: 'flex-end' }}>
+            <button className="btn btn-primary" onClick={() => openRoleEditor(null)}>
+              <i className="fa-solid fa-plus" />新建角色
+            </button>
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 16 }}>
+            {roles.map(r => {
+              const perms = safeParse(r.permissions, [])
+              const menus = safeParse(r.menus, [])
+              const scopeLabel = (SCOPE_OPTIONS.find(s => s.key === r.data_scope) || {}).label || r.data_scope
+              return (
+                <div key={r.id} className="card">
+                  <div className="card-header">
+                    <h3 style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <span style={{ fontSize: 20 }}>🔐</span> {r.name}
+                    </h3>
+                    <span className="badge badge-primary">{r.user_count ?? 0} 人</span>
+                  </div>
+                  <div className="card-body">
+                    <p style={{ fontSize: 14, color: 'var(--text-muted)', marginBottom: 12 }}>{r.description}</p>
+                    <div style={{ marginBottom: 8, fontSize: 13 }}>
+                      <span style={{ color: 'var(--text-muted)' }}>数据范围：</span>
+                      <span className="badge badge-info">{scopeLabel}</span>
+                    </div>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
+                      {perms.map(p => (
+                        <span key={p} className="badge badge-secondary" style={{ fontSize: 11 }}>{p}</span>
+                      ))}
+                    </div>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 12 }}>
+                      {menus.slice(0, 6).map(m => (
+                        <span key={m} className="badge" style={{ fontSize: 11, background: 'var(--primary-light)', color: 'var(--primary)' }}>{m}</span>
+                      ))}
+                      {menus.length > 6 && <span className="badge badge-secondary" style={{ fontSize: 11 }}>+{menus.length - 6}</span>}
+                    </div>
+                    <div style={{ display: 'flex', gap: 6 }}>
+                      <button className="btn btn-secondary btn-sm" onClick={() => openRoleEditor(r)}>
+                        <i className="fa-solid fa-sliders" />配置授权
+                      </button>
+                      <button className="btn btn-sm" style={{ background: '#fee2e2', color: '#ef4444', border: 'none' }} onClick={() => deleteRole(r)}>
+                        <i className="fa-solid fa-trash-can" />
+                      </button>
+                    </div>
+                  </div>
                 </div>
-              </div>
-            </div>
-          ))}
-        </div>
+              )
+            })}
+          </div>
+        </>
       )}
 
       {tab === 'departments' && (
@@ -207,6 +359,126 @@ export default function UsersPage() {
               </div>
             </div>
             <div className="modal-footer"><button className="btn btn-secondary" onClick={closeModal}>取消</button><button className="btn btn-primary" onClick={saveUser}>保存</button></div>
+          </div>
+        </div>
+      )}
+
+      {/* 用户角色分配弹窗（多角色） */}
+      {modal === 'userRoles' && (
+        <div className="modal-overlay" onClick={closeModal}>
+          <div className="modal" style={{ maxWidth: 460 }} onClick={e => e.stopPropagation()}>
+            <div className="modal-header">
+              <h2>分配角色 — {form.full_name || form.username}</h2>
+              <button className="modal-close" onClick={closeModal}><i className="fa-solid fa-xmark" /></button>
+            </div>
+            <div className="modal-body">
+              <p style={{ fontSize: 13, color: 'var(--text-muted)', marginBottom: 12 }}>
+                可多选。功能权限与菜单取所有角色的并集，数据范围取最宽的一档。
+              </p>
+              {roles.map(r => (
+                <label key={r.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', border: '1px solid var(--border)', borderRadius: 8, marginBottom: 8, cursor: 'pointer' }}>
+                  <input
+                    type="checkbox"
+                    checked={(form.role_ids || []).includes(r.id)}
+                    onChange={() => setForm(f => ({
+                      ...f,
+                      role_ids: (f.role_ids || []).includes(r.id)
+                        ? f.role_ids.filter(x => x !== r.id)
+                        : [...(f.role_ids || []), r.id],
+                    }))}
+                  />
+                  <div>
+                    <div style={{ fontWeight: 500 }}>{r.name}</div>
+                    <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{r.description}</div>
+                  </div>
+                </label>
+              ))}
+            </div>
+            <div className="modal-footer">
+              <button className="btn btn-secondary" onClick={closeModal}>取消</button>
+              <button className="btn btn-primary" onClick={saveUserRoles}>保存</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 角色授权配置弹窗 */}
+      {roleForm && (
+        <div className="modal-overlay" onClick={() => setRoleForm(null)}>
+          <div className="modal" style={{ maxWidth: 680 }} onClick={e => e.stopPropagation()}>
+            <div className="modal-header">
+              <h2>{roleForm.id ? `配置角色 — ${roleForm.name}` : '新建角色'}</h2>
+              <button className="modal-close" onClick={() => setRoleForm(null)}><i className="fa-solid fa-xmark" /></button>
+            </div>
+            <div className="modal-body">
+              <div className="grid-2">
+                <div className="form-group">
+                  <label className="form-label" htmlFor="role-name">角色名称 *</label>
+                  <input id="role-name" className="form-control" value={roleForm.name} onChange={e => setRoleForm(f => ({ ...f, name: e.target.value }))} />
+                </div>
+                <div className="form-group">
+                  <label className="form-label" htmlFor="role-scope">数据范围</label>
+                  <select id="role-scope" className="form-control" value={roleForm.data_scope} onChange={e => setRoleForm(f => ({ ...f, data_scope: e.target.value }))}>
+                    {SCOPE_OPTIONS.map(s => <option key={s.key} value={s.key}>{s.label}</option>)}
+                  </select>
+                </div>
+              </div>
+              <div className="form-group">
+                <label className="form-label" htmlFor="role-desc">描述</label>
+                <input id="role-desc" className="form-control" value={roleForm.description} onChange={e => setRoleForm(f => ({ ...f, description: e.target.value }))} />
+              </div>
+
+              <div className="form-group" data-testid="role-perms">
+                <label className="form-label">功能权限（模块）</label>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                  {MODULE_OPTIONS.map(m => (
+                    <label key={m.key} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, cursor: 'pointer' }}>
+                      <input type="checkbox" checked={(roleForm.permissions || []).includes(m.key)} onChange={() => toggleRoleArray('permissions', m.key)} />
+                      {m.label}
+                    </label>
+                  ))}
+                </div>
+              </div>
+
+              <div className="form-group" data-testid="role-menus">
+                <label className="form-label">菜单权限（导航可见性）</label>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                  {MENU_OPTIONS.map(m => (
+                    <label key={m.key} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, cursor: 'pointer' }}>
+                      <input type="checkbox" checked={(roleForm.menus || []).includes(m.key)} onChange={() => toggleRoleArray('menus', m.key)} />
+                      {m.label}
+                    </label>
+                  ))}
+                </div>
+              </div>
+
+              <div className="form-group" data-testid="role-fields">
+                <label className="form-label">字段权限（敏感字段默认保护，勾选后可见明文）</label>
+                {(fieldRegistry.entities || []).map(ent => (
+                  <div key={ent.entity} style={{ marginBottom: 8 }}>
+                    <div style={{ fontSize: 13, fontWeight: 500, marginBottom: 6 }}>
+                      {ent.entity === 'employees' ? '员工档案' : ent.entity}
+                    </div>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                      {ent.fields.map(field => (
+                        <label key={field} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, cursor: 'pointer' }}>
+                          <input
+                            type="checkbox"
+                            checked={(roleForm.fields?.[ent.entity] || []).includes(field)}
+                            onChange={() => toggleRoleField(ent.entity, field)}
+                          />
+                          {{ salary: '薪资', id_card: '身份证号', birth_date: '出生日期', password_hash: '密码哈希' }[field] || field}
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+            <div className="modal-footer">
+              <button className="btn btn-secondary" onClick={() => setRoleForm(null)}>取消</button>
+              <button className="btn btn-primary" onClick={saveRole}>保存角色</button>
+            </div>
           </div>
         </div>
       )}

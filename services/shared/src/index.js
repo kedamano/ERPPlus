@@ -12,6 +12,8 @@ module.exports = {
     authenticate: require('./middleware/auth').authenticate,
     optionalAuth: require('./middleware/auth').optionalAuth,
     requirePermission: require('./middleware/auth').requirePermission,
+    requireMenu: require('./middleware/auth').requireMenu,
+    authz: require('./middleware/authz'),
     createRateLimiter: require('./middleware/rateLimit'),
     requestLogger: require('./middleware/requestLogger'),
     paginationValidation: require('./middleware/validation').paginationValidation,

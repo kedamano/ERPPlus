@@ -2,27 +2,28 @@ import { useContext, useState, useEffect } from 'react'
 import { NavLink, useLocation, Navigate } from 'react-router-dom'
 import { AuthContext, ThemeContext } from '../App'
 import api from '../utils/api'
-import { hasPermission, parsePermissions } from '../utils/permissions'
+import { hasPermission, hasMenuAccess, parsePermissions } from '../utils/permissions'
 import './Layout.css'
 
+// menu 为菜单权限键（角色 menus 聚合），perm 为模块权限键（旧令牌回退用）
 const NAV = [
   { group: '核心模块', items: [
-    { path: '/', icon: 'fa-solid fa-gauge-high', label: '工作台', perm: 'dashboard' },
-    { path: '/hr', icon: 'fa-solid fa-users', label: '人力资源', perm: 'hr' },
-    { path: '/crm', icon: 'fa-solid fa-handshake', label: '客户关系', perm: 'crm' },
-    { path: '/inventory', icon: 'fa-solid fa-boxes-stacked', label: '供应链', perm: 'inventory' },
-    { path: '/finance', icon: 'fa-solid fa-coins', label: '财务管理', perm: 'finance' },
-    { path: '/projects', icon: 'fa-solid fa-diagram-project', label: '项目管理', perm: 'projects' },
+    { path: '/', icon: 'fa-solid fa-gauge-high', label: '工作台', menu: 'dashboard', perm: 'dashboard' },
+    { path: '/hr', icon: 'fa-solid fa-users', label: '人力资源', menu: 'hr', perm: 'hr' },
+    { path: '/crm', icon: 'fa-solid fa-handshake', label: '客户关系', menu: 'crm', perm: 'crm' },
+    { path: '/inventory', icon: 'fa-solid fa-boxes-stacked', label: '供应链', menu: 'inventory', perm: 'inventory' },
+    { path: '/finance', icon: 'fa-solid fa-coins', label: '财务管理', menu: 'finance', perm: 'finance' },
+    { path: '/projects', icon: 'fa-solid fa-diagram-project', label: '项目管理', menu: 'projects', perm: 'projects' },
   ]},
   { group: '智能工具', items: [
-    { path: '/analytics', icon: 'fa-solid fa-chart-pie', label: '商业智能', perm: 'dashboard' },
-    { path: '/ai', icon: 'fa-solid fa-robot', label: 'AI 助手', perm: 'ai' },
-    { path: '/announcements', icon: 'fa-solid fa-bullhorn', label: '通知公告', perm: 'dashboard' },
+    { path: '/analytics', icon: 'fa-solid fa-chart-pie', label: '商业智能', menu: 'analytics', perm: 'dashboard' },
+    { path: '/ai', icon: 'fa-solid fa-robot', label: 'AI 助手', menu: 'ai', perm: 'ai' },
+    { path: '/announcements', icon: 'fa-solid fa-bullhorn', label: '通知公告', menu: 'announcements', perm: 'dashboard' },
   ]},
   { group: '系统管理', items: [
-    { path: '/users', icon: 'fa-solid fa-shield-halved', label: '用户权限', perm: 'users' },
-    { path: '/system/configs', icon: 'fa-solid fa-sliders', label: '字典管理', perm: 'system' },
-    { path: '/system/logs', icon: 'fa-solid fa-clipboard-list', label: '操作日志', perm: 'system' },
+    { path: '/users', icon: 'fa-solid fa-shield-halved', label: '用户权限', menu: 'users', perm: 'users' },
+    { path: '/system/configs', icon: 'fa-solid fa-sliders', label: '字典管理', menu: 'system', perm: 'system' },
+    { path: '/system/logs', icon: 'fa-solid fa-clipboard-list', label: '操作日志', menu: 'system', perm: 'system' },
   ]},
 ]
 
@@ -47,11 +48,12 @@ export default function Layout({ children }) {
     return location.pathname.startsWith(i.path)
   })?.label || '工作台'
 
-  // 根据用户权限过滤导航菜单
+  // 根据菜单权限过滤导航（旧令牌无 menus 时回退到模块权限）
   const userPerms = parsePermissions(user?.permissions)
+  const userMenus = parsePermissions(user?.menus)
   const filteredNav = NAV.map(group => ({
     ...group,
-    items: group.items.filter(item => hasPermission(userPerms, item.perm))
+    items: group.items.filter(item => hasMenuAccess(userMenus, item.menu, userPerms, item.perm))
   })).filter(group => group.items.length > 0)
 
   // 如果当前页面不在用户权限范围内，重定向到首页

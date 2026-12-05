@@ -1,6 +1,8 @@
 const express = require('express');
 const { getDb } = require('../../database/db');
 const { authenticate, requirePermission } = require('../../middleware/auth');
+const { SENSITIVE_FIELDS, DATA_SCOPES } = require('../../../../services/shared/src/middleware/authz');
+const { invalidateDeptCache } = require('../../utils/scope');
 const { v4: uuidv4 } = require('uuid');
 const bcrypt = require('bcryptjs');
 const { paginationValidation, userValidation } = require('../../middleware/validation');
@@ -17,7 +19,15 @@ router.get('/directory', (req, res) => {
   res.json(users);
 });
 
-// 获取用户列表
+// 敏感字段注册表：前端角色管理界面据此渲染字段授权矩阵
+router.get('/authz/fields', (req, res) => {
+  res.json({
+    entities: Object.entries(SENSITIVE_FIELDS).map(([entity, fields]) => ({ entity, fields })),
+    dataScopes: DATA_SCOPES,
+  });
+});
+
+// 获取用户列表（含每个用户的角色 ID 集合）
 router.get('/', requirePermission('users'), paginationValidation, (req, res) => {
   const db = getDb();
   const { page = 1, limit = 20, search = '', status = '' } = req.query;
@@ -29,7 +39,7 @@ router.get('/', requirePermission('users'), paginationValidation, (req, res) => 
 
   const total = db.prepare(`SELECT COUNT(*) as cnt FROM users u ${where}`).get(...params).cnt;
   const users = db.prepare(`
-    SELECT u.id, u.username, u.email, u.full_name, u.phone, u.status, u.last_login, u.created_at,
+    SELECT u.id, u.username, u.email, u.full_name, u.phone, u.status, u.last_login, u.created_at, u.department_id,
            r.name as role_name, d.name as dept_name
     FROM users u
     LEFT JOIN roles r ON u.role_id = r.id
@@ -37,20 +47,36 @@ router.get('/', requirePermission('users'), paginationValidation, (req, res) => 
     ${where} ORDER BY u.created_at DESC LIMIT ? OFFSET ?
   `).all(...params, Number(limit), offset);
 
+  // 附加多角色 ID 与名称
+  const roleStmt = db.prepare(`
+    SELECT r.id, r.name FROM roles r JOIN user_roles ur ON ur.role_id = r.id WHERE ur.user_id = ?
+  `);
+  for (const u of users) {
+    const roles = roleStmt.all(u.id);
+    u.role_ids = roles.map(r => r.id);
+    u.role_names = roles.map(r => r.name);
+  }
+
   res.json({ data: users, total, page: Number(page), limit: Number(limit) });
 });
 
 // 创建用户
 router.post('/', requirePermission('users'), userValidation.create, (req, res) => {
   const db = getDb();
-  const { username, email, full_name, phone, password = 'Admin@123', role_id, department_id } = req.body;
+  const { username, email, full_name, phone, password = 'Admin@123', role_id, department_id, role_ids } = req.body;
   const id = uuidv4();
   const hash = bcrypt.hashSync(password, 10);
-  try {
+  const tx = db.transaction(() => {
     db.prepare(`
       INSERT INTO users (id, username, email, full_name, phone, password_hash, role_id, department_id)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(id, username, email, full_name, phone, hash, role_id, department_id);
+    `).run(id, username, email, full_name, phone, hash, role_id || null, department_id || null);
+    const ids = Array.isArray(role_ids) && role_ids.length ? role_ids : (role_id ? [role_id] : []);
+    const ins = db.prepare('INSERT OR IGNORE INTO user_roles (user_id, role_id) VALUES (?, ?)');
+    for (const rid of ids) ins.run(id, rid);
+  });
+  try {
+    tx();
     res.json({ id, message: '用户创建成功' });
   } catch (e) {
     res.status(400).json({ error: e.message });
@@ -68,11 +94,113 @@ router.put('/:id', requirePermission('users'), userValidation.update, (req, res)
   res.json({ message: '更新成功' });
 });
 
-// 获取角色列表
+// 设置用户角色（多角色，整体覆盖）
+router.put('/:id/roles', requirePermission('users'), (req, res) => {
+  const db = getDb();
+  const { role_ids } = req.body;
+  if (!Array.isArray(role_ids)) return res.status(400).json({ error: 'role_ids 必须是数组' });
+  const userId = req.params.id;
+  const user = db.prepare('SELECT id FROM users WHERE id = ?').get(userId);
+  if (!user) return res.status(404).json({ error: '用户不存在' });
+  for (const rid of role_ids) {
+    if (!db.prepare('SELECT id FROM roles WHERE id = ?').get(rid)) {
+      return res.status(400).json({ error: `角色不存在: ${rid}` });
+    }
+  }
+  const tx = db.transaction(() => {
+    db.prepare('DELETE FROM user_roles WHERE user_id = ?').run(userId);
+    const ins = db.prepare('INSERT OR IGNORE INTO user_roles (user_id, role_id) VALUES (?, ?)');
+    for (const rid of role_ids) ins.run(userId, rid);
+    // 主角色同步为第一个，保持旧字段兼容
+    db.prepare("UPDATE users SET role_id = ?, updated_at = datetime('now') WHERE id = ?").run(role_ids[0] || null, userId);
+  });
+  tx();
+  res.json({ message: '角色分配成功', role_ids });
+});
+
+// 查询用户角色
+router.get('/:id/roles', requirePermission('users'), (req, res) => {
+  const db = getDb();
+  const roles = db.prepare(`
+    SELECT r.* FROM roles r JOIN user_roles ur ON ur.role_id = r.id WHERE ur.user_id = ?
+  `).all(req.params.id);
+  res.json(roles);
+});
+
+// 获取角色列表（含授权配置与使用人数）
 router.get('/roles/list', requirePermission('users'), (req, res) => {
   const db = getDb();
-  const roles = db.prepare('SELECT * FROM roles ORDER BY created_at').all();
+  const roles = db.prepare(`
+    SELECT r.*, (SELECT COUNT(*) FROM user_roles ur WHERE ur.role_id = r.id) as user_count
+    FROM roles r ORDER BY r.created_at
+  `).all();
   res.json(roles);
+});
+
+// 创建角色
+router.post('/roles', requirePermission('users'), (req, res) => {
+  const db = getDb();
+  const { name, description, permissions = [], menus = [], data_scope = 'self', fields = {} } = req.body;
+  if (!name || !String(name).trim()) return res.status(400).json({ error: '角色名称不能为空' });
+  if (!DATA_SCOPES.includes(data_scope)) return res.status(400).json({ error: '数据范围取值不合法' });
+  if (db.prepare('SELECT id FROM roles WHERE name = ?').get(name)) {
+    return res.status(400).json({ error: '角色名称已存在' });
+  }
+  const id = uuidv4();
+  try {
+    db.prepare(`
+      INSERT INTO roles (id, name, description, permissions, menus, data_scope, fields)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
+    `).run(id, String(name).trim(), description || '', JSON.stringify(permissions), JSON.stringify(menus), data_scope, JSON.stringify(fields));
+    res.json({ id, message: '角色创建成功' });
+  } catch (e) {
+    res.status(400).json({ error: e.message });
+  }
+});
+
+// 更新角色授权配置
+router.put('/roles/:id', requirePermission('users'), (req, res) => {
+  const db = getDb();
+  const role = db.prepare('SELECT * FROM roles WHERE id = ?').get(req.params.id);
+  if (!role) return res.status(404).json({ error: '角色不存在' });
+  const d = req.body;
+  const dataScope = d.data_scope !== undefined ? d.data_scope : role.data_scope;
+  if (!DATA_SCOPES.includes(dataScope)) return res.status(400).json({ error: '数据范围取值不合法' });
+
+  // 保护：不允许移除最后一个超级管理员角色的 * 权限
+  const newPerms = d.permissions !== undefined ? d.permissions : JSON.parse(role.permissions || '[]');
+  const isSuper = Array.isArray(newPerms) && newPerms.includes('*');
+  if (role.permissions === JSON.stringify(['*']) && !isSuper) {
+    const superCount = db.prepare(`SELECT COUNT(*) as cnt FROM roles WHERE permissions = ?`).get(JSON.stringify(['*'])).cnt;
+    if (superCount <= 1) return res.status(400).json({ error: '系统必须保留至少一个超级管理员角色' });
+  }
+
+  db.prepare(`
+    UPDATE roles SET name=?, description=?, permissions=?, menus=?, data_scope=?, fields=? WHERE id=?
+  `).run(
+    d.name !== undefined ? String(d.name).trim() : role.name,
+    d.description !== undefined ? d.description : role.description,
+    JSON.stringify(newPerms),
+    JSON.stringify(d.menus !== undefined ? d.menus : JSON.parse(role.menus || '[]')),
+    dataScope,
+    JSON.stringify(d.fields !== undefined ? d.fields : JSON.parse(role.fields || '{}')),
+    role.id
+  );
+  res.json({ message: '角色更新成功' });
+});
+
+// 删除角色
+router.delete('/roles/:id', requirePermission('users'), (req, res) => {
+  const db = getDb();
+  const role = db.prepare('SELECT * FROM roles WHERE id = ?').get(req.params.id);
+  if (!role) return res.status(404).json({ error: '角色不存在' });
+  if (role.permissions === JSON.stringify(['*'])) {
+    return res.status(400).json({ error: '超级管理员角色不可删除' });
+  }
+  const used = db.prepare('SELECT COUNT(*) as cnt FROM user_roles WHERE role_id = ?').get(req.params.id).cnt;
+  if (used > 0) return res.status(400).json({ error: `该角色仍有 ${used} 个用户在使用，请先调整用户角色` });
+  db.prepare('DELETE FROM roles WHERE id = ?').run(req.params.id);
+  res.json({ message: '角色删除成功' });
 });
 
 // 获取部门列表
@@ -85,6 +213,29 @@ router.get('/departments/list', (req, res) => {
     LEFT JOIN users u ON d.manager_id = u.id
   `).all();
   res.json(depts);
+});
+
+// 部门创建/删除后失效数据范围缓存
+router.post('/departments', requirePermission('users'), (req, res) => {
+  const db = getDb();
+  const { name, parent_id, description } = req.body;
+  if (!name || !String(name).trim()) return res.status(400).json({ error: '部门名称不能为空' });
+  const id = uuidv4();
+  db.prepare('INSERT INTO departments (id, name, parent_id, description) VALUES (?, ?, ?, ?)')
+    .run(id, String(name).trim(), parent_id || null, description || '');
+  invalidateDeptCache();
+  res.json({ id, message: '部门创建成功' });
+});
+
+router.delete('/departments/:id', requirePermission('users'), (req, res) => {
+  const db = getDb();
+  const members = db.prepare('SELECT COUNT(*) as cnt FROM users WHERE department_id = ?').get(req.params.id).cnt;
+  if (members > 0) return res.status(400).json({ error: `该部门仍有 ${members} 个用户，无法删除` });
+  const children = db.prepare('SELECT COUNT(*) as cnt FROM departments WHERE parent_id = ?').get(req.params.id).cnt;
+  if (children > 0) return res.status(400).json({ error: '该部门存在下级部门，无法删除' });
+  db.prepare('DELETE FROM departments WHERE id = ?').run(req.params.id);
+  invalidateDeptCache();
+  res.json({ message: '部门删除成功' });
 });
 
 module.exports = router;

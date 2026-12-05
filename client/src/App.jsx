@@ -4,7 +4,7 @@ import { useState, useEffect, createContext, useContext } from 'react'
 import Layout from './components/Layout'
 import ErrorBoundary from './components/ErrorBoundary'
 import LoginPage from './pages/Login'
-import { hasPermission, parsePermissions } from './utils/permissions'
+import { hasPermission, hasMenuAccess, parsePermissions } from './utils/permissions'
 
 // 路由级代码分割 — 非首屏页面懒加载
 const Dashboard = lazy(() => import('./pages/Dashboard'))
@@ -29,11 +29,15 @@ function PrivateRoute({ children }) {
   return user ? children : <Navigate to="/login" replace />
 }
 
-/** 带权限校验的路由守卫组件 */
-function AuthorizedRoute({ children, permission }) {
+/** 带权限校验的路由守卫组件（菜单权限优先，旧令牌回退模块权限） */
+function AuthorizedRoute({ children, permission, menu }) {
   const { user } = useContext(AuthContext)
   const perms = parsePermissions(user?.permissions)
-  if (!hasPermission(perms, permission)) {
+  const menus = parsePermissions(user?.menus)
+  const allowed = menu
+    ? hasMenuAccess(menus, menu, perms, permission)
+    : hasPermission(perms, permission)
+  if (!allowed) {
     return <Navigate to="/" replace />
   }
   return children
@@ -95,18 +99,18 @@ export default function App() {
                       <Suspense fallback={<PageLoader />}>
                         <Routes>
                           <Route path="/" element={<Dashboard />} />
-                          <Route path="/hr/*" element={<AuthorizedRoute permission="hr"><HRPage /></AuthorizedRoute>} />
-                          <Route path="/crm/*" element={<AuthorizedRoute permission="crm"><CRMPage /></AuthorizedRoute>} />
-                          <Route path="/inventory/*" element={<AuthorizedRoute permission="inventory"><InventoryPage /></AuthorizedRoute>} />
-                          <Route path="/finance/*" element={<AuthorizedRoute permission="finance"><FinancePage /></AuthorizedRoute>} />
-                          <Route path="/projects/*" element={<AuthorizedRoute permission="projects"><ProjectsPage /></AuthorizedRoute>} />
-                          <Route path="/users/*" element={<AuthorizedRoute permission="users"><UsersPage /></AuthorizedRoute>} />
-                          <Route path="/ai/*" element={<AuthorizedRoute permission="ai"><AIAssistant /></AuthorizedRoute>} />
-                          <Route path="/analytics/*" element={<AuthorizedRoute permission="dashboard"><Analytics /></AuthorizedRoute>} />
+                          <Route path="/hr/*" element={<AuthorizedRoute permission="hr" menu="hr"><HRPage /></AuthorizedRoute>} />
+                          <Route path="/crm/*" element={<AuthorizedRoute permission="crm" menu="crm"><CRMPage /></AuthorizedRoute>} />
+                          <Route path="/inventory/*" element={<AuthorizedRoute permission="inventory" menu="inventory"><InventoryPage /></AuthorizedRoute>} />
+                          <Route path="/finance/*" element={<AuthorizedRoute permission="finance" menu="finance"><FinancePage /></AuthorizedRoute>} />
+                          <Route path="/projects/*" element={<AuthorizedRoute permission="projects" menu="projects"><ProjectsPage /></AuthorizedRoute>} />
+                          <Route path="/users/*" element={<AuthorizedRoute permission="users" menu="users"><UsersPage /></AuthorizedRoute>} />
+                          <Route path="/ai/*" element={<AuthorizedRoute permission="ai" menu="ai"><AIAssistant /></AuthorizedRoute>} />
+                          <Route path="/analytics/*" element={<AuthorizedRoute permission="dashboard" menu="analytics"><Analytics /></AuthorizedRoute>} />
                           <Route path="/profile" element={<Profile />} />
                           <Route path="/announcements" element={<Announcements />} />
-                          <Route path="/system/configs" element={<AuthorizedRoute permission="system"><SystemConfigs /></AuthorizedRoute>} />
-                          <Route path="/system/logs" element={<AuthorizedRoute permission="system"><SystemLogs /></AuthorizedRoute>} />
+                          <Route path="/system/configs" element={<AuthorizedRoute permission="system" menu="system"><SystemConfigs /></AuthorizedRoute>} />
+                          <Route path="/system/logs" element={<AuthorizedRoute permission="system" menu="system"><SystemLogs /></AuthorizedRoute>} />
                           <Route path="*" element={<Navigate to="/" replace />} />
                         </Routes>
                       </Suspense>

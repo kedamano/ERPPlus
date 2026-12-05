@@ -1,6 +1,7 @@
 const express = require('express');
 const { getDb } = require('../../database/db');
 const { authenticate, requirePermission } = require('../../middleware/auth');
+const { scopeFilter } = require('../../utils/scope');
 const { v4: uuidv4 } = require('uuid');
 const { parsePagination, paginate } = require('../../middleware/pagination');
 const { auditLog } = require('../../middleware/audit');
@@ -27,7 +28,8 @@ router.get('/vouchers', (req, res) => {
     if (date_from) { where += ' AND v.date >= ?'; params.push(date_from); }
     if (date_to) { where += ' AND v.date <= ?'; params.push(date_to); }
 
-    const total = db.prepare(`SELECT COUNT(*) as cnt FROM vouchers v ${where}`).get(...params).cnt;
+    const scope = scopeFilter(req, { ownerColumns: 'v.created_by' });
+    const total = db.prepare(`SELECT COUNT(*) as cnt FROM vouchers v ${where}${scope.sql}`).get(...params, ...scope.params).cnt;
 
     // 一次性查询凭证 + 明细（避免 N+1 查询问题）
     const rows = db.prepare(`
@@ -47,11 +49,11 @@ router.get('/vouchers', (req, res) => {
       LEFT JOIN users u ON v.created_by = u.id
       LEFT JOIN voucher_items vi ON vi.voucher_id = v.id
       LEFT JOIN accounts a ON vi.account_id = a.id
-      ${where}
+      ${where}${scope.sql}
       GROUP BY v.id
       ORDER BY v.date DESC, v.voucher_no DESC
       LIMIT ? OFFSET ?
-    `).all(...params, limit, offset);
+    `).all(...params, ...scope.params, limit, offset);
 
     const result = rows.map(v => ({
       ...v,
@@ -106,13 +108,14 @@ router.get('/invoices', (req, res) => {
   if (type) { where += ' AND i.type = ?'; params.push(type); }
   if (status) { where += ' AND i.status = ?'; params.push(status); }
 
-  const total = db.prepare(`SELECT COUNT(*) as cnt FROM invoices i ${where}`).get(...params).cnt;
+  const scope = scopeFilter(req, { ownerColumns: 'i.created_by' });
+  const total = db.prepare(`SELECT COUNT(*) as cnt FROM invoices i ${where}${scope.sql}`).get(...params, ...scope.params).cnt;
   const invoices = db.prepare(`
     SELECT i.*, c.name as customer_name, s.name as supplier_name FROM invoices i
     LEFT JOIN customers c ON i.customer_id = c.id
     LEFT JOIN suppliers s ON i.supplier_id = s.id
-    ${where} ORDER BY i.created_at DESC LIMIT ? OFFSET ?
-  `).all(...params, limit, offset);
+    ${where}${scope.sql} ORDER BY i.created_at DESC LIMIT ? OFFSET ?
+  `).all(...params, ...scope.params, limit, offset);
   res.json(paginate(invoices, total, page, limit));
 });
 
@@ -162,9 +165,9 @@ router.post('/invoices', auditLog('finance', 'create_invoice'), (req, res) => {
     const tax = amount * taxRate;
     const total = amount + tax;
 
-    db.prepare(`INSERT INTO invoices (id, invoice_no, type, customer_id, supplier_id, amount, tax, total, due_date, status, notes)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-      .run(id, invNo, d.type, customerId, supplierId, amount, tax, total, d.due_date || null, 'unpaid', d.notes || null);
+    db.prepare(`INSERT INTO invoices (id, invoice_no, type, customer_id, supplier_id, amount, tax, total, due_date, status, notes, created_by)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      .run(id, invNo, d.type, customerId, supplierId, amount, tax, total, d.due_date || null, 'unpaid', d.notes || null, req.user?.id || null);
 
     res.json({ id, invoice_no: invNo, message: '发票创建成功' });
   } catch (e) {

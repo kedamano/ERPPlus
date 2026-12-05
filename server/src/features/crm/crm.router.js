@@ -5,11 +5,12 @@ const { v4: uuidv4 } = require('uuid');
 const { parsePagination, paginate } = require('../../middleware/pagination');
 const { paginationValidation, customerValidation, leadValidation, serviceValidation } = require('../../middleware/validation');
 const { auditLog } = require('../../middleware/audit');
+const { scopeFilter } = require('../../utils/scope');
 
 const router = express.Router();
 router.use(authenticate, requirePermission('crm'));
 
-// 客户列表
+// 客户列表（按负责人做数据范围）
 router.get('/customers', paginationValidation, (req, res) => {
   const db = getDb();
   const { page, limit, offset } = parsePagination(req.query);
@@ -19,13 +20,14 @@ router.get('/customers', paginationValidation, (req, res) => {
   if (search) { where += ' AND (c.name LIKE ? OR c.contact_person LIKE ? OR c.contact_phone LIKE ?)'; params.push(`%${search}%`, `%${search}%`, `%${search}%`); }
   if (type) { where += ' AND c.type = ?'; params.push(type); }
   if (credit_level) { where += ' AND c.credit_level = ?'; params.push(credit_level); }
+  const scope = scopeFilter(req, { ownerColumns: 'c.owner_id' });
 
-  const total = db.prepare(`SELECT COUNT(*) as cnt FROM customers c ${where}`).get(...params).cnt;
+  const total = db.prepare(`SELECT COUNT(*) as cnt FROM customers c ${where}${scope.sql}`).get(...params, ...scope.params).cnt;
   const customers = db.prepare(`
     SELECT c.*, u.full_name as owner_name FROM customers c
     LEFT JOIN users u ON c.owner_id = u.id
-    ${where} ORDER BY c.annual_value DESC LIMIT ? OFFSET ?
-  `).all(...params, limit, offset);
+    ${where}${scope.sql} ORDER BY c.annual_value DESC LIMIT ? OFFSET ?
+  `).all(...params, ...scope.params, limit, offset);
   res.json(paginate(customers, total, page, limit));
 });
 
@@ -50,7 +52,7 @@ router.put('/customers/:id', auditLog('crm', 'update_customer', { getTargetId: (
   res.json({ message: '更新成功' });
 });
 
-// 销售线索
+// 销售线索（按负责人做数据范围）
 router.get('/leads', paginationValidation, (req, res) => {
   const db = getDb();
   const { page, limit, offset } = parsePagination(req.query);
@@ -58,15 +60,16 @@ router.get('/leads', paginationValidation, (req, res) => {
   let where = 'WHERE 1=1';
   const params = [];
   if (stage) { where += ' AND s.stage = ?'; params.push(stage); }
+  const scope = scopeFilter(req, { ownerColumns: 's.owner_id' });
 
-  const total = db.prepare(`SELECT COUNT(*) as cnt FROM sales_leads s ${where}`).get(...params).cnt;
+  const total = db.prepare(`SELECT COUNT(*) as cnt FROM sales_leads s ${where}${scope.sql}`).get(...params, ...scope.params).cnt;
   const leads = db.prepare(`
     SELECT s.*, c.name as customer_full_name, u.full_name as owner_name
     FROM sales_leads s
     LEFT JOIN customers c ON s.customer_id = c.id
     LEFT JOIN users u ON s.owner_id = u.id
-    ${where} ORDER BY s.created_at DESC LIMIT ? OFFSET ?
-  `).all(...params, limit, offset);
+    ${where}${scope.sql} ORDER BY s.created_at DESC LIMIT ? OFFSET ?
+  `).all(...params, ...scope.params, limit, offset);
   res.json(paginate(leads, total, page, limit));
 });
 
@@ -89,7 +92,7 @@ router.put('/leads/:id', leadValidation.update, (req, res) => {
   res.json({ message: '更新成功' });
 });
 
-// 服务请求列表
+// 服务请求列表（按负责人或创建人做数据范围）
 router.get('/service', paginationValidation, (req, res) => {
   const db = getDb();
   const { page, limit, offset } = parsePagination(req.query);
@@ -97,15 +100,16 @@ router.get('/service', paginationValidation, (req, res) => {
   let where = 'WHERE 1=1';
   const params = [];
   if (status) { where += ' AND s.status = ?'; params.push(status); }
+  const scope = scopeFilter(req, { ownerColumns: ['s.assignee_id', 's.created_by'] });
 
-  const total = db.prepare(`SELECT COUNT(*) as cnt FROM service_requests s ${where}`).get(...params).cnt;
+  const total = db.prepare(`SELECT COUNT(*) as cnt FROM service_requests s ${where}${scope.sql}`).get(...params, ...scope.params).cnt;
   const requests = db.prepare(`
     SELECT s.*, c.name as customer_name, u.full_name as assignee_name
     FROM service_requests s
     LEFT JOIN customers c ON s.customer_id = c.id
     LEFT JOIN users u ON s.assignee_id = u.id
-    ${where} ORDER BY s.created_at DESC LIMIT ? OFFSET ?
-  `).all(...params, limit, offset);
+    ${where}${scope.sql} ORDER BY s.created_at DESC LIMIT ? OFFSET ?
+  `).all(...params, ...scope.params, limit, offset);
   res.json(paginate(requests, total, page, limit));
 });
 
