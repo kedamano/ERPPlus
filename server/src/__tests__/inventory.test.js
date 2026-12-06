@@ -169,6 +169,87 @@ describe('供应链模块', () => {
         .send({ status: 'received' });
       expect(res.status).toBe(200);
     });
+
+    // 空明细 / 非法数量会让入库数字失真
+    it('空明细的采购订单应被拒绝', async () => {
+      const res = await request(app)
+        .post('/api/inventory/purchase-orders')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ supplier_id: supplierId, items: [] });
+      expect(res.status).toBe(400);
+      expect(res.body.code).toBe(1006003002);
+    });
+
+    it('数量为 0 或负数的明细应被拒绝', async () => {
+      for (const qty of [0, -5]) {
+        const res = await request(app)
+          .post('/api/inventory/purchase-orders')
+          .set('Authorization', `Bearer ${authToken}`)
+          .send({ supplier_id: supplierId, items: [{ product_id: productId, quantity: qty, unit_price: 10 }] });
+        expect(res.status).toBe(400);
+        expect(res.body.code).toBe(1006003003);
+      }
+    });
+
+    it('未选择供应商的采购订单应被拒绝', async () => {
+      const res = await request(app)
+        .post('/api/inventory/purchase-orders')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ items: [{ product_id: productId, quantity: 1, unit_price: 10 }] });
+      expect(res.status).toBe(400);
+    });
+
+    // 状态机：已收货是终态，退回草稿再收货会让库存重复增加
+    it('已收货的订单不能退回草稿', async () => {
+      const createRes = await request(app)
+        .post('/api/inventory/purchase-orders')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ supplier_id: supplierId, items: [{ product_id: productId, quantity: 2, unit_price: 10 }] });
+      const id = createRes.body.id;
+      await request(app).put('/api/inventory/purchase-orders/' + id + '/status')
+        .set('Authorization', `Bearer ${authToken}`).send({ status: 'received' });
+
+      const res = await request(app).put('/api/inventory/purchase-orders/' + id + '/status')
+        .set('Authorization', `Bearer ${authToken}`).send({ status: 'draft' });
+      expect(res.status).toBe(400);
+      expect(res.body.code).toBe(1006003001);
+      expect(res.body.allowed).toEqual([]);
+    });
+
+    it('已收货的订单再次收货不会重复增加库存', async () => {
+      const { getDb } = require('../database/db');
+      const db = getDb();
+      const createRes = await request(app)
+        .post('/api/inventory/purchase-orders')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ supplier_id: supplierId, items: [{ product_id: productId, quantity: 7, unit_price: 10 }] });
+      const id = createRes.body.id;
+
+      const before = db.prepare('SELECT stock_qty FROM products WHERE id = ?').get(productId).stock_qty;
+      await request(app).put('/api/inventory/purchase-orders/' + id + '/status')
+        .set('Authorization', `Bearer ${authToken}`).send({ status: 'received' });
+      const afterFirst = db.prepare('SELECT stock_qty FROM products WHERE id = ?').get(productId).stock_qty;
+      expect(afterFirst).toBe(before + 7);
+
+      // 换一个新的幂等键重复收货：状态未变化，库存不叠加
+      const again = await request(app).put('/api/inventory/purchase-orders/' + id + '/status')
+        .set('Authorization', `Bearer ${authToken}`).send({ status: 'received' });
+      expect(again.status).toBe(200);
+      expect(db.prepare('SELECT stock_qty FROM products WHERE id = ?').get(productId).stock_qty).toBe(afterFirst);
+    });
+
+    it('正常状态流转 draft → approved → received 可走通', async () => {
+      const createRes = await request(app)
+        .post('/api/inventory/purchase-orders')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ supplier_id: supplierId, items: [{ product_id: productId, quantity: 1, unit_price: 10 }] });
+      const id = createRes.body.id;
+      for (const status of ['approved', 'received']) {
+        const res = await request(app).put('/api/inventory/purchase-orders/' + id + '/status')
+          .set('Authorization', `Bearer ${authToken}`).send({ status });
+        expect(res.status).toBe(200);
+      }
+    });
   });
 
   describe('库存统计', () => {

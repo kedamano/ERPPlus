@@ -83,10 +83,33 @@ router.post('/vouchers', idem, auditLog('finance', 'create_voucher'), (req, res)
       if (!item.account_id) return res.status(COMMON.INVALID_PARAM.status).json({ error: '每条明细必须选择会计科目', code: COMMON.INVALID_PARAM.code });
     }
 
+    // 借贷平衡是复式记账的硬约束：不平衡的凭证会让后续账簿与报表全部失真。
+    // 金额统一按分（两位小数）比较，避免浮点累加误差把平衡凭证判为不平衡。
+    const totalDebit = d.items.reduce((s, i) => s + (Number(i.debit) || 0), 0);
+    const totalCredit = d.items.reduce((s, i) => s + (Number(i.credit) || 0), 0);
+    const round2 = (n) => Math.round(n * 100) / 100;
+    if (round2(totalDebit) !== round2(totalCredit)) {
+      return res.status(FINANCE.VOUCHER_NOT_BALANCED.status).json({
+        ...FINANCE.VOUCHER_NOT_BALANCED.toJSON(),
+        error: `借贷方金额不平衡：借方 ¥${round2(totalDebit)}，贷方 ¥${round2(totalCredit)}`,
+        total_debit: round2(totalDebit),
+        total_credit: round2(totalCredit),
+      });
+    }
+    // 明细金额不能为负：负数分录应通过借贷方向表达，而不是负金额
+    for (const item of d.items) {
+      const debit = Number(item.debit) || 0;
+      const credit = Number(item.credit) || 0;
+      if (debit < 0 || credit < 0) {
+        return res.status(COMMON.INVALID_PARAM.status).json({ error: '明细金额不能为负数', code: COMMON.INVALID_PARAM.code });
+      }
+      if (debit === 0 && credit === 0) {
+        return res.status(COMMON.INVALID_PARAM.status).json({ error: '每条明细的借方或贷方金额不能同时为 0', code: COMMON.INVALID_PARAM.code });
+      }
+    }
+
     const id = uuidv4();
     const vno = 'V' + new Date().toISOString().slice(0, 10).replace(/-/g, '') + String(Date.now()).slice(-4);
-    const totalDebit = d.items.reduce((s, i) => s + (i.debit || 0), 0);
-    const totalCredit = d.items.reduce((s, i) => s + (i.credit || 0), 0);
 
     const tx = db.transaction(() => {
       db.prepare(`INSERT INTO vouchers (id, voucher_no, date, type, description, total_debit, total_credit, status, created_by)
@@ -217,12 +240,19 @@ router.patch('/invoices/:id/pay', idem, (req, res) => {
 });
 
 // 删除发票
-router.delete('/invoices/:id', (req, res) => {
+// 已发生付款的发票不能物理删除：删掉会连同付款记录一起消失，账目无法追溯。
+// 财务上应先冲销/作废，再另行处理。删除动作本身也进审计。
+router.delete('/invoices/:id', auditLog('finance', 'delete_invoice', { getTargetId: (req) => req.params.id }), (req, res) => {
   const db = getDb();
   try {
+    const inv = db.prepare('SELECT id, invoice_no, status, paid_amount FROM invoices WHERE id = ?').get(req.params.id);
+    if (!inv) return res.status(FINANCE.INVOICE_NOT_EXISTS.status).json(FINANCE.INVOICE_NOT_EXISTS);
+    if (Number(inv.paid_amount) > 0 || inv.status === 'paid') {
+      return res.status(FINANCE.INVOICE_HAS_PAYMENT.status).json(FINANCE.INVOICE_HAS_PAYMENT.toJSON());
+    }
     db.prepare('DELETE FROM invoices WHERE id = ?').run(req.params.id);
     res.json({ message: '删除成功' });
-  } catch { res.status(400).json({ error: '删除失败' }); }
+  } catch (e) { res.status(400).json({ error: '删除失败: ' + e.message }); }
 });
 
 // 财务统计

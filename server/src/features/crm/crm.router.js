@@ -5,7 +5,7 @@ const { v4: uuidv4 } = require('uuid');
 const { parsePagination, paginate } = require('../../middleware/pagination');
 const { paginationValidation, customerValidation, leadValidation, serviceValidation } = require('../../middleware/validation');
 const { auditLog } = require('../../middleware/audit');
-const { scopeFilter } = require('../../utils/scope');
+const { scopeFilter, guardRow } = require('../../utils/scope');
 const { publish } = require('../../utils/events');
 
 const router = express.Router();
@@ -45,9 +45,13 @@ router.post('/customers', auditLog('crm', 'create_customer'), customerValidation
 });
 
 // 更新客户
+// 写操作必须做归属校验：列表已按数据范围过滤，若这里不校验，
+// self/dept 范围的用户只要猜到 ID 就能改到别人的客户（IDOR）。
 router.put('/customers/:id', auditLog('crm', 'update_customer', { getTargetId: (req) => req.params.id }), customerValidation.update, (req, res) => {
   const db = getDb();
   const d = req.body;
+  const row = guardRow(req, res, { table: 'customers', id: req.params.id, ownerColumns: 'owner_id' });
+  if (!row) return;
   db.prepare(`UPDATE customers SET name=?, type=?, industry=?, contact_person=?, contact_phone=?, contact_email=?, city=?, province=?, credit_level=?, status=?, annual_value=?, updated_at=datetime('now') WHERE id=?`
   ).run(d.name, d.type, d.industry, d.contact_person, d.contact_phone, d.contact_email, d.city, d.province, d.credit_level, d.status, d.annual_value, req.params.id);
   res.json({ message: '更新成功' });
@@ -88,6 +92,8 @@ router.post('/leads', leadValidation.create, (req, res) => {
 router.put('/leads/:id', leadValidation.update, (req, res) => {
   const db = getDb();
   const d = req.body;
+  const row = guardRow(req, res, { table: 'sales_leads', id: req.params.id, ownerColumns: 'owner_id' });
+  if (!row) return;
   db.prepare(`UPDATE sales_leads SET title=?, amount=?, stage=?, probability=?, expected_close=?, notes=?, updated_at=datetime('now') WHERE id=?`
   ).run(d.title, d.amount, d.stage, d.probability, d.expected_close, d.notes, req.params.id);
   res.json({ message: '更新成功' });
@@ -117,14 +123,15 @@ router.get('/service', paginationValidation, (req, res) => {
 // 获取单个服务请求详情
 router.get('/service/:id', serviceValidation.update, (req, res) => {
   const db = getDb();
+  const scope = scopeFilter(req, { ownerColumns: ['s.assignee_id', 's.created_by'] });
   const row = db.prepare(`
     SELECT s.*, c.name as customer_name, c.contact_person, c.contact_phone,
            u.full_name as assignee_name
     FROM service_requests s
     LEFT JOIN customers c ON s.customer_id = c.id
     LEFT JOIN users u ON s.assignee_id = u.id
-    WHERE s.id = ?
-  `).get(req.params.id);
+    WHERE s.id = ?${scope.sql}
+  `).get(req.params.id, ...scope.params);
   if (!row) return res.status(404).json({ error: '工单不存在' });
   res.json(row);
 });
@@ -143,8 +150,11 @@ router.post('/service', serviceValidation.create, (req, res) => {
 router.put('/service/:id', serviceValidation.update, (req, res) => {
   const db = getDb();
   const d = req.body;
-  const existing = db.prepare('SELECT id, status FROM service_requests WHERE id = ?').get(req.params.id);
-  if (!existing) return res.status(404).json({ error: '工单不存在' });
+  const existing = guardRow(req, res, {
+    table: 'service_requests', id: req.params.id, alias: 's',
+    columns: 's.id, s.status', ownerColumns: ['s.assignee_id', 's.created_by'],
+  });
+  if (!existing) return;
   db.prepare(`UPDATE service_requests SET title=?, customer_id=?, type=?, priority=?, status=?, description=?, assignee_id=?, updated_at=datetime('now')
     WHERE id=?`).run(d.title, d.customer_id, d.type, d.priority, d.status, d.description, d.assignee_id, req.params.id);
   // 如果状态改为已解决，记录解决时间
@@ -157,6 +167,11 @@ router.put('/service/:id', serviceValidation.update, (req, res) => {
 // 删除服务请求
 router.delete('/service/:id', auditLog('crm', 'delete_service_request', { getTargetId: (req) => req.params.id }), (req, res) => {
   const db = getDb();
+  const existing = guardRow(req, res, {
+    table: 'service_requests', id: req.params.id, alias: 's',
+    columns: 's.id', ownerColumns: ['s.assignee_id', 's.created_by'],
+  });
+  if (!existing) return;
   db.prepare('DELETE FROM service_requests WHERE id = ?').run(req.params.id);
   res.json({ message: '删除成功' });
 });
@@ -165,8 +180,11 @@ router.delete('/service/:id', auditLog('crm', 'delete_service_request', { getTar
 router.patch('/service/:id/status', serviceValidation.updateStatus, (req, res) => {
   const db = getDb();
   const { status } = req.body;
-  const existing = db.prepare('SELECT status FROM service_requests WHERE id = ?').get(req.params.id);
-  if (!existing) return res.status(404).json({ error: '工单不存在' });
+  const existing = guardRow(req, res, {
+    table: 'service_requests', id: req.params.id, alias: 's',
+    columns: 's.id, s.status', ownerColumns: ['s.assignee_id', 's.created_by'],
+  });
+  if (!existing) return;
   db.prepare('UPDATE service_requests SET status=?, updated_at=datetime(\'now\') WHERE id=?').run(status, req.params.id);
   if (status === 'resolved' && existing.status !== 'resolved') {
     db.prepare('UPDATE service_requests SET resolved_at=datetime(\'now\') WHERE id=?').run(req.params.id);

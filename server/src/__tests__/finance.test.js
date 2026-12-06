@@ -83,6 +83,73 @@ describe('财务管理模块', () => {
         .send({ date: new Date().toISOString().slice(0, 10), items: [] });
       expect(res.status).toBe(400);
     });
+
+    // 复式记账的硬约束：不平衡凭证会让账簿与报表全部失真
+    it('借贷不平衡的凭证应被拒绝', async () => {
+      if (!accountId) return;
+      const res = await request(app)
+        .post('/api/finance/vouchers')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({
+          date: new Date().toISOString().slice(0, 10),
+          items: [
+            { account_id: accountId, debit: 1000, credit: 0 },
+            { account_id: accountId, debit: 0, credit: 900 },
+          ],
+        });
+      expect(res.status).toBe(400);
+      expect(res.body.code).toBe(1007002001); // VOUCHER_NOT_BALANCED
+      expect(res.body.total_debit).toBe(1000);
+      expect(res.body.total_credit).toBe(900);
+    });
+
+    it('借贷相等但存在零金额明细应被拒绝', async () => {
+      if (!accountId) return;
+      const res = await request(app)
+        .post('/api/finance/vouchers')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({
+          date: new Date().toISOString().slice(0, 10),
+          items: [
+            { account_id: accountId, debit: 1000, credit: 0 },
+            { account_id: accountId, debit: 0, credit: 1000 },
+            { account_id: accountId, debit: 0, credit: 0 },
+          ],
+        });
+      expect(res.status).toBe(400);
+    });
+
+    it('负数金额的明细应被拒绝', async () => {
+      if (!accountId) return;
+      const res = await request(app)
+        .post('/api/finance/vouchers')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({
+          date: new Date().toISOString().slice(0, 10),
+          items: [
+            { account_id: accountId, debit: -1000, credit: 0 },
+            { account_id: accountId, debit: 0, credit: -1000 },
+          ],
+        });
+      expect(res.status).toBe(400);
+    });
+
+    it('浮点累加误差不应把平衡凭证判为不平衡', async () => {
+      if (!accountId) return;
+      // 0.1 + 0.2 !== 0.3，按两位小数比较应当通过
+      const res = await request(app)
+        .post('/api/finance/vouchers')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({
+          date: new Date().toISOString().slice(0, 10),
+          items: [
+            { account_id: accountId, debit: 0.1, credit: 0 },
+            { account_id: accountId, debit: 0.2, credit: 0 },
+            { account_id: accountId, debit: 0, credit: 0.3 },
+          ],
+        });
+      expect(res.status).toBe(200);
+    });
   });
 
   describe('发票管理', () => {
@@ -237,6 +304,30 @@ describe('财务管理模块', () => {
       const id = createRes.body.id;
       const res = await request(app).delete('/api/finance/invoices/' + id).set('Authorization', `Bearer ${authToken}`);
       expect(res.status).toBe(200);
+    });
+
+    // 已付款的发票删掉会连同付款记录一起消失，账目无法追溯
+    it('已有付款记录的发票不能删除', async () => {
+      const createRes = await request(app)
+        .post('/api/finance/invoices')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ type: 'sales', amount: 300, tax_rate: 0, customer_id: customerId });
+      const id = createRes.body.id;
+      await request(app).patch(`/api/finance/invoices/${id}/pay`)
+        .set('Authorization', `Bearer ${authToken}`).send({ amount: 100 });
+
+      const res = await request(app).delete('/api/finance/invoices/' + id).set('Authorization', `Bearer ${authToken}`);
+      expect(res.status).toBe(400);
+      expect(res.body.code).toBe(1007003008); // INVOICE_HAS_PAYMENT
+
+      // 确认记录仍在
+      const list = await request(app).get('/api/finance/invoices').set('Authorization', `Bearer ${authToken}`);
+      expect(list.body.data.some(i => i.id === id)).toBe(true);
+    });
+
+    it('删除不存在的发票返回 404', async () => {
+      const res = await request(app).delete('/api/finance/invoices/not-exists').set('Authorization', `Bearer ${authToken}`);
+      expect(res.status).toBe(404);
     });
   });
 

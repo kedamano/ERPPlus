@@ -2,6 +2,7 @@ const express = require('express');
 const { getDb } = require('../../database/db');
 const { authenticate, requirePermission } = require('../../middleware/auth');
 const { idempotency } = require('../../../../services/shared/src/middleware/idempotency');
+const { INVENTORY, COMMON } = require('../../../../services/shared/src/errors');
 const { publish } = require('../../utils/events');
 const { v4: uuidv4 } = require('uuid');
 const { parsePagination, paginate } = require('../../middleware/pagination');
@@ -149,58 +150,106 @@ router.get('/purchase-orders', paginationValidation, (req, res) => {
 router.post('/purchase-orders', idem, (req, res) => {
   const db = getDb();
   const d = req.body;
+
+  // 明细校验：空明细、缺产品、数量或单价非正数都会让入库数字失真
+  const items = Array.isArray(d.items) ? d.items : [];
+  if (items.length === 0) {
+    return res.status(INVENTORY.PURCHASE_ORDER_EMPTY_ITEMS.status).json(INVENTORY.PURCHASE_ORDER_EMPTY_ITEMS.toJSON());
+  }
+  if (!d.supplier_id) {
+    return res.status(COMMON.INVALID_PARAM.status).json({ error: '必须选择供应商', code: COMMON.INVALID_PARAM.code });
+  }
+  for (const item of items) {
+    if (!item.product_id) {
+      return res.status(COMMON.INVALID_PARAM.status).json({ error: '每条明细必须选择产品', code: COMMON.INVALID_PARAM.code });
+    }
+    const qty = Number(item.quantity);
+    const price = Number(item.unit_price);
+    if (!Number.isFinite(qty) || qty <= 0 || !Number.isFinite(price) || price < 0) {
+      return res.status(INVENTORY.PURCHASE_ORDER_INVALID_ITEM.status).json(INVENTORY.PURCHASE_ORDER_INVALID_ITEM.toJSON());
+    }
+  }
+
   const id = uuidv4();
   const orderNo = 'PO' + new Date().toISOString().slice(0, 10).replace(/-/g, '') + String(Date.now()).slice(-3);
-  const totalAmount = (d.items || []).reduce((s, i) => s + i.quantity * i.unit_price, 0);
+  const totalAmount = items.reduce((s, i) => s + Number(i.quantity) * Number(i.unit_price), 0);
 
   const insertOrder = db.transaction(() => {
     db.prepare(`INSERT INTO purchase_orders (id, order_no, supplier_id, total_amount, status, order_date, expected_date, created_by, notes)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(id, orderNo, d.supplier_id, totalAmount, 'draft', d.order_date || new Date().toISOString().slice(0, 10), d.expected_date, req.user.id, d.notes);
-    for (const item of (d.items || [])) {
+    for (const item of items) {
       db.prepare(`INSERT INTO purchase_order_items (id, order_id, product_id, quantity, unit_price, amount) VALUES (?, ?, ?, ?, ?, ?)`
-      ).run(uuidv4(), id, item.product_id, item.quantity, item.unit_price, item.quantity * item.unit_price);
+      ).run(uuidv4(), id, item.product_id, Number(item.quantity), Number(item.unit_price), Number(item.quantity) * Number(item.unit_price));
     }
   });
   insertOrder();
   res.json({ id, order_no: orderNo, message: '采购订单创建成功' });
 });
 
+// 采购订单状态机：只允许单向推进，避免"已收货"退回后被再次收货造成库存重复增加。
+// 状态链与前端、BI 统计保持一致：draft → (pending) → approved → received。
+// draft 也允许直接收货：轻量 ERP 常见小单不区分审批环节；
+// 关键不变量是 received / cancelled 为终态，不可再变更。
+const PO_TRANSITIONS = {
+  draft: ['pending', 'approved', 'received', 'cancelled'],
+  pending: ['approved', 'cancelled'],
+  approved: ['received', 'cancelled'],
+  received: [],          // 终态：已入库
+  cancelled: [],         // 终态
+};
+
 // 更新采购订单状态（收货会写库存流水，必须幂等）
 router.put('/purchase-orders/:id/status', idem, (req, res) => {
   const db = getDb();
   const { status } = req.body;
   const order = db.prepare('SELECT id, order_no, status FROM purchase_orders WHERE id = ?').get(req.params.id);
-  if (!order) return res.status(404).json({ error: '采购订单不存在', code: 1006003000 });
+  if (!order) return res.status(INVENTORY.PURCHASE_ORDER_NOT_EXISTS.status).json(INVENTORY.PURCHASE_ORDER_NOT_EXISTS.toJSON());
 
-  // 业务级幂等：已收货的订单再次置为 received 不再重复加库存
-  const alreadyReceived = order.status === 'received' && status === 'received';
+  // 幂等重放：同一目标状态重复提交视为成功但不重复生效
+  // （幂等键已覆盖 HTTP 层重放，这里兜住"换 key 但重复点击"的情况）
+  if (order.status === status) {
+    return res.json({ message: '状态未变化', status });
+  }
 
-  db.prepare('UPDATE purchase_orders SET status = ? WHERE id = ?').run(status, req.params.id);
+  const allowed = PO_TRANSITIONS[order.status] || [];
+  if (!allowed.includes(status)) {
+    return res.status(INVENTORY.PURCHASE_ORDER_INVALID_STATUS.status).json({
+      ...INVENTORY.PURCHASE_ORDER_INVALID_STATUS.toJSON(),
+      error: `采购订单当前状态为 ${order.status}，不能变更为 ${status}`,
+      from: order.status,
+      to: status,
+      allowed,
+    });
+  }
 
-  // 如果已收货，更新库存
   let receivedItems = [];
-  if (status === 'received' && !alreadyReceived) {
+  // 收货：改状态与加库存放在同一事务里，避免加了一半库存而订单状态没更新
+  const applyStatus = db.transaction(() => {
+    db.prepare('UPDATE purchase_orders SET status = ? WHERE id = ?').run(status, req.params.id);
+    if (status !== 'received') return;
+
     const items = db.prepare('SELECT * FROM purchase_order_items WHERE order_id = ?').all(req.params.id);
     for (const item of items) {
       const prod = db.prepare('SELECT stock_qty FROM products WHERE id = ?').get(item.product_id);
-      if (prod) {
-        const newQty = prod.stock_qty + item.quantity;
-        db.prepare('UPDATE products SET stock_qty = ?, updated_at = datetime(\'now\') WHERE id = ?').run(newQty, item.product_id);
-        db.prepare(`INSERT INTO inventory_transactions (id, product_id, type, quantity, before_qty, after_qty, reference_id, reference_type, operator_id)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(uuidv4(), item.product_id, 'in', item.quantity, prod.stock_qty, newQty, req.params.id, 'purchase_order', req.user.id);
-        receivedItems.push({ product_id: item.product_id, quantity: item.quantity, before_qty: prod.stock_qty, after_qty: newQty });
-      }
+      if (!prod) continue; // 产品已被删除：跳过而不是静默写入坏流水
+      const newQty = prod.stock_qty + item.quantity;
+      db.prepare('UPDATE products SET stock_qty = ?, updated_at = datetime(\'now\') WHERE id = ?').run(newQty, item.product_id);
+      db.prepare(`INSERT INTO inventory_transactions (id, product_id, type, quantity, before_qty, after_qty, reference_id, reference_type, operator_id)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(uuidv4(), item.product_id, 'in', item.quantity, prod.stock_qty, newQty, req.params.id, 'purchase_order', req.user.id);
+      receivedItems.push({ product_id: item.product_id, quantity: item.quantity, before_qty: prod.stock_qty, after_qty: newQty });
     }
-  }
+  });
+  applyStatus();
+
   // 事务性写入完成后发布领域事件（订阅者：缓存失效、Webhook 等）
-  if (status === 'received' && !alreadyReceived) {
+  if (status === 'received') {
     publish('inventory.purchase_order.received', {
       order_id: req.params.id,
       order_no: order.order_no,
       items: receivedItems,
     }, { actorId: req.user?.id });
   }
-  res.json({ message: '状态更新成功' });
+  res.json({ message: '状态更新成功', status });
 });
 
 // 库存统计

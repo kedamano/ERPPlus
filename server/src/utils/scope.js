@@ -60,4 +60,60 @@ function scopeFilter(req, options = {}) {
   });
 }
 
-module.exports = { scopeFilter, userDeptIds, collectDeptTree: (rootIds) => collectDeptTree(getDepartments(), rootIds), invalidateDeptCache };
+/**
+ * 按数据范围读取单条记录，用于写操作前的归属校验（防 IDOR）。
+ *
+ * 列表接口用 scopeFilter 过滤，但按 ID 直接修改的接口如果不做同样的过滤，
+ * self / dept 范围的用户就能改到别人部门甚至别人的记录。这里复用同一套
+ * 范围条件查一次，查不到即视为无权操作。
+ *
+ * 返回 403 而非 404：这是内部系统，明确告知"无权操作该记录"比伪装成不存在
+ * 更利于使用者与管理员排查；如需防枚举可改为 404。
+ *
+ * @param {object} req 已完成 authenticate 的请求
+ * @param {object} options
+ * @param {string} options.table 表名
+ * @param {string} options.id 记录 ID
+ * @param {string} [options.alias] 表别名，默认取表名首字母
+ * @param {string} [options.columns] 需要读取的列，默认 '*'
+ * @param {string|string[]} [options.ownerColumns] 负责人/创建人列
+ * @param {string} [options.deptColumn] 部门列
+ * @returns {{ row: object|null, exists: boolean }}
+ *   exists=false 表示记录根本不存在；row=null 且 exists=true 表示越权。
+ */
+function scopedRow(req, options) {
+  const { table, id, columns = '*', ownerColumns = null, deptColumn = null } = options;
+  const alias = options.alias || table.charAt(0);
+  const db = getDb();
+
+  const base = db.prepare(`SELECT ${columns} FROM ${table} ${alias} WHERE ${alias}.id = ?`).get(id);
+  if (!base) return { row: null, exists: false };
+
+  const scope = scopeFilter(req, { ownerColumns, deptColumn });
+  if (!scope.sql) return { row: base, exists: true };
+
+  const scoped = db.prepare(
+    `SELECT ${columns} FROM ${table} ${alias} WHERE ${alias}.id = ?${scope.sql}`
+  ).get(id, ...scope.params);
+  return { row: scoped || null, exists: true };
+}
+
+/** 写操作归属校验：不存在返回 404 响应，越权返回 403 响应，通过则返回 null */
+const SCOPE_DENIED = { status: 403, body: { error: '无权操作该记录', code: 10010000203 } };
+const SCOPE_NOT_FOUND = { status: 404, body: { error: '记录不存在', code: 10010000204 } };
+
+function guardRow(req, res, options) {
+  const { row, exists } = scopedRow(req, options);
+  if (!exists) { res.status(SCOPE_NOT_FOUND.status).json(SCOPE_NOT_FOUND.body); return null; }
+  if (!row) { res.status(SCOPE_DENIED.status).json(SCOPE_DENIED.body); return null; }
+  return row;
+}
+
+module.exports = {
+  scopeFilter,
+  scopedRow,
+  guardRow,
+  userDeptIds,
+  collectDeptTree: (rootIds) => collectDeptTree(getDepartments(), rootIds),
+  invalidateDeptCache,
+};

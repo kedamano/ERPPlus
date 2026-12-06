@@ -80,6 +80,9 @@ const INVENTORY = {
   PRODUCT_CODE_EXISTS: new AppError(1006001001, '产品编码已存在', 400),
   SUPPLIER_NOT_EXISTS: new AppError(1006002000, '供应商不存在', 404),
   PURCHASE_ORDER_NOT_EXISTS: new AppError(1006003000, '采购订单不存在', 404),
+  PURCHASE_ORDER_INVALID_STATUS: new AppError(1006003001, '采购订单状态流转不合法', 400),
+  PURCHASE_ORDER_EMPTY_ITEMS: new AppError(1006003002, '采购订单至少需要一条有效明细', 400),
+  PURCHASE_ORDER_INVALID_ITEM: new AppError(1006003003, '采购明细的数量与单价必须为大于 0 的数字', 400),
   INSUFFICIENT_STOCK: new AppError(1006004000, '库存不足', 400),
 }
 
@@ -99,6 +102,7 @@ const FINANCE = {
   INVOICE_ALREADY_PAID: new AppError(1007003005, '该发票已全部付清，无需重复付款', 400),
   INVOICE_OVERPAY: new AppError(1007003006, '付款金额不能超过未付金额', 400),
   INVOICE_INVALID_PAY_AMOUNT: new AppError(1007003007, '付款金额必须大于 0', 400),
+  INVOICE_HAS_PAYMENT: new AppError(1007003008, '该发票已有付款记录，不能删除；如需冲销请作废处理', 400),
 }
 
 // ========== 项目模块 1-008-000-000 ==========
