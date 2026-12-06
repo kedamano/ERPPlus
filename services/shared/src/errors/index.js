@@ -119,6 +119,21 @@ const PROJECT = {
   TASK_NOT_EXISTS: new AppError(1008002000, '任务不存在', 404),
 }
 
+// ========== 批量导入 1-009-000-000 ==========
+const IMPORT = {
+  ENTITY_NOT_SUPPORTED: new AppError(1009000001, '不支持导入该类型的数据', 404),
+  MISSING_FILE: new AppError(1009000002, '请选择要导入的文件', 400),
+  UNSUPPORTED_FILE_TYPE: new AppError(1009000003, '仅支持 .xlsx / .xls / .csv 文件', 400),
+  EMPTY_FILE: new AppError(1009000004, '文件中没有可导入的数据行', 400),
+  TOO_MANY_ROWS: new AppError(1009000005, '单次导入行数超出上限', 400),
+  PARSE_FAILED: new AppError(1009000006, '文件解析失败，请确认文件未损坏且为表格格式', 400),
+  MISSING_COLUMNS: new AppError(1009000007, '文件缺少必填列', 400),
+  INVALID_STRATEGY: new AppError(1009000008, '重复数据的处理策略只能是 skip(跳过) 或 update(覆盖)', 400),
+  NO_VALID_ROWS: new AppError(1009000009, '没有通过校验的数据行，未执行导入', 400),
+  ROWS_NOT_ARRAY: new AppError(1009000010, '导入数据格式不正确', 400),
+  FILE_TOO_LARGE: new AppError(1009000011, '文件超过 20MB 上限，请拆分后再导入', 400),
+}
+
 module.exports = {
   AppError,
   COMMON,
@@ -129,4 +144,5 @@ module.exports = {
   INVENTORY,
   FINANCE,
   PROJECT,
+  IMPORT,
 }

@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react'
 import api from '../utils/api'
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts'
 import Pagination from '../components/Pagination'
+import ImportWizard from '../components/ImportWizard'
 
 const COLORS = ['#2563eb','#3b82f6','#0ea5e9','#f59e0b','#ef4444','#8b5cf6']
 
@@ -20,6 +21,8 @@ export default function InventoryPage() {
   const [totalPages, setTotalPages] = useState(1)
   const [total, setTotal] = useState(0)
   const [limit] = useState(20)
+  // 当前打开的批量导入实体（null 表示未打开）
+  const [importEntity, setImportEntity] = useState(null)
 
   useEffect(() => {
     api.get('/inventory/stats').then(setStats)
@@ -137,6 +140,8 @@ export default function InventoryPage() {
           {tab === 'products' && <button className="btn btn-primary" onClick={() => openModal('product')}><i className="fa-solid fa-plus"/>新增产品</button>}
           {tab === 'suppliers' && <button className="btn btn-primary" onClick={() => openModal('supplier')}><i className="fa-solid fa-plus"/>新增供应商</button>}
           {tab === 'orders' && <button className="btn btn-primary" onClick={() => { loadDropdowns(); openModal('order') }}><i className="fa-solid fa-plus"/>新建采购单</button>}
+          {tab === 'products' && <button className="btn btn-secondary" onClick={() => setImportEntity({ entity: 'products', label: '产品' })}><i className="fa-solid fa-file-import"/>批量导入</button>}
+          {tab === 'suppliers' && <button className="btn btn-secondary" onClick={() => setImportEntity({ entity: 'suppliers', label: '供应商' })}><i className="fa-solid fa-file-import"/>批量导入</button>}
         </div>
       )}
 
@@ -401,6 +406,15 @@ export default function InventoryPage() {
             <div className="modal-footer"><button className="btn btn-secondary" onClick={closeModal}>取消</button><button className="btn btn-primary" onClick={saveOrder}>提交</button></div>
           </div>
         </div>
+      )}
+
+      {importEntity && (
+        <ImportWizard
+          entity={importEntity.entity}
+          label={importEntity.label}
+          onClose={() => setImportEntity(null)}
+          onDone={() => { loadTab(tab, page); api.get('/inventory/stats').then(setStats) }}
+        />
       )}
     </div>
   )

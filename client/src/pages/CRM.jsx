@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react'
 import api from '../utils/api'
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from 'recharts'
 import Pagination from '../components/Pagination'
+import ImportWizard from '../components/ImportWizard'
 
 const COLORS = ['#2563eb','#3b82f6','#0ea5e9','#f59e0b','#ef4444','#8b5cf6']
 const STAGE_LABEL = { lead:'线索', qualified:'意向客户', proposal:'方案制定', negotiation:'商务谈判', won:'赢单', lost:'失单' }
@@ -24,6 +25,7 @@ export default function CRMPage() {
   const [form, setForm] = useState({})
   const [users, setUsers] = useState([])
   const [saving, setSaving] = useState(false)
+  const [importOpen, setImportOpen] = useState(false)
 
   // 分页状态
   const [page, setPage] = useState(1)
@@ -156,6 +158,7 @@ export default function CRMPage() {
         <div className="search-bar">
           <input className="form-control search-input" placeholder="搜索..." value={search} onChange={handleSearch} />
           {tab === 'customers' && <button className="btn btn-primary" onClick={() => openModal('customer')}><i className="fa-solid fa-plus"/>新增客户</button>}
+          {tab === 'customers' && <button className="btn btn-secondary" onClick={() => setImportOpen(true)}><i className="fa-solid fa-file-import"/>批量导入</button>}
           {tab === 'leads' && <button className="btn btn-primary" onClick={() => openModal('lead')}><i className="fa-solid fa-plus"/>新建线索</button>}
           {tab === 'service' && <button className="btn btn-primary" onClick={() => openModal('service')}><i className="fa-solid fa-plus"/>新建工单</button>}
         </div>
@@ -585,6 +588,15 @@ export default function CRMPage() {
             </div>
           </div>
         </div>
+      )}
+
+      {importOpen && (
+        <ImportWizard
+          entity="customers"
+          label="客户"
+          onClose={() => setImportOpen(false)}
+          onDone={() => { loadTab('customers', page); api.get('/crm/stats').then(setStats) }}
+        />
       )}
     </div>
   )

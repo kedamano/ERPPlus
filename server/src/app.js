@@ -22,6 +22,7 @@ const biRouter = require('./features/bi/bi.router');
 const { createAIRouter } = require('./features/ai/ai.router');
 const { createSystemRouter } = require('./features/system/system.router');
 const { createExportRouter } = require('./features/export/export.router');
+const { createImportRouter } = require('./features/import/import.router');
 const { createWebhookRouter } = require('./features/webhooks/webhooks.router');
 const { startWebhookDispatcher } = require('./utils/webhookDispatcher');
 const { metricsMiddleware, metricsEndpoint } = require('./middleware/metrics');
@@ -109,6 +110,7 @@ const API_ROUTERS = [
   ['/ai', createAIRouter()],
   ['/system', createSystemRouter()],
   ['/export', createExportRouter()],
+  ['/import', createImportRouter()],
   ['/webhooks', createWebhookRouter()],
 ];
 for (const [prefix, router] of API_ROUTERS) {

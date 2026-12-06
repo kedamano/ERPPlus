@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import api from '../utils/api'
 import Pagination from '../components/Pagination'
+import ImportWizard from '../components/ImportWizard'
 
 const STAGE_MAP = { applied: '已投递', screening: '筛选中', interview: '面试中', offer: '已发Offer', hired: '已录用', rejected: '已拒绝' }
 const STAGE_COLOR = { applied: 'badge-secondary', screening: 'badge-info', interview: 'badge-primary', offer: 'badge-warning', hired: 'badge-success', rejected: 'badge-danger' }
@@ -22,6 +23,7 @@ export default function HRPage() {
   const [totalPages, setTotalPages] = useState(1)
   const [total, setTotal] = useState(0)
   const [limit] = useState(20)
+  const [importOpen, setImportOpen] = useState(false)
 
   useEffect(() => {
     Promise.all([
@@ -131,6 +133,7 @@ export default function HRPage() {
       <div className="search-bar">
         <input className="form-control search-input" placeholder="搜索..." value={search} onChange={handleSearch} />
         {tab === 'employees' && <button className="btn btn-primary" onClick={() => openModal('employee')}><i className="fa-solid fa-user-plus"/>新增员工</button>}
+        {tab === 'employees' && <button className="btn btn-secondary" onClick={() => setImportOpen(true)}><i className="fa-solid fa-file-import"/>批量导入</button>}
         {tab === 'jobs' && <button className="btn btn-primary" onClick={() => openModal('job')}><i className="fa-solid fa-plus"/>发布岗位</button>}
         {tab === 'trainings' && <button className="btn btn-primary" onClick={() => openModal('training')}><i className="fa-solid fa-plus"/>创建培训</button>}
       </div>
@@ -358,6 +361,15 @@ export default function HRPage() {
             </div>
           </div>
         </div>
+      )}
+
+      {importOpen && (
+        <ImportWizard
+          entity="employees"
+          label="员工"
+          onClose={() => setImportOpen(false)}
+          onDone={() => { loadTab('employees', page); api.get('/hr/stats').then(setStats) }}
+        />
       )}
     </div>
   )
