@@ -17,8 +17,12 @@ const options = {
     },
     servers: [
       {
+        url: 'http://localhost:3001/api/v1',
+        description: '开发服务器（版本化路径，推荐）',
+      },
+      {
         url: 'http://localhost:3001/api',
-        description: '开发服务器',
+        description: '无版本别名（兼容，未来版本将移除）',
       },
     ],
     components: {

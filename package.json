@@ -17,12 +17,14 @@
     "start:gateway": "node services/gateway/src/index.js",
     "lint": "npm --prefix server run lint && npm --prefix client run lint",
     "test": "npm --prefix server test && npm --prefix client test",
+    "test:e2e": "playwright test",
     "prepare": "husky"
   },
   "devDependencies": {
     "@commitlint/cli": "^19.0.0",
     "@commitlint/config-conventional": "^19.0.0",
     "@eslint/js": "^9.0.0",
+    "@playwright/test": "^1.45.0",
     "eslint": "^9.0.0",
     "globals": "^15.0.0",
     "husky": "^9.0.0",

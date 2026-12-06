@@ -7,10 +7,20 @@ router.use(authenticate, requirePermission('dashboard'));
 
 // 日期校验下沉到共享模块（单一来源，避免双轨代码漂移）
 const { sanitizeDate } = require('../../../../services/shared/src/utils/date');
+const cache = require('../../utils/cache');
+const { subscribe } = require('../../utils/events');
+
+// 概览为重聚合查询，缓存 15s；业务写事件发生时立即失效
+const OVERVIEW_CACHE_KEY = 'bi:overview';
+for (const evt of ['finance.invoice.created', 'finance.invoice.paid', 'inventory.purchase_order.received', 'finance.voucher.created']) {
+  subscribe(evt, () => cache.invalidate(OVERVIEW_CACHE_KEY));
+}
 
 // ===================== 综合概览 KPI =====================
 router.get('/overview', (req, res) => {
   try {
+    const cached = cache.get(OVERVIEW_CACHE_KEY);
+    if (cached !== undefined) return res.json(cached);
     const db = getDb();
     // 人力资源 KPI
     const totalEmployees = db.prepare("SELECT COUNT(*) as cnt FROM employees WHERE status='active'").get().cnt;
@@ -43,13 +53,15 @@ router.get('/overview', (req, res) => {
     const totalTasks = db.prepare("SELECT COUNT(*) as cnt FROM tasks").get().cnt;
     const doneTasks = db.prepare("SELECT COUNT(*) as cnt FROM tasks WHERE status='done'").get().cnt;
 
-    res.json({
+    const payload = {
       hr: { totalEmployees, newEmployeesMonth, avgSalary: Math.round(avgSalary), openJobs, totalCandidates },
       crm: { totalCustomers, wonDealAmount, openLeads, openTickets },
       inventory: { totalProducts, lowStock, inventoryValue: Math.round(inventoryValue), pendingOrders },
       finance: { bankBalance, receivables, payables, monthRevenue },
       projects: { activeProjects, overdueTasks, totalTasks, doneTasks, completionRate: totalTasks ? Math.round(doneTasks / totalTasks * 100) : 0 },
-    });
+    };
+    cache.set(OVERVIEW_CACHE_KEY, payload, 15000);
+    res.json(payload);
   } catch (e) {
     console.error('BI overview error:', e);
     res.status(500).json({ error: e.message });

@@ -5,6 +5,9 @@
 const { v4: uuidv4 } = require('uuid');
 const { getDb } = require('../../database/db');
 const { paginate, parsePagination } = require('../../middleware/pagination');
+const cache = require('../../utils/cache');
+
+const CONFIGS_CACHE_KEY = 'system:configs';
 
 function createSystemRouter() {
   const express = require('express');
@@ -82,13 +85,16 @@ function createSystemRouter() {
 
   // ========== 系统配置（字典管理） ==========
 
-  // 配置列表（公开的任何人可查看，非公开的仅管理员）
+  // 配置列表（公开的任何人可查看，非公开的仅管理员）；按可见性分键缓存 30s
   router.get('/configs', (req, res) => {
     try {
       const db = getDb();
       const isAdmin = req.user?.permissions?.includes('*');
-      const where = isAdmin ? 'WHERE 1=1' : 'WHERE is_public = 1';
-      const list = db.prepare(`SELECT * FROM system_configs ${where} ORDER BY config_key`).all();
+      const cacheKey = `${CONFIGS_CACHE_KEY}:${isAdmin ? 'all' : 'public'}`;
+      const list = cache.withCache(cacheKey, () => {
+        const where = isAdmin ? 'WHERE 1=1' : 'WHERE is_public = 1';
+        return db.prepare(`SELECT * FROM system_configs ${where} ORDER BY config_key`).all();
+      }, 30000);
       res.json(list);
     } catch (e) { res.status(500).json({ error: '获取配置失败: ' + e.message }); }
   });
@@ -114,6 +120,7 @@ function createSystemRouter() {
       if (existing) {
         db.prepare(`UPDATE system_configs SET config_value=?, config_type=?, description=?, is_public=?, updated_at=datetime('now') WHERE config_key=?`)
           .run(d.config_value || '', d.config_type || 'text', d.description || '', d.is_public ? 1 : 0, d.config_key);
+        cache.invalidate(CONFIGS_CACHE_KEY);
         res.json({ message: '配置更新成功' });
       } else {
         const id = uuidv4();
@@ -121,6 +128,7 @@ function createSystemRouter() {
           INSERT INTO system_configs (id, config_key, config_value, config_type, description, is_public)
           VALUES (?, ?, ?, ?, ?, ?)
         `).run(id, d.config_key, d.config_value || '', d.config_type || 'text', d.description || '', d.is_public ? 1 : 0);
+        cache.invalidate(CONFIGS_CACHE_KEY);
         res.json({ id, message: '配置创建成功' });
       }
     } catch (e) { res.status(500).json({ error: '保存配置失败: ' + e.message }); }
@@ -132,6 +140,7 @@ function createSystemRouter() {
       const db = getDb();
       if (!req.user?.permissions?.includes('*')) return res.status(403).json({ error: '无权操作' });
       db.prepare('DELETE FROM system_configs WHERE config_key = ?').run(req.params.key);
+      cache.invalidate(CONFIGS_CACHE_KEY);
       res.json({ message: '配置删除成功' });
     } catch (e) { res.status(500).json({ error: '删除配置失败: ' + e.message }); }
   });

@@ -4,6 +4,7 @@
 import '@testing-library/jest-dom'
 import { afterEach, vi } from 'vitest'
 import { cleanup } from '@testing-library/react'
+import '../i18n' // 初始化 i18n，保证 t() 在测试中返回 zh-CN 文案
 
 // ===== mock 缺失的浏览器 API =====
 

@@ -4,6 +4,7 @@ const { authenticate, requirePermission } = require('../../middleware/auth');
 const { scopeFilter } = require('../../utils/scope');
 const { FINANCE, COMMON } = require('../../../../services/shared/src/errors');
 const { idempotency } = require('../../../../services/shared/src/middleware/idempotency');
+const { publish } = require('../../utils/events');
 const { v4: uuidv4 } = require('uuid');
 const { parsePagination, paginate } = require('../../middleware/pagination');
 const { auditLog } = require('../../middleware/audit');
@@ -96,6 +97,7 @@ router.post('/vouchers', idem, auditLog('finance', 'create_voucher'), (req, res)
       }
     });
     tx();
+    publish('finance.voucher.created', { id, voucher_no: vno, total_debit: totalDebit, total_credit: totalCredit }, { actorId: req.user?.id });
     res.json({ id, voucher_no: vno, message: '凭证创建成功' });
   } catch (e) {
     console.error('Create voucher error:', e);
@@ -174,6 +176,7 @@ router.post('/invoices', idem, auditLog('finance', 'create_invoice'), (req, res)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
       .run(id, invNo, d.type, customerId, supplierId, amount, tax, total, d.due_date || null, 'unpaid', d.notes || null, req.user?.id || null);
 
+    publish('finance.invoice.created', { id, invoice_no: invNo, type: d.type, amount, total }, { actorId: req.user?.id });
     res.json({ id, invoice_no: invNo, message: '发票创建成功' });
   } catch (e) {
     res.status(400).json({ error: e.message });
@@ -202,6 +205,13 @@ router.patch('/invoices/:id/pay', idem, (req, res) => {
     const newPaid = inv.paid_amount + payAmt;
     const newStatus = newPaid >= inv.total ? 'paid' : 'partial';
     db.prepare('UPDATE invoices SET paid_amount=?, status=?, updated_at=datetime(\'now\') WHERE id=?').run(newPaid, newStatus, req.params.id);
+    publish('finance.invoice.paid', {
+      id: req.params.id,
+      invoice_no: inv.invoice_no,
+      pay_amount: payAmt,
+      paid_amount: newPaid,
+      status: newStatus,
+    }, { actorId: req.user?.id });
     res.json({ message: newStatus === 'paid' ? '已全部付清' : '部分付款成功', paid_amount: newPaid, status: newStatus });
   } catch (e) { res.status(500).json({ error: '付款处理失败: ' + e.message }); }
 });

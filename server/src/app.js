@@ -21,6 +21,9 @@ const biRouter = require('./features/bi/bi.router');
 const { createAIRouter } = require('./features/ai/ai.router');
 const { createSystemRouter } = require('./features/system/system.router');
 const { createExportRouter } = require('./features/export/export.router');
+const { createWebhookRouter } = require('./features/webhooks/webhooks.router');
+const { startWebhookDispatcher } = require('./utils/webhookDispatcher');
+const { metricsMiddleware, metricsEndpoint } = require('./middleware/metrics');
 
 const app = express();
 
@@ -44,13 +47,16 @@ app.use('/api/', rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
 }));
-// 登录接口更严格限流：每 15 分钟最多 10 次
-app.use('/api/auth/login', rateLimit({
+// 登录接口更严格限流：每 15 分钟最多 10 次（同时覆盖版本化与别名路径）
+const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 10,
   message: { error: '登录尝试次数过多，请 15 分钟后再试', code: COMMON.RATE_LIMITED.code },
-}));
+});
+app.use('/api/auth/login', loginLimiter);
+app.use('/api/v1/auth/login', loginLimiter);
 app.use(requestLogger);
+app.use(metricsMiddleware);
 app.use(apiLogger());
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true }));
@@ -71,6 +77,11 @@ if (process.env.NODE_ENV === 'production') {
 }
 
 app.get('/health', (req, res) => res.json({ status: 'ok', time: new Date().toISOString() }));
+// Prometheus 指标（无需认证，部署时应在反向代理层限制访问）
+app.get('/metrics', metricsEndpoint);
+
+// 启动 Webhook 分发器（订阅事件总线）
+startWebhookDispatcher();
 
 if (process.env.NODE_ENV !== 'production') {
   app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(specs, {
@@ -80,18 +91,28 @@ if (process.env.NODE_ENV !== 'production') {
   }));
 }
 
-app.use('/api/auth', createAuthRouter());
-app.use('/api/users', usersRouter);
-app.use('/api/hr', hrRouter);
-app.use('/api/crm', crmRouter);
-app.use('/api/inventory', inventoryRouter);
-app.use('/api/finance', financeRouter);
-app.use('/api/projects', projectsRouter);
-app.use('/api/dashboard', dashboardRouter);
-app.use('/api/bi', biRouter);
-app.use('/api/ai', createAIRouter());
-app.use('/api/system', createSystemRouter());
-app.use('/api/export', createExportRouter());
+// ===== API 版本化 =====
+// 规范路径为 /api/v1/*；/api/* 作为无版本别名保留一个版本周期（向后兼容）。
+// 未来破坏性变更引入 /api/v2 时，/api 别名指向最新稳定版。
+const API_ROUTERS = [
+  ['/auth', createAuthRouter()],
+  ['/users', usersRouter],
+  ['/hr', hrRouter],
+  ['/crm', crmRouter],
+  ['/inventory', inventoryRouter],
+  ['/finance', financeRouter],
+  ['/projects', projectsRouter],
+  ['/dashboard', dashboardRouter],
+  ['/bi', biRouter],
+  ['/ai', createAIRouter()],
+  ['/system', createSystemRouter()],
+  ['/export', createExportRouter()],
+  ['/webhooks', createWebhookRouter()],
+];
+for (const [prefix, router] of API_ROUTERS) {
+  app.use(`/api/v1${prefix}`, router);
+  app.use(`/api${prefix}`, router);
+}
 
 app.use(errorLogger);
 // 全局错误处理：AppError 携带业务错误码原样输出；其余错误统一为 SERVER_ERROR

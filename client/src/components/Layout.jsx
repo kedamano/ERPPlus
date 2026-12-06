@@ -1,29 +1,32 @@
 import { useContext, useState, useEffect } from 'react'
 import { NavLink, useLocation, Navigate } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import { AuthContext, ThemeContext } from '../App'
 import api from '../utils/api'
 import { hasMenuAccess, parsePermissions } from '../utils/permissions'
+import { SUPPORTED_LANGS, changeLanguage } from '../i18n'
 import './Layout.css'
 
 // menu 为菜单权限键（角色 menus 聚合），perm 为模块权限键（旧令牌回退用）
+// labelKey 指向 i18n 资源 nav.* 键
 const NAV = [
-  { group: '核心模块', items: [
-    { path: '/', icon: 'fa-solid fa-gauge-high', label: '工作台', menu: 'dashboard', perm: 'dashboard' },
-    { path: '/hr', icon: 'fa-solid fa-users', label: '人力资源', menu: 'hr', perm: 'hr' },
-    { path: '/crm', icon: 'fa-solid fa-handshake', label: '客户关系', menu: 'crm', perm: 'crm' },
-    { path: '/inventory', icon: 'fa-solid fa-boxes-stacked', label: '供应链', menu: 'inventory', perm: 'inventory' },
-    { path: '/finance', icon: 'fa-solid fa-coins', label: '财务管理', menu: 'finance', perm: 'finance' },
-    { path: '/projects', icon: 'fa-solid fa-diagram-project', label: '项目管理', menu: 'projects', perm: 'projects' },
+  { groupKey: 'nav.groupCore', items: [
+    { path: '/', icon: 'fa-solid fa-gauge-high', labelKey: 'nav.dashboard', menu: 'dashboard', perm: 'dashboard' },
+    { path: '/hr', icon: 'fa-solid fa-users', labelKey: 'nav.hr', menu: 'hr', perm: 'hr' },
+    { path: '/crm', icon: 'fa-solid fa-handshake', labelKey: 'nav.crm', menu: 'crm', perm: 'crm' },
+    { path: '/inventory', icon: 'fa-solid fa-boxes-stacked', labelKey: 'nav.inventory', menu: 'inventory', perm: 'inventory' },
+    { path: '/finance', icon: 'fa-solid fa-coins', labelKey: 'nav.finance', menu: 'finance', perm: 'finance' },
+    { path: '/projects', icon: 'fa-solid fa-diagram-project', labelKey: 'nav.projects', menu: 'projects', perm: 'projects' },
   ]},
-  { group: '智能工具', items: [
-    { path: '/analytics', icon: 'fa-solid fa-chart-pie', label: '商业智能', menu: 'analytics', perm: 'dashboard' },
-    { path: '/ai', icon: 'fa-solid fa-robot', label: 'AI 助手', menu: 'ai', perm: 'ai' },
-    { path: '/announcements', icon: 'fa-solid fa-bullhorn', label: '通知公告', menu: 'announcements', perm: 'dashboard' },
+  { groupKey: 'nav.groupTools', items: [
+    { path: '/analytics', icon: 'fa-solid fa-chart-pie', labelKey: 'nav.analytics', menu: 'analytics', perm: 'dashboard' },
+    { path: '/ai', icon: 'fa-solid fa-robot', labelKey: 'nav.ai', menu: 'ai', perm: 'ai' },
+    { path: '/announcements', icon: 'fa-solid fa-bullhorn', labelKey: 'nav.announcements', menu: 'announcements', perm: 'dashboard' },
   ]},
-  { group: '系统管理', items: [
-    { path: '/users', icon: 'fa-solid fa-shield-halved', label: '用户权限', menu: 'users', perm: 'users' },
-    { path: '/system/configs', icon: 'fa-solid fa-sliders', label: '字典管理', menu: 'system', perm: 'system' },
-    { path: '/system/logs', icon: 'fa-solid fa-clipboard-list', label: '操作日志', menu: 'system', perm: 'system' },
+  { groupKey: 'nav.groupSystem', items: [
+    { path: '/users', icon: 'fa-solid fa-shield-halved', labelKey: 'nav.users', menu: 'users', perm: 'users' },
+    { path: '/system/configs', icon: 'fa-solid fa-sliders', labelKey: 'nav.systemConfigs', menu: 'system', perm: 'system' },
+    { path: '/system/logs', icon: 'fa-solid fa-clipboard-list', labelKey: 'nav.systemLogs', menu: 'system', perm: 'system' },
   ]},
 ]
 
@@ -32,6 +35,7 @@ const NAV = [
 export default function Layout({ children }) {
   const { user, logout } = useContext(AuthContext)
   const { theme, toggleTheme } = useContext(ThemeContext)
+  const { t, i18n } = useTranslation()
   const [sidebarOpen, setSidebarOpen] = useState(false)   // 移动端抽屉
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)  // 桌面端迷你模式
   const [unreadCount, setUnreadCount] = useState(0)
@@ -43,10 +47,10 @@ export default function Layout({ children }) {
     }).catch(() => {})
   }, [location.pathname])
 
-  const currentLabel = NAV.flatMap(g => g.items).find(i => {
+  const currentLabel = t(NAV.flatMap(g => g.items).find(i => {
     if (i.path === '/') return location.pathname === '/'
     return location.pathname.startsWith(i.path)
-  })?.label || '工作台'
+  })?.labelKey || 'nav.dashboard')
 
   // 根据菜单权限过滤导航（旧令牌无 menus 时回退到模块权限）
   const userPerms = parsePermissions(user?.permissions)
@@ -81,12 +85,12 @@ export default function Layout({ children }) {
             <i className="fa-solid fa-layer-group" />
             <span className="sidebar-brand-text">ERPPlus</span>
           </h1>
-          {!sidebarCollapsed && <p className="sidebar-brand-sub">企业管理系统</p>}
+          {!sidebarCollapsed && <p className="sidebar-brand-sub">{t('common.appTagline')}</p>}
         </div>
         <nav className="sidebar-nav">
           {filteredNav.map(group => (
-            <div className="nav-group" key={group.group}>
-              <div className="nav-group-title">{group.group}</div>
+            <div className="nav-group" key={group.groupKey}>
+              <div className="nav-group-title">{t(group.groupKey)}</div>
               {group.items.map(item => (
                 <NavLink
                   key={item.path}
@@ -94,12 +98,12 @@ export default function Layout({ children }) {
                   end={item.path === '/'}
                   className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
                   onClick={() => setSidebarOpen(false)}
-                  title={sidebarCollapsed ? item.label : ''}
+                  title={sidebarCollapsed ? t(item.labelKey) : ''}
                 >
                   <span className="nav-icon">
                     <i className={item.icon} />
                   </span>
-                  {!sidebarCollapsed && item.label}
+                  {!sidebarCollapsed && t(item.labelKey)}
                 </NavLink>
               ))}
             </div>
@@ -158,10 +162,20 @@ export default function Layout({ children }) {
           </div>
         </div>
         <div className="header-actions">
+          {/* 语言切换 */}
+          <select
+            className="header-lang-select"
+            aria-label="Language"
+            value={i18n.language}
+            onChange={e => changeLanguage(e.target.value)}
+            style={{ border: '1px solid var(--border)', borderRadius: 6, padding: '4px 6px', background: 'var(--card)', color: 'var(--text)', fontSize: 12, cursor: 'pointer' }}
+          >
+            {SUPPORTED_LANGS.map(l => <option key={l.code} value={l.code}>{l.label}</option>)}
+          </select>
           <button
             className="header-icon-btn"
             onClick={toggleTheme}
-            title={theme === 'light' ? '切换暗色模式' : '切换亮色模式'}
+            title={theme === 'light' ? t('nav.toggleThemeLight') : t('nav.toggleThemeDark')}
           >
             <i className={theme === 'light' ? 'fa-solid fa-moon' : 'fa-solid fa-sun'} />
           </button>

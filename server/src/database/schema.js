@@ -414,6 +414,34 @@ function initDatabase() {
       updated_at TEXT DEFAULT (datetime('now'))
     );
 
+    -- Webhook 订阅与投递记录
+    CREATE TABLE IF NOT EXISTS webhook_subscriptions (
+      id TEXT PRIMARY KEY,
+      url TEXT NOT NULL,
+      secret TEXT NOT NULL,
+      events TEXT DEFAULT '[]',
+      active INTEGER DEFAULT 1,
+      description TEXT,
+      created_by TEXT REFERENCES users(id),
+      created_at TEXT DEFAULT (datetime('now')),
+      updated_at TEXT DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS webhook_deliveries (
+      id TEXT PRIMARY KEY,
+      subscription_id TEXT REFERENCES webhook_subscriptions(id) ON DELETE CASCADE,
+      event_type TEXT NOT NULL,
+      payload TEXT NOT NULL,
+      status TEXT DEFAULT 'pending',
+      http_status INTEGER,
+      attempts INTEGER DEFAULT 0,
+      response TEXT,
+      created_at TEXT DEFAULT (datetime('now')),
+      delivered_at TEXT
+    );
+    CREATE INDEX IF NOT EXISTS idx_webhook_deliveries_sub ON webhook_deliveries(subscription_id);
+    CREATE INDEX IF NOT EXISTS idx_webhook_deliveries_status ON webhook_deliveries(status);
+
     -- 系统配置（字典管理）
     CREATE TABLE IF NOT EXISTS system_configs (
       id TEXT PRIMARY KEY,

@@ -6,6 +6,7 @@ const { parsePagination, paginate } = require('../../middleware/pagination');
 const { paginationValidation, customerValidation, leadValidation, serviceValidation } = require('../../middleware/validation');
 const { auditLog } = require('../../middleware/audit');
 const { scopeFilter } = require('../../utils/scope');
+const { publish } = require('../../utils/events');
 
 const router = express.Router();
 router.use(authenticate, requirePermission('crm'));
@@ -170,6 +171,9 @@ router.patch('/service/:id/status', serviceValidation.updateStatus, (req, res) =
   if (status === 'resolved' && existing.status !== 'resolved') {
     db.prepare('UPDATE service_requests SET resolved_at=datetime(\'now\') WHERE id=?').run(req.params.id);
   }
+  publish('crm.service_request.status_changed', {
+    id: req.params.id, from: existing.status, to: status,
+  }, { actorId: req.user?.id });
   res.json({ message: '状态更新成功' });
 });
 

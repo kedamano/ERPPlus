@@ -2,6 +2,7 @@ const express = require('express');
 const { getDb } = require('../../database/db');
 const { authenticate, requirePermission } = require('../../middleware/auth');
 const { idempotency } = require('../../../../services/shared/src/middleware/idempotency');
+const { publish } = require('../../utils/events');
 const { v4: uuidv4 } = require('uuid');
 const { parsePagination, paginate } = require('../../middleware/pagination');
 const { paginationValidation, productValidation, supplierValidation } = require('../../middleware/validation');
@@ -168,7 +169,7 @@ router.post('/purchase-orders', idem, (req, res) => {
 router.put('/purchase-orders/:id/status', idem, (req, res) => {
   const db = getDb();
   const { status } = req.body;
-  const order = db.prepare('SELECT id, status FROM purchase_orders WHERE id = ?').get(req.params.id);
+  const order = db.prepare('SELECT id, order_no, status FROM purchase_orders WHERE id = ?').get(req.params.id);
   if (!order) return res.status(404).json({ error: '采购订单不存在', code: 1006003000 });
 
   // 业务级幂等：已收货的订单再次置为 received 不再重复加库存
@@ -177,6 +178,7 @@ router.put('/purchase-orders/:id/status', idem, (req, res) => {
   db.prepare('UPDATE purchase_orders SET status = ? WHERE id = ?').run(status, req.params.id);
 
   // 如果已收货，更新库存
+  let receivedItems = [];
   if (status === 'received' && !alreadyReceived) {
     const items = db.prepare('SELECT * FROM purchase_order_items WHERE order_id = ?').all(req.params.id);
     for (const item of items) {
@@ -186,8 +188,17 @@ router.put('/purchase-orders/:id/status', idem, (req, res) => {
         db.prepare('UPDATE products SET stock_qty = ?, updated_at = datetime(\'now\') WHERE id = ?').run(newQty, item.product_id);
         db.prepare(`INSERT INTO inventory_transactions (id, product_id, type, quantity, before_qty, after_qty, reference_id, reference_type, operator_id)
           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(uuidv4(), item.product_id, 'in', item.quantity, prod.stock_qty, newQty, req.params.id, 'purchase_order', req.user.id);
+        receivedItems.push({ product_id: item.product_id, quantity: item.quantity, before_qty: prod.stock_qty, after_qty: newQty });
       }
     }
+  }
+  // 事务性写入完成后发布领域事件（订阅者：缓存失效、Webhook 等）
+  if (status === 'received' && !alreadyReceived) {
+    publish('inventory.purchase_order.received', {
+      order_id: req.params.id,
+      order_no: order.order_no,
+      items: receivedItems,
+    }, { actorId: req.user?.id });
   }
   res.json({ message: '状态更新成功' });
 });
