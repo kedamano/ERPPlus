@@ -14,6 +14,9 @@ const NAV = [
     { path: '/', icon: 'fa-solid fa-gauge-high', labelKey: 'nav.dashboard', menu: 'dashboard', perm: 'dashboard' },
     { path: '/hr', icon: 'fa-solid fa-users', labelKey: 'nav.hr', menu: 'hr', perm: 'hr' },
     { path: '/crm', icon: 'fa-solid fa-handshake', labelKey: 'nav.crm', menu: 'crm', perm: 'crm' },
+    // 销售订单与 CRM 共用 crm 权限（后端 requirePermission('crm')），
+    // 单独占一个菜单入口，避免销售单淹没在客户档案里
+    { path: '/sales', icon: 'fa-solid fa-file-invoice-dollar', labelKey: 'nav.sales', menu: 'crm', perm: 'crm' },
     { path: '/inventory', icon: 'fa-solid fa-boxes-stacked', labelKey: 'nav.inventory', menu: 'inventory', perm: 'inventory' },
     { path: '/finance', icon: 'fa-solid fa-coins', labelKey: 'nav.finance', menu: 'finance', perm: 'finance' },
     { path: '/projects', icon: 'fa-solid fa-diagram-project', labelKey: 'nav.projects', menu: 'projects', perm: 'projects' },

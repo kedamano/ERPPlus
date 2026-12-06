@@ -215,6 +215,30 @@ function initDatabase() {
       amount REAL NOT NULL
     );
 
+    -- 销售订单：采购侧的对称实现，补齐销售业务闭环
+    CREATE TABLE IF NOT EXISTS sales_orders (
+      id TEXT PRIMARY KEY,
+      order_no TEXT UNIQUE NOT NULL,
+      customer_id TEXT REFERENCES customers(id),
+      total_amount REAL DEFAULT 0,
+      status TEXT DEFAULT 'draft',
+      order_date TEXT DEFAULT (date('now')),
+      expected_date TEXT,
+      shipped_at TEXT,
+      created_by TEXT REFERENCES users(id),
+      notes TEXT,
+      created_at TEXT DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS sales_order_items (
+      id TEXT PRIMARY KEY,
+      order_id TEXT REFERENCES sales_orders(id),
+      product_id TEXT REFERENCES products(id),
+      quantity REAL NOT NULL,
+      unit_price REAL NOT NULL,
+      amount REAL NOT NULL
+    );
+
     CREATE TABLE IF NOT EXISTS inventory_transactions (
       id TEXT PRIMARY KEY,
       product_id TEXT REFERENCES products(id),
@@ -276,6 +300,8 @@ function initDatabase() {
       status TEXT DEFAULT 'unpaid',
       paid_amount REAL DEFAULT 0,
       notes TEXT,
+      -- 来源单据关联：销售订单开票后回指订单，用于防重复开票与业务追溯
+      order_ref_id TEXT,
       created_by TEXT REFERENCES users(id),
       created_at TEXT DEFAULT (datetime('now')),
       updated_at TEXT DEFAULT (datetime('now'))
@@ -474,6 +500,13 @@ function initDatabase() {
     CREATE INDEX IF NOT EXISTS idx_products_status ON products(status);
     CREATE INDEX IF NOT EXISTS idx_products_category ON products(category);
     CREATE INDEX IF NOT EXISTS idx_purchase_orders_status ON purchase_orders(status);
+    -- 销售订单索引：列表按状态+创建时间排序，详情按订单查明细
+    CREATE INDEX IF NOT EXISTS idx_sales_orders_status ON sales_orders(status);
+    CREATE INDEX IF NOT EXISTS idx_sales_orders_customer ON sales_orders(customer_id);
+    CREATE INDEX IF NOT EXISTS idx_sales_orders_created ON sales_orders(created_at);
+    CREATE INDEX IF NOT EXISTS idx_sales_orders_created_by ON sales_orders(created_by);
+    CREATE INDEX IF NOT EXISTS idx_sales_order_items_order ON sales_order_items(order_id);
+    CREATE INDEX IF NOT EXISTS idx_sales_order_items_product ON sales_order_items(product_id);
     CREATE INDEX IF NOT EXISTS idx_invoices_status ON invoices(status);
     CREATE INDEX IF NOT EXISTS idx_invoices_type ON invoices(type);
     CREATE INDEX IF NOT EXISTS idx_invoices_due_date ON invoices(due_date);
@@ -509,6 +542,7 @@ function initDatabase() {
     const validTables = ['suppliers', 'job_postings', 'invoices', 'customers', 'products', 
                          'users', 'employees', 'departments', 'roles', 'projects', 'tasks',
                          'purchase_orders', 'purchase_order_items', 'inventory_transactions',
+                         'sales_orders', 'sales_order_items',
                          'accounts', 'vouchers', 'voucher_items', 'sales_leads', 'service_requests',
                          'candidates', 'job_postings', 'audit_logs', 'notifications', 
                          'performance_reviews', 'trainings'];

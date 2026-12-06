@@ -138,6 +138,18 @@ function migrateDatabase() {
     db.exec("ALTER TABLE invoices ADD COLUMN created_by TEXT REFERENCES users(id)");
     console.log('✅ 迁移：invoices 表添加 created_by 列');
   }
+  // invoices 补 order_ref_id（销售订单开票回指订单，用于防重复开票）
+  if (invCols.length > 0 && !invCols.includes('order_ref_id')) {
+    db.exec('ALTER TABLE invoices ADD COLUMN order_ref_id TEXT');
+    console.log('✅ 迁移：invoices 表添加 order_ref_id 列');
+  }
+
+  // sales_orders 补 shipped_at（出库时间，用于履约时效统计）
+  const soCols = tableColumns(db, 'sales_orders');
+  if (soCols.length > 0 && !soCols.includes('shipped_at')) {
+    db.exec('ALTER TABLE sales_orders ADD COLUMN shipped_at TEXT');
+    console.log('✅ 迁移：sales_orders 表添加 shipped_at 列');
+  }
 }
 
 module.exports = { migratePermissions, migrateDatabase, DEFAULT_ROLE_AUTHZ };

@@ -27,6 +27,8 @@ describe('写操作数据范围（防越权改他人数据）', () => {
   let otherLeadId;
   let ownRequestId;
   let otherRequestId;
+  let ownOrderId;
+  let otherOrderId;
 
   beforeAll(async () => {
     const login = await request(app).post('/api/auth/login').send({ username: 'admin', password: 'Admin@123' });
@@ -72,11 +74,22 @@ describe('写操作数据范围（防越权改他人数据）', () => {
     insReq.run(ownRequestId, '越权测试工单-本人', 'open', selfUserId, selfUserId);
     insReq.run(otherRequestId, '越权测试工单-他人', 'open', otherUserId, otherUserId);
 
+    // 销售订单：归属列是 created_by，发货会扣库存、开票会产生应收，
+    // 这两个接口的越权后果比改个客户名严重得多
+    ownOrderId = uuidv4();
+    otherOrderId = uuidv4();
+    const insOrder = db().prepare(`INSERT INTO sales_orders (id, order_no, customer_id, total_amount, status, created_by)
+      VALUES (?, ?, ?, ?, 'draft', ?)`);
+    insOrder.run(ownOrderId, 'IDOR-SO-OWN', ownCustomerId, 100, selfUserId);
+    insOrder.run(otherOrderId, 'IDOR-SO-OTHER', otherCustomerId, 500, otherUserId);
+
     invalidateDeptCache();
   });
 
   afterAll(() => {
     const steps = [
+      () => db().prepare('DELETE FROM sales_order_items WHERE order_id IN (?, ?)').run(ownOrderId, otherOrderId),
+      () => db().prepare('DELETE FROM sales_orders WHERE id IN (?, ?)').run(ownOrderId, otherOrderId),
       () => db().prepare('DELETE FROM customers WHERE id IN (?, ?)').run(ownCustomerId, otherCustomerId),
       () => db().prepare('DELETE FROM sales_leads WHERE id IN (?, ?)').run(ownLeadId, otherLeadId),
       () => db().prepare('DELETE FROM service_requests WHERE id IN (?, ?)').run(ownRequestId, otherRequestId),
@@ -164,6 +177,36 @@ describe('写操作数据范围（防越权改他人数据）', () => {
         .send({ status: 'resolved' });
       expect(res.status).toBe(403);
       expect(db().prepare('SELECT status FROM service_requests WHERE id = ?').get(otherRequestId).status).toBe('open');
+    });
+  });
+
+  describe('销售订单', () => {
+    it('self 范围不能变更他人订单的状态（403）', async () => {
+      const res = await auth(request(app).put(`/api/sales/sales-orders/${otherOrderId}/status`))
+        .send({ status: 'shipped' });
+      expect(res.status).toBe(403);
+      expect(res.body.code).toBe(10010000203);
+      // 状态未变，也没有产生出库流水
+      expect(db().prepare('SELECT status FROM sales_orders WHERE id = ?').get(otherOrderId).status).toBe('draft');
+      expect(db().prepare("SELECT COUNT(*) c FROM inventory_transactions WHERE reference_id = ?").get(otherOrderId).c).toBe(0);
+    });
+
+    it('self 范围不能给他人订单开票（403）', async () => {
+      // 先由超管把订单推到已发货，模拟"他人已发货的订单被越权开票"场景
+      db().prepare("UPDATE sales_orders SET status = 'shipped' WHERE id = ?").run(otherOrderId);
+      const res = await auth(request(app).post(`/api/sales/sales-orders/${otherOrderId}/invoice`)).send({});
+      expect(res.status).toBe(403);
+      expect(res.body.code).toBe(10010000203);
+      expect(db().prepare('SELECT COUNT(*) c FROM invoices WHERE order_ref_id = ?').get(otherOrderId).c).toBe(0);
+      // 还原，避免影响清理断言
+      db().prepare("UPDATE sales_orders SET status = 'draft' WHERE id = ?").run(otherOrderId);
+    });
+
+    it('self 范围可以变更本人订单的状态', async () => {
+      const res = await auth(request(app).put(`/api/sales/sales-orders/${ownOrderId}/status`))
+        .send({ status: 'cancelled' });
+      expect(res.status).toBe(200);
+      expect(db().prepare('SELECT status FROM sales_orders WHERE id = ?').get(ownOrderId).status).toBe('cancelled');
     });
   });
 

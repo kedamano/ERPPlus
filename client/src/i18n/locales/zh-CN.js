@@ -19,6 +19,7 @@ export default {
     dashboard: '工作台',
     hr: '人力资源',
     crm: '客户关系',
+    sales: '销售订单',
     inventory: '供应链',
     finance: '财务管理',
     projects: '项目管理',

@@ -14,6 +14,7 @@ const usersRouter = require('./features/users/users.router');
 const hrRouter = require('./features/hr/hr.router');
 const crmRouter = require('./features/crm/crm.router');
 const inventoryRouter = require('./features/inventory/inventory.router');
+const salesRouter = require('./features/sales/sales.router');
 const financeRouter = require('./features/finance/finance.router');
 const projectsRouter = require('./features/projects/projects.router');
 const dashboardRouter = require('./features/dashboard/dashboard.router');
@@ -100,6 +101,7 @@ const API_ROUTERS = [
   ['/hr', hrRouter],
   ['/crm', crmRouter],
   ['/inventory', inventoryRouter],
+  ['/sales', salesRouter],
   ['/finance', financeRouter],
   ['/projects', projectsRouter],
   ['/dashboard', dashboardRouter],

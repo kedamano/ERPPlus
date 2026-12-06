@@ -10,6 +10,7 @@ import { hasPermission, hasMenuAccess, parsePermissions } from './utils/permissi
 const Dashboard = lazy(() => import('./pages/Dashboard'))
 const HRPage = lazy(() => import('./pages/HR'))
 const CRMPage = lazy(() => import('./pages/CRM'))
+const SalesPage = lazy(() => import('./pages/Sales'))
 const InventoryPage = lazy(() => import('./pages/Inventory'))
 const FinancePage = lazy(() => import('./pages/Finance'))
 const ProjectsPage = lazy(() => import('./pages/Projects'))
@@ -101,6 +102,7 @@ export default function App() {
                           <Route path="/" element={<Dashboard />} />
                           <Route path="/hr/*" element={<AuthorizedRoute permission="hr" menu="hr"><HRPage /></AuthorizedRoute>} />
                           <Route path="/crm/*" element={<AuthorizedRoute permission="crm" menu="crm"><CRMPage /></AuthorizedRoute>} />
+                          <Route path="/sales/*" element={<AuthorizedRoute permission="crm" menu="crm"><SalesPage /></AuthorizedRoute>} />
                           <Route path="/inventory/*" element={<AuthorizedRoute permission="inventory" menu="inventory"><InventoryPage /></AuthorizedRoute>} />
                           <Route path="/finance/*" element={<AuthorizedRoute permission="finance" menu="finance"><FinancePage /></AuthorizedRoute>} />
                           <Route path="/projects/*" element={<AuthorizedRoute permission="projects" menu="projects"><ProjectsPage /></AuthorizedRoute>} />

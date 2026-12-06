@@ -19,6 +19,7 @@ export default {
     dashboard: 'Dashboard',
     hr: 'Human Resources',
     crm: 'CRM',
+    sales: 'Sales Orders',
     inventory: 'Supply Chain',
     finance: 'Finance',
     projects: 'Projects',

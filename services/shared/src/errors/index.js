@@ -84,6 +84,14 @@ const INVENTORY = {
   PURCHASE_ORDER_EMPTY_ITEMS: new AppError(1006003002, '采购订单至少需要一条有效明细', 400),
   PURCHASE_ORDER_INVALID_ITEM: new AppError(1006003003, '采购明细的数量与单价必须为大于 0 的数字', 400),
   INSUFFICIENT_STOCK: new AppError(1006004000, '库存不足', 400),
+  // 销售订单（1006005xxx）：与采购订单对称
+  SALES_ORDER_NOT_EXISTS: new AppError(1006005000, '销售订单不存在', 404),
+  SALES_ORDER_INVALID_STATUS: new AppError(1006005001, '销售订单状态流转不合法', 400),
+  SALES_ORDER_EMPTY_ITEMS: new AppError(1006005002, '销售订单至少需要一条有效明细', 400),
+  SALES_ORDER_INVALID_ITEM: new AppError(1006005003, '销售明细的数量与单价必须为大于 0 的数字', 400),
+  SALES_ORDER_MISSING_CUSTOMER: new AppError(1006005004, '销售订单必须选择关联客户', 400),
+  SALES_ORDER_INSUFFICIENT_STOCK: new AppError(1006005005, '库存不足，无法出库', 400),
+  SALES_ORDER_ALREADY_INVOICED: new AppError(1006005006, '该销售订单已开票，请勿重复开票', 400),
 }
 
 // ========== 财务模块 1-007-000-000 ==========

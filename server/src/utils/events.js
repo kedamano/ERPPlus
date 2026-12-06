@@ -21,6 +21,8 @@ emitter.setMaxListeners(50);
 /** 已登记的事件类型（文档与 Webhook 订阅界面共用） */
 const EVENT_TYPES = [
   'inventory.purchase_order.received',
+  'sales.order.created',
+  'sales.order.shipped',
   'finance.invoice.created',
   'finance.invoice.paid',
   'finance.voucher.created',

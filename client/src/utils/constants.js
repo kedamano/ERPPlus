@@ -182,6 +182,26 @@ export const PO_STATUS_COLOR = {
   cancelled: 'badge-error'
 }
 
+/** 销售订单状态映射（与后端 SO_TRANSITIONS 保持一致） */
+export const SALES_ORDER_STATUS_MAP = {
+  draft: '草稿',
+  pending: '待审批',
+  confirmed: '已确认',
+  shipped: '已发货',
+  closed: '已关闭',
+  cancelled: '已取消'
+}
+
+/** 销售订单状态颜色 */
+export const SALES_ORDER_STATUS_COLOR = {
+  draft: 'badge-secondary',
+  pending: 'badge-warning',
+  confirmed: 'badge-primary',
+  shipped: 'badge-success',
+  closed: 'badge-info',
+  cancelled: 'badge-error'
+}
+
 /** 库存交易类型映射 */
 export const TRANSACTION_TYPE_MAP = {
   in: '入库',
