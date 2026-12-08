@@ -491,25 +491,43 @@ function initDatabase() {
     CREATE INDEX IF NOT EXISTS idx_employees_employee_no ON employees(employee_no);
     CREATE INDEX IF NOT EXISTS idx_employees_department_id ON employees(department_id);
     CREATE INDEX IF NOT EXISTS idx_employees_status ON employees(status);
+    -- 复合索引：列表按"部门筛选 + 工号排序"，用 (department_id, employee_no) 一条索引
+    -- 同时覆盖 WHERE 与 ORDER BY，消除排序所需的临时 B-tree
+    CREATE INDEX IF NOT EXISTS idx_employees_department_no ON employees(department_id, employee_no);
     CREATE INDEX IF NOT EXISTS idx_sales_leads_stage ON sales_leads(stage);
     CREATE INDEX IF NOT EXISTS idx_sales_leads_customer_id ON sales_leads(customer_id);
     CREATE INDEX IF NOT EXISTS idx_sales_leads_owner_id ON sales_leads(owner_id);
     CREATE INDEX IF NOT EXISTS idx_service_requests_status ON service_requests(status);
     CREATE INDEX IF NOT EXISTS idx_service_requests_customer_id ON service_requests(customer_id);
     CREATE INDEX IF NOT EXISTS idx_customers_status ON customers(status);
+    -- 复合索引：客户列表与"Top 客户"均按 annual_value 排序，补 (annual_value DESC)
+    -- 覆盖无筛选时 ORDER BY annual_value DESC 的纯表扫描 + 临时 B-tree
+    CREATE INDEX IF NOT EXISTS idx_customers_annual_value ON customers(annual_value DESC);
     CREATE INDEX IF NOT EXISTS idx_products_status ON products(status);
     CREATE INDEX IF NOT EXISTS idx_products_category ON products(category);
+    -- 复合索引：产品列表按 category 筛选 + code 排序
+    CREATE INDEX IF NOT EXISTS idx_products_category_code ON products(category, code);
     CREATE INDEX IF NOT EXISTS idx_purchase_orders_status ON purchase_orders(status);
     -- 销售订单索引：列表按状态+创建时间排序，详情按订单查明细
     CREATE INDEX IF NOT EXISTS idx_sales_orders_status ON sales_orders(status);
     CREATE INDEX IF NOT EXISTS idx_sales_orders_customer ON sales_orders(customer_id);
     CREATE INDEX IF NOT EXISTS idx_sales_orders_created ON sales_orders(created_at);
     CREATE INDEX IF NOT EXISTS idx_sales_orders_created_by ON sales_orders(created_by);
+    -- 复合索引：销售单列表按状态筛选 + 创建时间倒序，一条索引覆盖 WHERE 与 ORDER BY
+    CREATE INDEX IF NOT EXISTS idx_sales_orders_status_created ON sales_orders(status, created_at);
     CREATE INDEX IF NOT EXISTS idx_sales_order_items_order ON sales_order_items(order_id);
     CREATE INDEX IF NOT EXISTS idx_sales_order_items_product ON sales_order_items(product_id);
     CREATE INDEX IF NOT EXISTS idx_invoices_status ON invoices(status);
     CREATE INDEX IF NOT EXISTS idx_invoices_type ON invoices(type);
     CREATE INDEX IF NOT EXISTS idx_invoices_due_date ON invoices(due_date);
+    -- 复合索引：发票列表无筛选时按 created_at 倒序，补单列 created_at 消除纯表扫描
+    CREATE INDEX IF NOT EXISTS idx_invoices_created ON invoices(created_at);
+    -- 复合索引：发票列表按 type 筛选 + created_at 排序。
+    -- 注意列顺序为 (type, created_at) 而非 (type, status, created_at)：
+    -- status!='paid' 是不等值条件，在复合索引中会截断其后列的排序能力，
+    -- 导致 ORDER BY 仍需临时 B-tree。改为 (type, created_at) 后 type 等值匹配
+    -- 后 created_at 自然有序，配合 LIMIT 可提前终止，消除排序开销。
+    CREATE INDEX IF NOT EXISTS idx_invoices_type_created ON invoices(type, created_at);
     CREATE INDEX IF NOT EXISTS idx_tasks_project_id ON tasks(project_id);
     CREATE INDEX IF NOT EXISTS idx_tasks_status ON tasks(status);
     CREATE INDEX IF NOT EXISTS idx_tasks_assignee_id ON tasks(assignee_id);
