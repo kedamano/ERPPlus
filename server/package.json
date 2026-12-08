@@ -13,6 +13,7 @@
     "seed": "node src/database/seed.js",
     "test": "jest --coverage",
     "test:watch": "jest --watch",
+    "perf": "node scripts/perf-test.js",
     "lint": "eslint src"
   },
   "dependencies": {

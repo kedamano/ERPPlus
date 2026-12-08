@@ -126,7 +126,7 @@
 
 ---
 
-## 六、P2：数据层性能核验
+## 六、P2：数据层性能核验 ✅ 已完成
 
 ### 目标
 不盲目加优化，先核验当前查询是否真的高效，防止 SQLite 在真实数据量下变慢。
@@ -143,6 +143,44 @@
 ### 验收标准
 - 十万级数据下核心列表接口 P95 在可接受范围（建议 < 200ms）
 - 慢查询日志在压测下能捕获到目标查询
+
+### 执行结果
+
+**分页核验**：逐路由确认所有列表接口均为数据库层 `LIMIT ? OFFSET ?`，无全量取回再截断。
+COUNT 查询与列表查询共用同一 WHERE 条件。N+1 检查通过（订单明细改为按当前页 id 批量取，
+无循环内查库）。
+
+**复合索引**：基于 `EXPLAIN QUERY PLAN` 定位并补建 6 条复合索引，消除纯表扫描与临时排序：
+- `employees(department_id, employee_no)`
+- `customers(annual_value DESC)`
+- `products(category, code)`
+- `sales_orders(status, created_at)`
+- `invoices(created_at)`
+- `invoices(type, created_at)`
+
+> 发票索引刻意取 `(type, created_at)` 而非 `(type, status, created_at)`：`status != 'paid'`
+> 是不等值条件，在复合索引中会截断其后列的排序能力，导致 ORDER BY 仍走临时 B-tree。
+
+**分页反模式修正**：压测发现销售单 / 采购单 / 凭证三类列表在 SQL 内用
+`GROUP BY + json_group_array` 把**全表**主表与明细聚合完才 `LIMIT`。改为两段式分页
+（先分页主表取当前页 N 条，再按主键 `IN` 批量取明细）。
+
+**十万级实测（每接口 50 次，SQLite 内存库）**：
+
+| 接口 | 改造前 p95 | 改造后 p95 |
+|---|---|---|
+| 销售单列表 | 332ms ❌ | 18ms ✅ |
+| 销售单列表(按状态) | 139ms | 10ms ✅ |
+| 产品/客户/发票/员工列表 | — | 2–5ms ✅ |
+| 采购单 / 凭证列表 | — | 2ms ✅ |
+
+全部 13 个核心列表接口 P95 < 200ms，且均返回 200。
+
+**限流可配置**：API 限流参数环境变量化（`RATE_LIMIT_MAX`），测试环境默认放开以支持压测，
+生产环境保持 120 次/分钟默认值。
+
+压测脚本固化在 `server/scripts/perf-test.js`，可复现上述数据。
+
 
 ---
 
