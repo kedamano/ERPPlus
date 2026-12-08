@@ -59,7 +59,7 @@ describe('CRM page', () => {
   it(' switches tab on click ', async () => {
     renderCRM()
     await waitFor(() => { expect(api.get).toHaveBeenCalledWith('/crm/customers', expect.any(Object)) })
-    fireEvent.click(screen.getByRole('button', { name: /销售线索/ }))
+    fireEvent.click(screen.getByRole('tab', { name: /销售线索/ }))
     await waitFor(() => {
       expect(api.get).toHaveBeenCalledWith('/crm/leads', expect.any(Object))
     })

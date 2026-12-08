@@ -1,6 +1,9 @@
 import { useState, useEffect, useCallback } from 'react'
 import api from '../utils/api'
-import Pagination from '../components/Pagination'
+import DataTable from '../components/ui/DataTable'
+import Modal from '../components/ui/Modal'
+import { useQueryState } from '../hooks/useQueryState'
+import { notifyError, notifySuccess } from '../utils/feedback'
 import { SALES_ORDER_STATUS_MAP, SALES_ORDER_STATUS_COLOR } from '../utils/constants'
 
 /**
@@ -18,13 +21,12 @@ const EMPTY_ITEM = { product_id: '', quantity: 1, unit_price: 0 }
 export default function SalesPage() {
   const [orders, setOrders] = useState([])
   const [loading, setLoading] = useState(true)
-  const [status, setStatus] = useState('')
-  const [search, setSearch] = useState('')   // 输入框实时值
-  const [query, setQuery] = useState('')     // 回车后才生效的查询词
-  const [page, setPage] = useState(1)
+  // 状态/关键词/页码/每页条数写入 URL：刷新或分享链接后停留在原位置
+  const { values, setParams } = useQueryState({ status: '', q: '', page: 1, limit: 20 })
+  const { status, q: query, page, limit } = values
+  const [search, setSearch] = useState(query) // 输入框实时值，回车后才写入 URL
   const [totalPages, setTotalPages] = useState(1)
   const [total, setTotal] = useState(0)
-  const [limit] = useState(20)
   const [modal, setModal] = useState(false)
   const [form, setForm] = useState({})
   const [items, setItems] = useState([{ ...EMPTY_ITEM }])
@@ -50,10 +52,14 @@ export default function SalesPage() {
 
   useEffect(() => { load(page) }, [page, load])
 
+  // URL 里的 q 变化时（前进/后退、外部链接）同步回输入框
+  useEffect(() => { setSearch(query) }, [query])
+
   const applyFilter = (patch) => {
-    if (patch.status !== undefined) setStatus(patch.status)
-    if (patch.query !== undefined) setQuery(patch.query)
-    setPage(1)
+    const next = { ...patch, page: 1 }
+    if (patch.query !== undefined) next.q = patch.query
+    delete next.query
+    setParams(next)
   }
 
   // 下拉数据：客户与产品（不分页）
@@ -109,8 +115,9 @@ export default function SalesPage() {
       await api.post('/sales/sales-orders', payload)
       setModal(false)
       // 已在第一页就直接刷新，否则回到第一页由 effect 触发加载（避免重复请求）
+      notifySuccess('订单创建成功')
       if (page === 1) load(1)
-      else setPage(1)
+      else setParams({ page: 1 })
     } catch (e) { setModalError(e.error || '保存失败') }
   }
 
@@ -120,22 +127,23 @@ export default function SalesPage() {
     if (next === 'cancelled' && !confirm('确认取消该销售订单？')) return
     try {
       await api.put(`/sales/sales-orders/${id}/status`, { status: next })
+      notifySuccess('订单状态已更新')
       load(page)
-    } catch (e) { alert(e.error || '操作失败') }
+    } catch (e) { notifyError(e, '操作失败') }
   }
 
   const createInvoice = async (id) => {
     if (!confirm('按订单金额开具应收发票？')) return
     try {
       const r = await api.post(`/sales/sales-orders/${id}/invoice`, {})
-      alert(`开票成功：${r.invoice_no}，金额 ¥${r.total}`)
+      notifySuccess(`开票成功：${r.invoice_no}，金额 ¥${r.total}`)
       load(page)
-    } catch (e) { alert(e.error || '开票失败') }
+    } catch (e) { notifyError(e, '开票失败') }
   }
 
   const openDetail = async (id) => {
     try { setDetail(await api.get(`/sales/sales-orders/${id}`)) }
-    catch (e) { alert(e.error || '加载详情失败') }
+    catch (e) { notifyError(e, '加载详情失败') }
   }
 
   const stats = {
@@ -144,6 +152,44 @@ export default function SalesPage() {
     pending: orders.filter(o => ['draft', 'pending', 'confirmed'].includes(o.status)).length,
     amount: orders.reduce((s, o) => s + (Number(o.total_amount) || 0), 0),
   }
+
+  // 列表列定义：操作按钮严格按状态机渲染，非法动作不出现在界面上
+  const columns = [
+    {
+      key: 'order_no', title: '订单号', sortable: true, width: 170,
+      render: o => <span style={{ fontFamily: 'monospace', fontSize: 13 }}>{o.order_no}</span>,
+    },
+    { key: 'customer_name', title: '客户', render: o => <span style={{ fontWeight: 500 }}>{o.customer_name || '-'}</span> },
+    {
+      key: 'total_amount', title: '金额', sortable: true, align: 'right', width: 130,
+      render: o => <span style={{ fontWeight: 600, color: 'var(--primary)' }}>¥{Number(o.total_amount || 0).toLocaleString()}</span>,
+    },
+    { key: 'order_date', title: '下单日期', sortable: true, render: o => <span style={{ fontSize: 13 }}>{o.order_date}</span> },
+    { key: 'expected_date', title: '预计交付', render: o => <span style={{ fontSize: 13 }}>{o.expected_date || '-'}</span> },
+    {
+      key: 'status', title: '状态',
+      render: o => <span className={`badge ${STATUS_COLOR[o.status] || 'badge-secondary'}`}>{STATUS_LABEL[o.status] || o.status}</span>,
+    },
+    {
+      key: 'actions', title: '操作', width: 260,
+      render: o => (
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          <button className="btn btn-secondary btn-sm" onClick={() => openDetail(o.id)}>详情</button>
+          {o.status === 'draft' && <button className="btn btn-secondary btn-sm" onClick={() => changeStatus(o.id, 'confirmed')}>确认</button>}
+          {['draft', 'confirmed'].includes(o.status) && (
+            <button className="btn btn-success btn-sm" onClick={() => changeStatus(o.id, 'shipped')}>发货</button>
+          )}
+          {['shipped', 'closed'].includes(o.status) && (
+            <button className="btn btn-primary btn-sm" onClick={() => createInvoice(o.id)}>开票</button>
+          )}
+          {o.status === 'shipped' && <button className="btn btn-secondary btn-sm" onClick={() => changeStatus(o.id, 'closed')}>关闭</button>}
+          {['draft', 'pending', 'confirmed'].includes(o.status) && (
+            <button className="btn btn-sm" style={{ background: '#fee2e2', color: '#ef4444', border: 'none' }} onClick={() => changeStatus(o.id, 'cancelled')}>取消</button>
+          )}
+        </div>
+      ),
+    },
+  ]
 
   return (
     <div>
@@ -159,81 +205,51 @@ export default function SalesPage() {
         <div className="stat-card"><div className="stat-icon" style={{ background: '#ede9fe', color: '#7c3aed' }}><i className="fa-solid fa-coins" /></div><div className="stat-content"><div className="stat-value">¥{stats.amount.toLocaleString()}</div><div className="stat-label">本页订单金额</div></div></div>
       </div>
 
-      {error && <div className="card"><div className="card-body" style={{ color: 'var(--danger)' }}>{error}</div></div>}
-
       <div className="card">
         <div className="card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
           <h3>订单列表</h3>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-            <select className="form-control" value={status} onChange={e => applyFilter({ status: e.target.value })} style={{ width: 130 }}>
+            <select className="form-control" value={status} onChange={e => applyFilter({ status: e.target.value })} style={{ width: 130 }} aria-label="按状态筛选">
               <option value="">全部状态</option>
               {Object.entries(STATUS_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>
             <input className="form-control" placeholder="搜索单号 / 客户，回车确认" value={search}
               onChange={e => setSearch(e.target.value)}
               onKeyDown={e => { if (e.key === 'Enter') applyFilter({ query: search }) }}
-              style={{ width: 210 }} />
+              style={{ width: 210 }} aria-label="搜索订单" />
             <button className="btn btn-primary" onClick={openCreate}><i className="fa-solid fa-plus" style={{ marginRight: 6 }} />新建订单</button>
           </div>
         </div>
-        <div className="card-body" style={{ padding: 0 }}>
-          {loading ? (
-            <div style={{ padding: 40, textAlign: 'center', color: '#94a3b8' }}>加载中...</div>
-          ) : orders.length === 0 ? (
-            <div style={{ padding: 40, textAlign: 'center', color: '#94a3b8' }}>暂无销售订单</div>
-          ) : (
-            <div className="table-wrap">
-              <table>
-                <thead>
-                  <tr><th>订单号</th><th>客户</th><th>金额</th><th>下单日期</th><th>预计交付</th><th>状态</th><th>操作</th></tr>
-                </thead>
-                <tbody>
-                  {orders.map(o => (
-                    <tr key={o.id}>
-                      <td style={{ fontFamily: 'monospace', fontSize: 13 }}>{o.order_no}</td>
-                      <td style={{ fontWeight: 500 }}>{o.customer_name || '-'}</td>
-                      <td style={{ fontWeight: 600, color: 'var(--primary)' }}>¥{Number(o.total_amount || 0).toLocaleString()}</td>
-                      <td style={{ fontSize: 13 }}>{o.order_date}</td>
-                      <td style={{ fontSize: 13 }}>{o.expected_date || '-'}</td>
-                      <td><span className={`badge ${STATUS_COLOR[o.status] || 'badge-secondary'}`}>{STATUS_LABEL[o.status] || o.status}</span></td>
-                      <td>
-                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                          <button className="btn btn-secondary btn-sm" onClick={() => openDetail(o.id)}>详情</button>
-                          {o.status === 'draft' && <button className="btn btn-secondary btn-sm" onClick={() => changeStatus(o.id, 'confirmed')}>确认</button>}
-                          {['draft', 'confirmed'].includes(o.status) && (
-                            <button className="btn btn-success btn-sm" onClick={() => changeStatus(o.id, 'shipped')}>发货</button>
-                          )}
-                          {['shipped', 'closed'].includes(o.status) && (
-                            <button className="btn btn-primary btn-sm" onClick={() => createInvoice(o.id)}>开票</button>
-                          )}
-                          {o.status === 'shipped' && <button className="btn btn-secondary btn-sm" onClick={() => changeStatus(o.id, 'closed')}>关闭</button>}
-                          {['draft', 'pending', 'confirmed'].includes(o.status) && (
-                            <button className="btn btn-sm" style={{ background: '#fee2e2', color: '#ef4444', border: 'none' }} onClick={() => changeStatus(o.id, 'cancelled')}>取消</button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-          <div style={{ padding: '0 16px 12px' }}>
-            <Pagination total={total} page={page} limit={limit} totalPages={totalPages} onChange={setPage} />
-          </div>
-        </div>
+        <DataTable
+          card={false}
+          columns={columns}
+          rows={orders}
+          loading={loading}
+          error={error}
+          onRetry={() => load(page)}
+          empty={{
+            icon: 'fa-solid fa-file-invoice',
+            title: '暂无销售订单',
+            hint: '点击右上角「新建订单」录入第一张订单',
+          }}
+          pagination={{ page, limit, total, totalPages, onChange: p => setParams({ page: p }) }}
+        />
       </div>
 
       {/* 新建订单 */}
-      {modal && (
-        <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) setModal(false) }}>
-          <div className="modal" style={{ maxWidth: 760 }}>
-            <div className="modal-header">
-              <h3>新建销售订单</h3>
-              <button className="modal-close" onClick={() => setModal(false)}>&times;</button>
-            </div>
-            <div className="modal-body">
-              {modalError && <div style={{ color: 'var(--danger)', marginBottom: 10 }}>{modalError}</div>}
+      <Modal
+        open={modal}
+        title="新建销售订单"
+        size={760}
+        onClose={() => setModal(false)}
+        footer={(
+          <>
+            <button className="btn btn-secondary" onClick={() => setModal(false)}>取消</button>
+            <button className="btn btn-primary" onClick={save}>保存订单</button>
+          </>
+        )}
+      >
+              {modalError && <div role="alert" style={{ color: 'var(--danger)', marginBottom: 10 }}>{modalError}</div>}
               <div className="form-row">
                 <div className="form-group">
                   <label>客户 <span style={{ color: 'var(--danger)' }}>*</span></label>
@@ -309,24 +325,18 @@ export default function SalesPage() {
                 <textarea className="form-control" rows={2} value={form.notes || ''}
                   onChange={e => setForm({ ...form, notes: e.target.value })} />
               </div>
-            </div>
-            <div className="modal-footer">
-              <button className="btn btn-secondary" onClick={() => setModal(false)}>取消</button>
-              <button className="btn btn-primary" onClick={save}>保存订单</button>
-            </div>
-          </div>
-        </div>
-      )}
+      </Modal>
 
       {/* 订单详情 */}
-      {detail && (
-        <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) setDetail(null) }}>
-          <div className="modal" style={{ maxWidth: 720 }}>
-            <div className="modal-header">
-              <h3>订单详情 · {detail.order_no}</h3>
-              <button className="modal-close" onClick={() => setDetail(null)}>&times;</button>
-            </div>
-            <div className="modal-body">
+      <Modal
+        open={!!detail}
+        title={`订单详情 · ${detail?.order_no || ''}`}
+        size={720}
+        onClose={() => setDetail(null)}
+        footer={<button className="btn btn-secondary" onClick={() => setDetail(null)}>关闭</button>}
+      >
+        {detail && (
+          <>
               <div className="form-row">
                 <div><label style={{ fontSize: 12, color: '#64748b' }}>客户</label><div style={{ fontWeight: 600 }}>{detail.customer_name || '-'}</div></div>
                 <div><label style={{ fontSize: 12, color: '#64748b' }}>状态</label><div><span className={`badge ${STATUS_COLOR[detail.status]}`}>{STATUS_LABEL[detail.status]}</span></div></div>
@@ -349,13 +359,9 @@ export default function SalesPage() {
                 </table>
               </div>
               {detail.notes && <div style={{ marginTop: 12, fontSize: 13, color: '#64748b' }}>备注：{detail.notes}</div>}
-            </div>
-            <div className="modal-footer">
-              <button className="btn btn-secondary" onClick={() => setDetail(null)}>关闭</button>
-            </div>
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </Modal>
     </div>
   )
 }

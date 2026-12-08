@@ -38,8 +38,8 @@ function renderFinance() {
 
 /** 打开应收账款的新增发票弹窗 */
 async function openSalesInvoiceModal() {
-  // 标签页里"应收账款"是 tab 按钮
-  fireEvent.click(screen.getByRole('button', { name: /应收账款/ }))
+  // 标签页使用 role="tab"
+  fireEvent.click(screen.getByRole('tab', { name: /应收账款/ }))
   await waitFor(() => expect(screen.getByText('新增应收发票')).toBeInTheDocument())
   fireEvent.click(screen.getByText('新增应收发票'))
   await waitFor(() => expect(screen.getByLabelText('关联客户')).toBeInTheDocument())
@@ -48,7 +48,6 @@ async function openSalesInvoiceModal() {
 describe('Finance page', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    vi.spyOn(window, 'alert').mockImplementation(() => {})
   })
 
   it(' renders page title ', async () => {
@@ -118,7 +117,7 @@ describe('Finance page', () => {
       fireEvent.change(screen.getByLabelText('发票金额 *'), { target: { value: '1000' } })
       fireEvent.click(screen.getByText('保存'))
 
-      expect(window.alert).toHaveBeenCalledWith('请选择关联客户')
+      expect(screen.getByRole('alert')).toHaveTextContent('请选择关联客户')
       expect(api.post).not.toHaveBeenCalledWith('/finance/invoices', expect.anything())
     })
 
@@ -130,13 +129,13 @@ describe('Finance page', () => {
       fireEvent.change(screen.getByLabelText('发票金额 *'), { target: { value: '0' } })
       fireEvent.click(screen.getByText('保存'))
 
-      expect(window.alert).toHaveBeenCalledWith('发票金额必须大于 0')
+      expect(screen.getByRole('alert')).toHaveTextContent('发票金额必须大于 0')
       expect(api.post).not.toHaveBeenCalledWith('/finance/invoices', expect.anything())
     })
 
     it('应付发票弹窗改为供应商下拉并提交 supplier_id', async () => {
       renderFinance()
-      fireEvent.click(screen.getByRole('button', { name: /应付账款/ }))
+      fireEvent.click(screen.getByRole('tab', { name: /应付账款/ }))
       await waitFor(() => expect(screen.getByText('新增应付发票')).toBeInTheDocument())
       fireEvent.click(screen.getByText('新增应付发票'))
       await waitFor(() => expect(screen.getByLabelText('关联供应商')).toBeInTheDocument())
@@ -152,6 +151,60 @@ describe('Finance page', () => {
       expect(payload.supplier_id).toBe('supp-1')
       expect(payload.customer_id).toBeNull()
       expect(payload).not.toHaveProperty('party_name')
+    })
+  })
+
+  describe('列表加载', () => {
+    it('凭证页签请求凭证接口', async () => {
+      renderFinance()
+      fireEvent.click(screen.getByRole('tab', { name: /凭证管理/ }))
+      await waitFor(() => {
+        expect(api.get).toHaveBeenCalledWith('/finance/vouchers', { params: { page: 1, limit: 20 } })
+      })
+    })
+
+    it('应收页签以 type=sales 请求发票接口（回归：此前页签与接口键不一致，列表永远为空）', async () => {
+      renderFinance()
+      fireEvent.click(screen.getByRole('tab', { name: /应收账款/ }))
+      await waitFor(() => {
+        expect(api.get).toHaveBeenCalledWith('/finance/invoices', { params: { page: 1, limit: 20, type: 'sales' } })
+      })
+    })
+
+    it('状态筛选写入请求参数并回到第一页', async () => {
+      renderFinance()
+      fireEvent.click(screen.getByRole('tab', { name: /应付账款/ }))
+      fireEvent.change(screen.getByLabelText('按发票状态筛选'), { target: { value: 'unpaid' } })
+      await waitFor(() => {
+        expect(api.get).toHaveBeenCalledWith('/finance/invoices', { params: { page: 1, limit: 20, type: 'purchase', status: 'unpaid' } })
+      })
+    })
+  })
+
+  describe('发票付款', () => {
+    it('弹窗校验超付金额，合法后提交 patch', async () => {
+      renderFinance()
+      // 等首屏 stats/accounts 请求出队后，再为发票列表排队一个一次性返回
+      await waitFor(() => expect(api.get).toHaveBeenCalledWith('/finance/stats'))
+      api.get.mockImplementationOnce(() => Promise.resolve({
+        data: [{ id: 'inv-1', invoice_no: 'INV-001', amount: 800, tax: 0, total: 1000, paid_amount: 200, status: 'unpaid', due_date: '2026-01-01' }],
+        total: 1,
+        totalPages: 1,
+      }))
+      fireEvent.click(screen.getByRole('tab', { name: /应收账款/ }))
+      fireEvent.click(await screen.findByLabelText('付款 INV-001'))
+
+      const input = await screen.findByLabelText(/本次付款金额/)
+      fireEvent.change(input, { target: { value: '2000' } })
+      fireEvent.click(screen.getByText('确认付款'))
+      expect(screen.getByRole('alert')).toHaveTextContent('付款金额不能超过未付金额')
+      expect(api.patch).not.toHaveBeenCalled()
+
+      fireEvent.change(input, { target: { value: '300' } })
+      fireEvent.click(screen.getByText('确认付款'))
+      await waitFor(() => {
+        expect(api.patch).toHaveBeenCalledWith('/finance/invoices/inv-1/pay', { amount: 300 })
+      })
     })
   })
 })

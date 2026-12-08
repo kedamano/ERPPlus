@@ -1,0 +1,83 @@
+/* ======== 通用 UI 组件 ======== */
+
+/* 表格脚注（分页） */
+.table-footer { padding: 0 16px 12px; }
+.table-caption { caption-side: top; text-align: left; padding: 12px 16px 0; color: var(--text-muted); font-size: 13px; }
+
+/* 可排序表头 */
+.th-sort {
+  display: inline-flex; align-items: center; gap: 6px;
+  background: none; border: none; padding: 0; margin: 0;
+  font: inherit; color: inherit; cursor: pointer; white-space: nowrap;
+}
+.th-sort:hover { color: var(--primary); }
+.th-sort.active { color: var(--primary); }
+.th-sort-icon { font-size: 11px; opacity: .45; }
+.th-sort.active .th-sort-icon { opacity: 1; }
+
+/* 可点击行 */
+tr.row-clickable { cursor: pointer; }
+
+/* 三态：空 / 错误 */
+.state-block { text-align: center; padding: 48px 24px; color: var(--text-muted); }
+.state-block .icon { font-size: 40px; margin-bottom: 12px; color: var(--border); display: block; }
+.state-block .state-title { font-size: 15px; color: var(--text); font-weight: 500; }
+.state-block .state-hint { font-size: 13px; margin-top: 6px; }
+.state-block .state-action { margin-top: 16px; display: flex; justify-content: center; gap: 8px; }
+
+.error-state .icon { color: var(--danger); opacity: .65; }
+.error-state .state-title { color: var(--danger); }
+
+/* 骨架屏 */
+.table-skeleton { padding: 16px; }
+.skeleton-row { display: flex; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--border); }
+.skeleton-row:last-child { border-bottom: none; }
+.skeleton-cell {
+  flex: 1; height: 14px; border-radius: 4px;
+  background: linear-gradient(90deg, var(--border) 25%, var(--bg) 37%, var(--border) 63%);
+  background-size: 400% 100%;
+  animation: skeleton-shimmer 1.4s ease infinite;
+}
+@keyframes skeleton-shimmer {
+  0% { background-position: 100% 50%; }
+  100% { background-position: 0 50%; }
+}
+
+/* 敏感字段 */
+.field-empty { color: var(--text-muted); }
+.field-value { white-space: nowrap; }
+
+/* ======== 全局提示 ======== */
+.toast-stack {
+  position: fixed; top: 20px; right: 20px; z-index: 2000;
+  display: flex; flex-direction: column; gap: 10px;
+  max-width: min(420px, calc(100vw - 40px));
+}
+.toast {
+  display: flex; align-items: flex-start; gap: 10px;
+  padding: 12px 14px; border-radius: var(--radius);
+  background: var(--card); color: var(--text);
+  border: 1px solid var(--border); border-left: 4px solid var(--primary);
+  box-shadow: var(--shadow-lg); font-size: 14px;
+  animation: toast-in .18s ease-out;
+}
+.toast > i { margin-top: 2px; }
+.toast-success { border-left-color: var(--success); }
+.toast-success > i { color: var(--success); }
+.toast-error { border-left-color: var(--danger); }
+.toast-error > i { color: var(--danger); }
+.toast-warn { border-left-color: var(--warning); }
+.toast-warn > i { color: var(--warning); }
+.toast-info { border-left-color: var(--info); }
+.toast-info > i { color: var(--info); }
+.toast-message { flex: 1; line-height: 1.5; word-break: break-word; }
+.toast-close {
+  background: none; border: none; color: var(--text-muted);
+  cursor: pointer; font-size: 14px; padding: 0 2px; line-height: 1.4;
+}
+.toast-close:hover { color: var(--text); }
+@keyframes toast-in { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: translateY(0); } }
+
+@media (max-width: 640px) {
+  .toast-stack { left: 12px; right: 12px; max-width: none; }
+}

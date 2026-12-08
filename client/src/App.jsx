@@ -1,10 +1,15 @@
 import { Suspense, lazy } from 'react'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
-import { useState, useEffect, createContext, useContext } from 'react'
+import { useState, useEffect, useContext, createContext } from 'react'
 import Layout from './components/Layout'
 import ErrorBoundary from './components/ErrorBoundary'
 import LoginPage from './pages/Login'
+import { ToastContainer } from './components/ui/Toast'
+import { AuthContext } from './context/AuthContext'
 import { hasPermission, hasMenuAccess, parsePermissions } from './utils/permissions'
+
+// 兼容既有引用（页面/测试里从 '@/App' 取 AuthContext）
+export { AuthContext } from './context/AuthContext'
 
 // 路由级代码分割 — 非首屏页面懒加载
 const Dashboard = lazy(() => import('./pages/Dashboard'))
@@ -22,7 +27,6 @@ const Announcements = lazy(() => import('./pages/Announcements'))
 const SystemConfigs = lazy(() => import('./pages/SystemConfigs'))
 const SystemLogs = lazy(() => import('./pages/SystemLogs'))
 
-export const AuthContext = createContext(null)
 export const ThemeContext = createContext(null)
 
 function PrivateRoute({ children }) {
@@ -89,6 +93,7 @@ export default function App() {
   return (
     <ThemeContext.Provider value={{ theme, toggleTheme }}>
       <AuthContext.Provider value={{ user, login, logout }}>
+        <ToastContainer />
         <BrowserRouter>
           <ErrorBoundary>
             <Routes>
