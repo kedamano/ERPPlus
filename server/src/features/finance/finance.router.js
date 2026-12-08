@@ -37,34 +37,35 @@ router.get('/vouchers', (req, res) => {
     const scope = scopeFilter(req, { ownerColumns: 'v.created_by' });
     const total = db.prepare(`SELECT COUNT(*) as cnt FROM vouchers v ${where}${scope.sql}`).get(...params, ...scope.params).cnt;
 
-    // 一次性查询凭证 + 明细（避免 N+1 查询问题）
+    // 先分页取当前页凭证（只 JOIN 用户，不聚合明细），再按当前页 id 批量取明细。
+    // 避免对全表 GROUP BY 聚合后才 LIMIT —— 大量凭证下后者需先聚合全部明细再排序截断。
     const rows = db.prepare(`
-      SELECT v.*, u.full_name as creator_name,
-             COALESCE(json_group_array(
-               json_object(
-                 'id', vi.id,
-                 'account_id', vi.account_id,
-                 'description', vi.description,
-                 'debit', vi.debit,
-                 'credit', vi.credit,
-                 'account_name', a.name,
-                 'account_code', a.code
-               )
-             ), '[]') as items_json
+      SELECT v.*, u.full_name as creator_name
       FROM vouchers v
       LEFT JOIN users u ON v.created_by = u.id
-      LEFT JOIN voucher_items vi ON vi.voucher_id = v.id
-      LEFT JOIN accounts a ON vi.account_id = a.id
       ${where}${scope.sql}
-      GROUP BY v.id
       ORDER BY v.date DESC, v.voucher_no DESC
       LIMIT ? OFFSET ?
     `).all(...params, ...scope.params, limit, offset);
 
-    const result = rows.map(v => ({
-      ...v,
-      items: JSON.parse(v.items_json).filter(item => item.id !== null)
-    }));
+    const itemsByVoucher = new Map();
+    if (rows.length > 0) {
+      const ids = rows.map(v => v.id);
+      const placeholders = ids.map(() => '?').join(',');
+      const itemRows = db.prepare(`
+        SELECT vi.voucher_id, vi.id, vi.account_id, vi.description, vi.debit, vi.credit,
+               a.name as account_name, a.code as account_code
+        FROM voucher_items vi
+        LEFT JOIN accounts a ON vi.account_id = a.id
+        WHERE vi.voucher_id IN (${placeholders})
+      `).all(...ids);
+      for (const { voucher_id, ...item } of itemRows) {
+        if (!itemsByVoucher.has(voucher_id)) itemsByVoucher.set(voucher_id, []);
+        itemsByVoucher.get(voucher_id).push(item);
+      }
+    }
+
+    const result = rows.map(v => ({ ...v, items: itemsByVoucher.get(v.id) || [] }));
 
     res.json(paginate(result, total, page, limit));
   } catch (e) { res.status(500).json({ error: '获取凭证列表失败: ' + e.message }); }

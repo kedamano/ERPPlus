@@ -41,22 +41,29 @@ app.use(cors({
 }));
 const { COMMON } = require('../../services/shared/src/errors');
 
-// 全局 API 速率限制：每 IP 每分钟最多 120 次请求
-app.use('/api/', rateLimit({
-  windowMs: 60 * 1000,
-  max: 120,
-  message: { error: COMMON.RATE_LIMITED.message, code: COMMON.RATE_LIMITED.code },
-  standardHeaders: true,
-  legacyHeaders: false,
-}));
+// 全局 API 速率限制：每 IP 每分钟最多 N 次请求（可经 RATE_LIMIT_MAX 覆盖，便于压测/网关前置限流）
+// 测试环境默认放开（压测需要大量请求），生产环境保持严格的默认值
+const API_RATE_LIMIT_MAX = Number(process.env.RATE_LIMIT_MAX) || (process.env.NODE_ENV === 'test' ? 0 : 120);
+if (API_RATE_LIMIT_MAX > 0) {
+  app.use('/api/', rateLimit({
+    windowMs: 60 * 1000,
+    max: API_RATE_LIMIT_MAX,
+    message: { error: COMMON.RATE_LIMITED.message, code: COMMON.RATE_LIMITED.code },
+    standardHeaders: true,
+    legacyHeaders: false,
+  }));
+}
 // 登录接口更严格限流：每 15 分钟最多 10 次（同时覆盖版本化与别名路径）
-const loginLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 10,
-  message: { error: '登录尝试次数过多，请 15 分钟后再试', code: COMMON.RATE_LIMITED.code },
-});
-app.use('/api/auth/login', loginLimiter);
-app.use('/api/v1/auth/login', loginLimiter);
+// 测试环境同样放开，避免压测登录被拦截
+if (process.env.NODE_ENV !== 'test') {
+  const loginLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 10,
+    message: { error: '登录尝试次数过多，请 15 分钟后再试', code: COMMON.RATE_LIMITED.code },
+  });
+  app.use('/api/auth/login', loginLimiter);
+  app.use('/api/v1/auth/login', loginLimiter);
+}
 app.use(requestLogger);
 app.use(metricsMiddleware);
 app.use(apiLogger());

@@ -110,40 +110,37 @@ router.get('/purchase-orders', paginationValidation, (req, res) => {
 
   const total = db.prepare(`SELECT COUNT(*) as cnt FROM purchase_orders po ${where}`).get(...params).cnt;
   
-  // 一次性查询所有订单和明细（使用 GROUP BY 和 JSON 聚合）
+  // 先分页取当前页订单（只 JOIN 供应商/用户，不聚合明细），再按当前页 id 批量取明细。
+  // 避免对全表 GROUP BY 聚合后才 LIMIT —— 十万级订单下该写法需先聚合全部明细再排序截断。
   const rows = db.prepare(`
-    SELECT 
-      po.*, 
-      s.name as supplier_name, 
-      u.full_name as creator_name,
-      COALESCE(json_group_array(
-        json_object(
-          'id', poi.id,
-          'product_id', poi.product_id,
-          'quantity', poi.quantity,
-          'unit_price', poi.unit_price,
-          'amount', poi.amount,
-          'product_name', p.name,
-          'unit', p.unit
-        )
-      ), '[]') as items_json
+    SELECT po.*, s.name as supplier_name, u.full_name as creator_name
     FROM purchase_orders po
     LEFT JOIN suppliers s ON po.supplier_id = s.id
     LEFT JOIN users u ON po.created_by = u.id
-    LEFT JOIN purchase_order_items poi ON poi.order_id = po.id
-    LEFT JOIN products p ON poi.product_id = p.id
     ${where}
-    GROUP BY po.id
     ORDER BY po.created_at DESC
     LIMIT ? OFFSET ?
   `).all(...params, limit, offset);
-  
-  // 解析 JSON 并过滤掉空项
-  const result = rows.map(o => ({
-    ...o,
-    items: JSON.parse(o.items_json).filter(item => item.id !== null)
-  }));
-  
+
+  const itemsByOrder = new Map();
+  if (rows.length > 0) {
+    const ids = rows.map(o => o.id);
+    const placeholders = ids.map(() => '?').join(',');
+    const itemRows = db.prepare(`
+      SELECT poi.order_id, poi.id, poi.product_id, poi.quantity, poi.unit_price, poi.amount,
+             p.name as product_name, p.unit
+      FROM purchase_order_items poi
+      LEFT JOIN products p ON poi.product_id = p.id
+      WHERE poi.order_id IN (${placeholders})
+    `).all(...ids);
+    for (const { order_id, ...item } of itemRows) {
+      if (!itemsByOrder.has(order_id)) itemsByOrder.set(order_id, []);
+      itemsByOrder.get(order_id).push(item);
+    }
+  }
+
+  const result = rows.map(o => ({ ...o, items: itemsByOrder.get(o.id) || [] }));
+
   res.json(paginate(result, total, page, limit));
 });
 

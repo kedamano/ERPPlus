@@ -80,35 +80,38 @@ router.get('/sales-orders', (req, res) => {
     const total = db.prepare(`SELECT COUNT(*) as cnt FROM sales_orders so LEFT JOIN customers c ON so.customer_id = c.id ${where}${scope.sql}`)
       .get(...params, ...scope.params).cnt;
 
-    // 一次性取订单与明细，避免 N+1
+    // 先分页取当前页订单（只 JOIN 客户/用户，不聚合明细），
+    // 再按当前页订单 id 批量取明细。避免对全表做 GROUP BY 聚合后才 LIMIT —— 十万级
+    // 订单下后者需先把全部订单与其明细聚合完再排序截断，实测 P95 超过 300ms。
     const rows = db.prepare(`
-      SELECT so.*, c.name as customer_name, u.full_name as creator_name,
-             COALESCE(json_group_array(
-               json_object(
-                 'id', soi.id,
-                 'product_id', soi.product_id,
-                 'quantity', soi.quantity,
-                 'unit_price', soi.unit_price,
-                 'amount', soi.amount,
-                 'product_name', p.name,
-                 'unit', p.unit
-               )
-             ), '[]') as items_json
+      SELECT so.*, c.name as customer_name, u.full_name as creator_name
       FROM sales_orders so
       LEFT JOIN customers c ON so.customer_id = c.id
       LEFT JOIN users u ON so.created_by = u.id
-      LEFT JOIN sales_order_items soi ON soi.order_id = so.id
-      LEFT JOIN products p ON soi.product_id = p.id
       ${where}${scope.sql}
-      GROUP BY so.id
       ORDER BY so.created_at DESC
       LIMIT ? OFFSET ?
     `).all(...params, ...scope.params, limit, offset);
 
-    const result = rows.map(o => ({
-      ...o,
-      items: JSON.parse(o.items_json).filter(item => item.id !== null),
-    }));
+    // 批量取当前页订单的明细（一页最多 limit 个订单，IN 列表很小）
+    const itemsByOrder = new Map();
+    if (rows.length > 0) {
+      const ids = rows.map(o => o.id);
+      const placeholders = ids.map(() => '?').join(',');
+      const itemRows = db.prepare(`
+        SELECT soi.order_id, soi.id, soi.product_id, soi.quantity, soi.unit_price, soi.amount,
+               p.name as product_name, p.unit
+        FROM sales_order_items soi
+        LEFT JOIN products p ON soi.product_id = p.id
+        WHERE soi.order_id IN (${placeholders})
+      `).all(...ids);
+      for (const { order_id, ...item } of itemRows) {
+        if (!itemsByOrder.has(order_id)) itemsByOrder.set(order_id, []);
+        itemsByOrder.get(order_id).push(item);
+      }
+    }
+
+    const result = rows.map(o => ({ ...o, items: itemsByOrder.get(o.id) || [] }));
     res.json(paginate(result, total, page, limit));
   } catch (e) { res.status(500).json({ error: '获取销售订单失败: ' + e.message }); }
 });
