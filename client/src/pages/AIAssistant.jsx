@@ -678,14 +678,14 @@ export default function AIAssistant() {
 
   /* 快捷命令 */
   const quickCommands = [
-    { icon: 'fa-solid fa-chart-line', label: '经营分析', prompt: '请综合分析当前企业的经营状况，包括财务、人力、销售和库存各方面', color: '#2563eb' },
-    { icon: 'fa-solid fa-file-invoice-dollar', label: '财务报表', prompt: '请帮我生成一份完整的财务综合概览报表', reportType: 'summary', color: '#2563eb' },
+    { icon: 'fa-solid fa-chart-line', label: '经营分析', prompt: '请综合分析当前企业的经营状况，包括财务、人力、销售和库存各方面', color: 'var(--primary)' },
+    { icon: 'fa-solid fa-file-invoice-dollar', label: '财务报表', prompt: '请帮我生成一份完整的财务综合概览报表', reportType: 'summary', color: 'var(--primary)' },
     { icon: 'fa-solid fa-scale-balanced', label: '资产负债', prompt: '请生成资产负债表，展示企业当前的资产负债状况', reportType: 'balance_sheet', color: '#d97706' },
-    { icon: 'fa-solid fa-money-bill-trend-up', label: '利润分析', prompt: '请生成利润表，分析企业近6个月的收支和利润情况', reportType: 'income_statement', color: '#dc2626' },
+    { icon: 'fa-solid fa-money-bill-trend-up', label: '利润分析', prompt: '请生成利润表，分析企业近6个月的收支和利润情况', reportType: 'income_statement', color: 'var(--danger)' },
     { icon: 'fa-solid fa-users', label: '人力概览', prompt: '请介绍当前公司的人力资源情况，包括员工分布、薪资水平、招聘状态等', color: '#7c3aed' },
     { icon: 'fa-solid fa-warehouse', label: '库存预警', prompt: '请检查当前库存状况，列出所有低于安全库存的产品并给出采购建议', color: '#ea580c' },
     { icon: 'fa-solid fa-handshake', label: '销售分析', prompt: '请分析当前CRM销售漏斗、客户分布和赢单情况，给出销售策略建议', color: '#0891b2' },
-    { icon: 'fa-solid fa-diagram-project', label: '项目进度', prompt: '请汇总当前所有项目的进度、预算使用情况，标注逾期风险项目', color: '#4f46e5' },
+    { icon: 'fa-solid fa-diagram-project', label: '项目进度', prompt: '请汇总当前所有项目的进度、预算使用情况，标注逾期风险项目', color: 'var(--primary)' },
   ]
 
   /* 点击快捷命令 */
@@ -808,7 +808,7 @@ export default function AIAssistant() {
         {/* 速率限制提示 */}
         {rateLimited && (
           <div style={{
-            background: 'linear-gradient(90deg, #fef3c7, #fde68a)',
+            background: 'linear-gradient(90deg, #fffbeb, #fde68a)',
             color: '#92400e',
             padding: '8px 16px',
             fontSize: 13,

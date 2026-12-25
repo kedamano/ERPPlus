@@ -38,6 +38,8 @@ function newIdempotencyKey() {
 api.interceptors.request.use(config => {
   const token = localStorage.getItem('erp_token');
   if (token) config.headers.Authorization = `Bearer ${token}`;
+  const orgId = localStorage.getItem('erp_org_id');
+  if (orgId) config.headers['X-Org-Id'] = orgId;
   const method = (config.method || 'get').toLowerCase();
   if (['post', 'put', 'patch'].includes(method) && !config.headers['Idempotency-Key']) {
     config.headers['Idempotency-Key'] = newIdempotencyKey();
@@ -111,6 +113,8 @@ export function apiFetch(input, init = {}) {
   const headers = new Headers(init.headers ?? undefined);
   const token = localStorage.getItem('erp_token');
   if (token) headers.set('Authorization', `Bearer ${token}`);
+  const orgId = localStorage.getItem('erp_org_id');
+  if (orgId) headers.set('X-Org-Id', orgId);
   return fetch(input, { ...init, headers }).then(res => {
     if (res.status === 401) {
       localStorage.removeItem('erp_token');

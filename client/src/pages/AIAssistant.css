@@ -22,9 +22,9 @@
 
 /* ========== 侧边栏 ========== */
 .ai-sidebar {
-  width: 272px;
-  min-width: 272px;
-  background: #f8fafc;
+  width: 256px;
+  min-width: 256px;
+  background: var(--bg-subtle);
   border-right: 1px solid var(--border);
   display: flex;
   flex-direction: column;
@@ -35,7 +35,7 @@
 }
 
 [data-theme="dark"] .ai-sidebar {
-  background: #1a1f2e;
+  background: var(--bg-subtle);
 }
 
 .ai-sidebar:not(.open) {
@@ -61,12 +61,12 @@
   width: 34px;
   height: 34px;
   border-radius: 10px;
-  background: linear-gradient(135deg, #2563eb, #3b82f6);
+  background: linear-gradient(135deg, #4f46e5, #6366f1);
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.3);
+  box-shadow: 0 2px 8px rgba(79, 70, 229, 0.3);
 }
 
 .ai-sidebar-logo i {
@@ -75,8 +75,8 @@
 }
 
 .ai-sidebar-title {
-  font-size: 16px;
-  font-weight: 700;
+  font-size: 14px;
+  font-weight: 600;
   color: var(--text);
   white-space: nowrap;
 }
@@ -94,22 +94,23 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  padding: 10px 16px;
+  height: 34px;
+  padding: 0 14px;
   background: var(--primary);
   color: white;
   border: none;
-  border-radius: 10px;
-  font-size: 14px;
-  font-weight: 600;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
   cursor: pointer;
   transition: all 0.2s;
-  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.25);
+  box-shadow: 0 2px 8px rgba(79, 70, 229, 0.25);
   white-space: nowrap;
 }
 
 .ai-new-chat-btn:hover {
   background: var(--primary-dark);
-  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.35);
+  box-shadow: 0 4px 12px rgba(79, 70, 229, 0.35);
   transform: translateY(-1px);
 }
 
@@ -213,22 +214,22 @@
 }
 
 .ai-sidebar-item:hover {
-  background: rgba(37, 99, 235, 0.08);
+  background: rgba(79, 70, 229, 0.08);
   color: var(--text);
 }
 
 .ai-sidebar-item.active {
-  background: rgba(37, 99, 235, 0.12);
+  background: rgba(79, 70, 229, 0.12);
   color: var(--primary);
   font-weight: 500;
 }
 
 [data-theme="dark"] .ai-sidebar-item:hover {
-  background: rgba(59, 130, 246, 0.1);
+  background: rgba(99, 102, 241, 0.1);
 }
 
 [data-theme="dark"] .ai-sidebar-item.active {
-  background: rgba(59, 130, 246, 0.15);
+  background: rgba(99, 102, 241, 0.15);
 }
 
 .ai-sidebar-item i:first-child {
@@ -327,7 +328,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 10px 20px;
+  padding: 8px 16px;
   border-bottom: 1px solid var(--border);
   background: var(--card);
   min-height: 50px;
@@ -347,8 +348,8 @@
 }
 
 .ai-topbar-icon {
-  width: 34px;
-  height: 34px;
+  width: 32px;
+  height: 32px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -485,7 +486,7 @@
   align-items: center;
   justify-content: center;
   margin-bottom: 24px;
-  box-shadow: 0 12px 40px rgba(37, 99, 235, 0.25);
+  box-shadow: 0 12px 40px rgba(79, 70, 229, 0.25);
 }
 
 .ai-welcome-icon i {
@@ -530,7 +531,7 @@
 
 .ai-quick-cmd:hover {
   border-color: var(--primary);
-  box-shadow: 0 4px 16px rgba(37, 99, 235, 0.12);
+  box-shadow: 0 4px 16px rgba(79, 70, 229, 0.12);
   transform: translateY(-2px);
 }
 
@@ -694,15 +695,15 @@
 .ai-msg-markdown strong { color: var(--primary-dark); }
 
 .md-pre {
-  background: #1e293b;
-  color: #e2e8f0;
+  background: #18181b;
+  color: #e4e4e7;
   border-radius: 10px;
   margin: 10px 0;
   overflow: hidden;
   font-size: 13px;
 }
 
-[data-theme="dark"] .md-pre { background: #0f172a; }
+[data-theme="dark"] .md-pre { background: #18181b; }
 
 .md-pre-header {
   display: flex;
@@ -711,20 +712,20 @@
   padding: 8px 14px;
   background: rgba(255,255,255,0.06);
   font-size: 12px;
-  color: #94a3b8;
+  color: #a1a1aa;
 }
 
 .md-pre-header button {
   background: none;
   border: none;
-  color: #94a3b8;
+  color: #a1a1aa;
   cursor: pointer;
   padding: 2px 6px;
   border-radius: 4px;
   transition: all 0.15s;
 }
 
-.md-pre-header button:hover { background: rgba(255,255,255,0.1); color: #e2e8f0; }
+.md-pre-header button:hover { background: rgba(255,255,255,0.1); color: #e4e4e7; }
 
 .md-pre code {
   display: block;
@@ -745,8 +746,8 @@
 }
 
 [data-theme="dark"] .md-inline {
-  background: rgba(59, 130, 246, 0.15);
-  color: #93c5fd;
+  background: rgba(99, 102, 241, 0.15);
+  color: #a5b4fc;
 }
 
 /* ========== 待上传文件 ========== */
@@ -838,7 +839,7 @@
 
 .ai-input-box:focus-within {
   border-color: var(--primary);
-  box-shadow: 0 2px 16px rgba(37, 99, 235, 0.12);
+  box-shadow: 0 2px 16px rgba(79, 70, 229, 0.12);
 }
 
 .ai-input-btn {
@@ -925,7 +926,7 @@
   align-items: center;
   gap: 5px;
   padding: 3px 10px;
-  background: rgba(37, 99, 235, 0.1);
+  background: rgba(79, 70, 229, 0.1);
   color: var(--primary);
   border-radius: 20px;
   font-size: 11px;
@@ -939,7 +940,7 @@
 }
 
 [data-theme="dark"] .ai-data-badge {
-  background: rgba(59, 130, 246, 0.12);
+  background: rgba(99, 102, 241, 0.12);
 }
 
 /* ========== 财务报表卡片 ========== */
@@ -1007,7 +1008,7 @@
 }
 
 .ai-report-table tr.highlight {
-  background: rgba(37, 99, 235, 0.06);
+  background: rgba(79, 70, 229, 0.06);
 }
 
 .ai-report-table tr.highlight td {
@@ -1016,7 +1017,7 @@
 }
 
 [data-theme="dark"] .ai-report-table tr.highlight {
-  background: rgba(59, 130, 246, 0.08);
+  background: rgba(99, 102, 241, 0.08);
 }
 
 .ai-report-table td {
@@ -1105,13 +1106,13 @@
   font-weight: 600;
   cursor: pointer;
   transition: all 0.2s;
-  box-shadow: 0 2px 10px rgba(37, 99, 235, 0.3);
+  box-shadow: 0 2px 10px rgba(79, 70, 229, 0.3);
 }
 
 .ai-report-trigger button:hover {
   background: var(--primary-dark);
   transform: translateY(-1px);
-  box-shadow: 0 4px 14px rgba(37, 99, 235, 0.4);
+  box-shadow: 0 4px 14px rgba(79, 70, 229, 0.4);
 }
 
 .ai-report-loading {
@@ -1155,9 +1156,9 @@
   border-radius: 3px;
 }
 
-.legend-income i { background: #2563eb; }
+.legend-income i { background: #4f46e5; }
 .legend-expense i { background: #ef4444; }
-.legend-profit i { background: #2563eb; }
+.legend-profit i { background: #4f46e5; }
 
 .ai-bar-row {
   display: flex;
@@ -1187,7 +1188,7 @@
 
 .ai-bar-item {
   flex: 1;
-  background: #2563eb;
+  background: #4f46e5;
   border-radius: 4px 4px 0 0;
   min-height: 2px;
   position: relative;
@@ -1196,7 +1197,7 @@
 }
 
 .ai-bar-item.expense { background: #ef4444; }
-.ai-bar-item.profit { background: #2563eb; }
+.ai-bar-item.profit { background: #4f46e5; }
 .ai-bar-item.negative { background: #f97316; }
 
 .ai-bar-item:hover {
@@ -1256,7 +1257,7 @@
 
 .ai-quick-cmd:hover {
   border-color: var(--primary);
-  box-shadow: 0 4px 20px rgba(37, 99, 235, 0.12);
+  box-shadow: 0 4px 20px rgba(79, 70, 229, 0.12);
   transform: translateY(-3px);
 }
 

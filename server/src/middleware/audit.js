@@ -33,7 +33,7 @@ function auditLog(module, action, options = {}) {
           
           db.prepare(`
             INSERT INTO audit_logs (id, user_id, action, module, target_id, detail, ip, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, datetime('now'))
+            VALUES (?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%d %H:%M:%f', 'now'))
           `).run(
             uuidv4(),
             req.user?.id || null,
@@ -81,7 +81,7 @@ function logAudit(userId, action, module, targetId, detail, ip) {
     const db = getDb();
     db.prepare(`
       INSERT INTO audit_logs (id, user_id, action, module, target_id, detail, ip, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, datetime('now'))
+      VALUES (?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%d %H:%M:%f', 'now'))
     `).run(uuidv4(), userId, action, module, targetId, detail ? JSON.stringify(detail) : null, ip);
   } catch (e) {
     console.error('Manual audit log failed:', e.message);

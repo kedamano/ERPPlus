@@ -134,6 +134,16 @@ const IMPORT = {
   FILE_TOO_LARGE: new AppError(1009000011, '文件超过 20MB 上限，请拆分后再导入', 400),
 }
 
+// ========== 单据 OCR 1-010-000-000 ==========
+const OCR = {
+  NOT_CONFIGURED: new AppError(1010000001, '未配置 GLM_API_KEY，无法使用单据识别', 503),
+  INVALID_IMAGE: new AppError(1010000002, '请上传 PNG / JPEG / WebP 格式的单据图片', 400),
+  IMAGE_TOO_LARGE: new AppError(1010000003, '图片大小不能超过 8MB', 400),
+  RECOGNITION_FAILED: new AppError(1010000004, '单据识别失败，请稍后重试或手动填写', 502),
+  RECOGNITION_TIMEOUT: new AppError(1010000005, '单据识别超时，请稍后重试', 504),
+  INVALID_DOC_TYPE: new AppError(1010000006, '不支持的单据类型', 400),
+}
+
 module.exports = {
   AppError,
   COMMON,
@@ -145,4 +155,5 @@ module.exports = {
   FINANCE,
   PROJECT,
   IMPORT,
+  OCR,
 }

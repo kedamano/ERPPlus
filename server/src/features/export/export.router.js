@@ -10,13 +10,15 @@ const { authenticate, requirePermission } = require('../../middleware/auth');
 const { applyFieldMask } = require('../../../../services/shared/src/middleware/authz');
 const { scopeFilter } = require('../../utils/scope');
 const { sendCsv } = require('../../utils/csvExport');
+const { orgContext } = require('../../middleware/org');
+const { currentOrgId } = require('../../utils/org');
 
 function createExportRouter() {
   const express = require('express');
   const router = express.Router();
 
-  // 全部导出接口都要求登录
-  router.use(authenticate);
+  // 全部导出接口都要求登录，并按当前组织隔离
+  router.use(authenticate, orgContext);
 
   // 导出资源 -> 模块权限映射（新增导出端点必须在此登记）
   const RESOURCE_PERMISSION = {
@@ -43,7 +45,7 @@ function createExportRouter() {
   router.get('/customers.csv', (req, res) => {
     try {
       const db = getDb();
-      const scope = scopeFilter(req, { ownerColumns: 'owner_id' });
+      const scope = scopeFilter(req, { ownerColumns: 'owner_id', orgColumn: 'org_id' });
       const list = db.prepare(`SELECT * FROM customers WHERE 1=1${scope.sql} ORDER BY created_at DESC`).all(...scope.params);
       sendCsv(res, '客户列表.csv', list, [
         { key: 'name', label: '客户名称' },
@@ -64,7 +66,7 @@ function createExportRouter() {
   router.get('/sales_leads.csv', (req, res) => {
     try {
       const db = getDb();
-      const scope = scopeFilter(req, { ownerColumns: 'sl.owner_id' });
+      const scope = scopeFilter(req, { ownerColumns: 'sl.owner_id', orgColumn: 'sl.org_id' });
       const list = db.prepare(`SELECT sl.*, c.name as customer_name FROM sales_leads sl LEFT JOIN customers c ON sl.customer_id = c.id WHERE 1=1${scope.sql} ORDER BY sl.created_at DESC`).all(...scope.params);
       sendCsv(res, '销售线索列表.csv', list, [
         { key: 'title', label: '线索名称' },
@@ -83,7 +85,7 @@ function createExportRouter() {
   router.get('/products.csv', (req, res) => {
     try {
       const db = getDb();
-      const list = db.prepare('SELECT p.*, s.name as supplier_name FROM products p LEFT JOIN suppliers s ON p.supplier_id = s.id ORDER BY p.created_at DESC').all();
+      const list = db.prepare('SELECT p.*, s.name as supplier_name FROM products p LEFT JOIN suppliers s ON p.supplier_id = s.id WHERE p.org_id = ? ORDER BY p.created_at DESC').all(currentOrgId(req));
       sendCsv(res, '产品列表.csv', list, [
         { key: 'code', label: '产品编码' },
         { key: 'name', label: '产品名称' },
@@ -103,7 +105,7 @@ function createExportRouter() {
   router.get('/suppliers.csv', (req, res) => {
     try {
       const db = getDb();
-      const list = db.prepare('SELECT * FROM suppliers ORDER BY created_at DESC').all();
+      const list = db.prepare('SELECT * FROM suppliers WHERE org_id = ? ORDER BY created_at DESC').all(currentOrgId(req));
       sendCsv(res, '供应商列表.csv', list, [
         { key: 'name', label: '供应商名称' },
         { key: 'contact_person', label: '联系人' },
@@ -121,7 +123,7 @@ function createExportRouter() {
   router.get('/vouchers.csv', (req, res) => {
     try {
       const db = getDb();
-      const scope = scopeFilter(req, { ownerColumns: 'v.created_by' });
+      const scope = scopeFilter(req, { ownerColumns: 'v.created_by', orgColumn: 'v.org_id' });
       const list = db.prepare(`SELECT v.*, u.full_name as creator_name FROM vouchers v LEFT JOIN users u ON v.created_by = u.id WHERE 1=1${scope.sql} ORDER BY v.date DESC`).all(...scope.params);
       sendCsv(res, '凭证列表.csv', list, [
         { key: 'voucher_no', label: '凭证号' },
@@ -141,7 +143,7 @@ function createExportRouter() {
   router.get('/invoices.csv', (req, res) => {
     try {
       const db = getDb();
-      const scope = scopeFilter(req, { ownerColumns: 'i.created_by' });
+      const scope = scopeFilter(req, { ownerColumns: 'i.created_by', orgColumn: 'i.org_id' });
       const list = db.prepare(`
         SELECT i.*,
           CASE WHEN i.type = 'sales' THEN c.name ELSE s.name END as counterparty_name
@@ -197,7 +199,7 @@ function createExportRouter() {
   router.get('/projects.csv', (req, res) => {
     try {
       const db = getDb();
-      const scope = scopeFilter(req, { ownerColumns: 'p.manager_id' });
+      const scope = scopeFilter(req, { ownerColumns: 'p.manager_id', orgColumn: 'p.org_id' });
       const list = db.prepare(`
         SELECT p.*, c.name as customer_name, u.full_name as manager_name
         FROM projects p
@@ -232,9 +234,9 @@ function createExportRouter() {
         FROM tasks t
         LEFT JOIN projects p ON t.project_id = p.id
         LEFT JOIN users u ON t.assignee_id = u.id
-        WHERE 1=1${scope.sql}
+        WHERE p.org_id = ?${scope.sql}
         ORDER BY t.created_at DESC
-      `).all(...scope.params);
+      `).all(currentOrgId(req), ...scope.params);
       sendCsv(res, '任务列表.csv', list, [
         { key: 'title', label: '任务名称' },
         { key: 'project_name', label: '所属项目' },

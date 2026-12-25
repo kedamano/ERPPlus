@@ -24,6 +24,11 @@ const { createSystemRouter } = require('./features/system/system.router');
 const { createExportRouter } = require('./features/export/export.router');
 const { createImportRouter } = require('./features/import/import.router');
 const { createWebhookRouter } = require('./features/webhooks/webhooks.router');
+const { createInsightsRouter } = require('./features/insights/insights.router');
+const { createOcrRouter } = require('./features/ocr/ocr.router');
+const { createSearchRouter } = require('./features/search/search.router');
+const organizationsRouter = require('./features/organizations/organizations.router');
+const currenciesRouter = require('./features/currencies/currencies.router');
 const { startWebhookDispatcher } = require('./utils/webhookDispatcher');
 const { metricsMiddleware, metricsEndpoint } = require('./middleware/metrics');
 
@@ -72,17 +77,9 @@ app.use(express.urlencoded({ extended: true }));
 app.use('/uploads', express.static(path.join(__dirname, '../uploads')));
 
 // 生产模式托管前端静态文件（Docker 单容器部署前提）
+const clientDist = path.join(__dirname, '../../client/dist');
 if (process.env.NODE_ENV === 'production') {
-  const clientDist = path.join(__dirname, '../../client/dist');
   app.use(express.static(clientDist));
-  // SPA 回退：非 API 请求返回 index.html
-  app.use((req, res, next) => {
-    if (!req.path.startsWith('/api') && !req.path.startsWith('/uploads')) {
-      res.sendFile(path.join(clientDist, 'index.html'));
-    } else {
-      next();
-    }
-  });
 }
 
 app.get('/health', (req, res) => res.json({ status: 'ok', time: new Date().toISOString() }));
@@ -119,10 +116,26 @@ const API_ROUTERS = [
   ['/export', createExportRouter()],
   ['/import', createImportRouter()],
   ['/webhooks', createWebhookRouter()],
+  ['/insights', createInsightsRouter()],
+  ['/ocr', createOcrRouter()],
+  ['/search', createSearchRouter()],
+  ['/organizations', organizationsRouter],
+  ['/currencies', currenciesRouter],
 ];
 for (const [prefix, router] of API_ROUTERS) {
   app.use(`/api/v1${prefix}`, router);
   app.use(`/api${prefix}`, router);
+}
+
+// SPA 回退：生产模式下非 API/静态资源请求返回 index.html。
+// 必须放在 /health、/metrics 与 API 路由之后，否则这些端点会被 index.html 覆盖。
+if (process.env.NODE_ENV === 'production') {
+  app.use((req, res, next) => {
+    if (req.method !== 'GET') return next();
+    if (req.path.startsWith('/api') || req.path.startsWith('/uploads') || req.path.startsWith('/api-docs')) return next();
+    if (req.path === '/health' || req.path === '/metrics') return next();
+    res.sendFile(path.join(clientDist, 'index.html'));
+  });
 }
 
 app.use(errorLogger);

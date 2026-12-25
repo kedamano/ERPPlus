@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import api from '../utils/api'
 import Pagination from '../components/Pagination'
+import './SharedPages.css'
 
 const STATUS_MAP = { planning: ['规划中', 'badge-warning'], in_progress: ['进行中', 'badge-primary'], completed: ['已完成', 'badge-success'], on_hold: ['暂停', 'badge-secondary'], cancelled: ['已取消', 'badge-danger'] }
 const PRIORITY_MAP = { high: ['高', 'badge-danger'], medium: ['中', 'badge-warning'], low: ['低', 'badge-secondary'] }
@@ -120,18 +121,16 @@ export default function ProjectsPage() {
       </div>
 
       <div className="stats-grid" style={{ gridTemplateColumns: 'repeat(4,1fr)' }}>
-        <div className="stat-card"><div className="stat-icon" style={{ background: '#dbeafe', color:'#2563eb' }}><i className="fa-solid fa-diagram-project"/></div><div className="stat-content"><div className="stat-value">{stats.total}</div><div className="stat-label">项目总数</div></div></div>
-        <div className="stat-card"><div className="stat-icon" style={{ background: '#dbeafe', color:'#2563eb' }}><i className="fa-solid fa-rocket"/></div><div className="stat-content"><div className="stat-value">{stats.inProgress}</div><div className="stat-label">进行中</div></div></div>
-        <div className="stat-card"><div className="stat-icon" style={{ background: '#fef3c7', color:'#b45309' }}><i className="fa-solid fa-sack-dollar"/></div><div className="stat-content"><div className="stat-value">¥{((stats.totalBudget || 0) / 10000).toFixed(0)}万</div><div className="stat-label">总预算</div></div></div>
-        <div className="stat-card"><div className="stat-icon" style={{ background: '#fee2e2', color:'#b91c1c' }}><i className="fa-solid fa-clock"/></div><div className="stat-content"><div className="stat-value" style={{ color: stats.overdueProjects > 0 ? 'var(--danger)' : 'inherit' }}>{stats.overdueProjects}</div><div className="stat-label">逾期项目</div></div></div>
+        <div className="stat-card"><div className="stat-icon" style={{ background: 'var(--primary-light)', color: 'var(--primary)' }}><i className="fa-solid fa-diagram-project"/></div><div className="stat-content"><div className="stat-value">{stats.total}</div><div className="stat-label">项目总数</div></div></div>
+        <div className="stat-card"><div className="stat-icon" style={{ background: 'var(--primary-light)', color: 'var(--primary)' }}><i className="fa-solid fa-rocket"/></div><div className="stat-content"><div className="stat-value">{stats.inProgress}</div><div className="stat-label">进行中</div></div></div>
+        <div className="stat-card"><div className="stat-icon" style={{ background: 'var(--warning-soft)', color: 'var(--warning)' }}><i className="fa-solid fa-sack-dollar"/></div><div className="stat-content"><div className="stat-value">¥{((stats.totalBudget || 0) / 10000).toFixed(0)}万</div><div className="stat-label">总预算</div></div></div>
+        <div className="stat-card"><div className="stat-icon" style={{ background: 'var(--danger-soft)', color: 'var(--danger)' }}><i className="fa-solid fa-clock"/></div><div className="stat-content"><div className="stat-value" style={{ color: stats.overdueProjects > 0 ? 'var(--danger)' : 'inherit' }}>{stats.overdueProjects}</div><div className="stat-label">逾期项目</div></div></div>
       </div>
 
-      <div style={{ display: 'flex', gap: 4, marginBottom: 20, borderBottom: '1px solid var(--border)' }}>
+      <div className="tabs" role="tablist">
         {tabs.map(t => (
-          <button key={t.id} onClick={() => setTab(t.id)}
-            style={{ padding: '10px 16px', background: 'none', border: 'none', fontSize: 14, fontWeight: tab === t.id ? 600 : 400,
-              color: tab === t.id ? 'var(--primary)' : 'var(--text-muted)', borderBottom: tab === t.id ? '2px solid var(--primary)' : '2px solid transparent',
-              cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6 }}>
+          <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}
+            className={`tab ${tab === t.id ? 'active' : ''}`}>
             <i className={t.icon}/>{t.label}
           </button>
         ))}
@@ -145,49 +144,47 @@ export default function ProjectsPage() {
           </div>
           {loading ? <div className="loading"><div className="spinner" /></div> : (
             <>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))', gap: 16 }}>
+            <div className="project-grid">
               {projects.map(p => (
-                <div key={p.id} className="card" style={{ cursor: 'pointer', transition: 'box-shadow .15s' }}
-                  onMouseEnter={e => e.currentTarget.style.boxShadow = 'var(--shadow-md)'}
-                  onMouseLeave={e => e.currentTarget.style.boxShadow = 'var(--shadow)'}>
+                <div key={p.id} className="card project-card">
                   <div className="card-header">
-                    <div>
-                      <div style={{ fontWeight: 600, fontSize: 15 }}>{p.name}</div>
-                      <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>{p.code}</div>
+                    <div style={{ minWidth: 0 }}>
+                      <div className="project-name">{p.name}</div>
+                      <div className="project-code">{p.code}</div>
                     </div>
-                    <div style={{ display: 'flex', gap: 6, flexDirection: 'column', alignItems: 'flex-end' }}>
+                    <div className="project-badges">
                       <span className={`badge ${STATUS_MAP[p.status]?.[1] || 'badge-secondary'}`}>{STATUS_MAP[p.status]?.[0] || p.status}</span>
                       <span className={`badge ${PRIORITY_MAP[p.priority]?.[1] || 'badge-secondary'}`}>{PRIORITY_MAP[p.priority]?.[0] || p.priority}优先</span>
                     </div>
                   </div>
                   <div className="card-body">
-                    <div style={{ marginBottom: 12 }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6, fontSize: 13 }}>
+                    <div style={{ marginBottom: 14 }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6, fontSize: 12.5 }}>
                         <span style={{ color: 'var(--text-muted)' }}>项目进度</span>
-                        <span style={{ fontWeight: 600 }}>{p.progress}%</span>
+                        <span style={{ fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{p.progress}%</span>
                       </div>
                       <div className="progress-bar">
                         <div className="progress-fill" style={{ width: `${p.progress}%`, background: p.progress >= 80 ? 'var(--success)' : p.progress >= 40 ? 'var(--primary)' : 'var(--warning)' }} />
                       </div>
                     </div>
 
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, fontSize: 13, marginBottom: 12 }}>
-                      <div><span style={{ color: 'var(--text-muted)' }}>负责人：</span>{p.manager_name}</div>
-                      <div><span style={{ color: 'var(--text-muted)' }}>客户：</span>{p.customer_name || '内部项目'}</div>
-                      <div><span style={{ color: 'var(--text-muted)' }}>预算：</span>¥{(p.budget / 10000).toFixed(0)}万</div>
-                      <div><span style={{ color: 'var(--text-muted)' }}>实耗：</span>¥{(p.actual_cost / 10000).toFixed(0)}万</div>
-                      <div><span style={{ color: 'var(--text-muted)' }}>开始：</span>{p.start_date}</div>
-                      <div><span style={{ color: 'var(--text-muted)' }}>截止：</span><span style={{ color: p.end_date < new Date().toISOString().slice(0,10) && p.status !== 'completed' ? 'var(--danger)' : 'inherit' }}>{p.end_date}</span></div>
+                    <div className="project-meta-grid">
+                      <div className="project-meta-item"><span>负责人</span><strong>{p.manager_name || '-'}</strong></div>
+                      <div className="project-meta-item"><span>客户</span><strong>{p.customer_name || '内部项目'}</strong></div>
+                      <div className="project-meta-item"><span>预算</span><strong>¥{(p.budget / 10000).toFixed(0)}万</strong></div>
+                      <div className="project-meta-item"><span>实耗</span><strong>¥{(p.actual_cost / 10000).toFixed(0)}万</strong></div>
+                      <div className="project-meta-item"><span>开始</span><strong>{p.start_date}</strong></div>
+                      <div className="project-meta-item"><span>截止</span><strong style={{ color: p.end_date < new Date().toISOString().slice(0,10) && p.status !== 'completed' ? 'var(--danger)' : 'inherit' }}>{p.end_date}</strong></div>
                     </div>
 
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                      <span style={{ fontSize: 13, color: 'var(--text-muted)' }}>
-                        任务：{p.done_count}/{p.task_count}
+                    <div className="project-footer">
+                      <span className="project-task-count">
+                        <i className="fa-solid fa-list-check" /> 任务 {p.done_count}/{p.task_count}
                       </span>
-                      <div style={{ display: 'flex', gap: 8 }}>
+                      <div className="table-actions">
                         <button className="btn btn-secondary btn-sm" onClick={() => openModal('project', p)}>编辑</button>
                         <button className="btn btn-primary btn-sm" onClick={() => selectProject(p)}>查看任务</button>
-                        <button className="btn btn-sm" style={{ background: '#fee2e2', color: '#ef4444', border: 'none' }} onClick={(e) => { e.stopPropagation(); deleteProject(p.id) }} title="删除项目"><i className="fa-solid fa-trash-can"/></button>
+                        <button className="btn btn-sm btn-danger-ghost" onClick={(e) => { e.stopPropagation(); deleteProject(p.id) }} title="删除项目" aria-label="删除项目"><i className="fa-solid fa-trash-can"/></button>
                       </div>
                     </div>
                   </div>
@@ -240,7 +237,7 @@ export default function ProjectsPage() {
                         <div style={{ marginTop: 8, display: 'flex', gap: 6 }} onClick={e => e.stopPropagation()}>
                           {status === 'todo' && <button className="btn btn-secondary btn-sm" style={{ fontSize: 11 }} onClick={() => updateTaskStatus(task, 'in_progress')}>开始</button>}
                           {status === 'in_progress' && <button className="btn btn-success btn-sm" style={{ fontSize: 11 }} onClick={() => updateTaskStatus(task, 'done')}>完成</button>}
-                          <button className="btn btn-sm" style={{ fontSize: 11, background: '#fee2e2', color: '#ef4444', border: 'none' }} onClick={() => deleteTask(task.id)}><i className="fa-solid fa-trash-can"/></button>
+                          <button className="btn btn-sm" style={{ fontSize: 11, background: 'var(--danger-soft)', color: 'var(--danger)', border: 'none' }} onClick={() => deleteTask(task.id)}><i className="fa-solid fa-trash-can"/></button>
                         </div>
                       )}
                     </div>
@@ -262,9 +259,9 @@ export default function ProjectsPage() {
               <div className="card-header"><h3>项目状态分布</h3></div>
               <div className="card-body">
                 {[
-                  { status: 'planning', count: stats.planning, color: '#f59e0b' },
-                  { status: 'in_progress', count: stats.inProgress, color: '#2563eb' },
-                  { status: 'completed', count: stats.completed, color: '#16a34a' },
+                  { status: 'planning', count: stats.planning, color: 'var(--warning)' },
+                  { status: 'in_progress', count: stats.inProgress, color: 'var(--primary)' },
+                  { status: 'completed', count: stats.completed, color: 'var(--success)' },
                 ].map(item => (
                   <div key={item.status} style={{ marginBottom: 16 }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4, fontSize: 14 }}>
@@ -283,7 +280,7 @@ export default function ProjectsPage() {
               <div className="card-header"><h3>任务完成情况</h3></div>
               <div className="card-body">
                 {(stats.taskStats || []).map(ts => {
-                  const sMap = { todo: ['待开始', '#94a3b8'], in_progress: ['进行中', '#2563eb'], done: ['已完成', '#16a34a'] }
+                  const sMap = { todo: ['待开始', '#a1a1aa'], in_progress: ['进行中', '#4f46e5'], done: ['已完成', '#16a34a'] }
                   return (
                     <div key={ts.status} style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 12 }}>
                       <div style={{ width: 8, height: 8, borderRadius: '50%', background: sMap[ts.status]?.[1], flexShrink: 0 }} />

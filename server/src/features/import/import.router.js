@@ -14,6 +14,8 @@ const multer = require('multer');
 const { authenticate, requirePermission } = require('../../middleware/auth');
 const { logAudit } = require('../../middleware/audit');
 const { getDb } = require('../../database/db');
+const { orgContext } = require('../../middleware/org');
+const { currentOrgId } = require('../../utils/org');
 const { AppError, IMPORT } = require('../../../../services/shared/src/errors');
 const svc = require('./import.service');
 
@@ -72,7 +74,7 @@ function uploadSingle(field) {
 
 function createImportRouter() {
   const router = express.Router();
-  router.use(authenticate);
+  router.use(authenticate, orgContext);
 
   // ---- 模板下载 ----
   router.get('/:entity/template', entityPermission, (req, res) => {
@@ -115,7 +117,7 @@ function createImportRouter() {
     }
 
     const db = getDb();
-    const analyzed = svc.analyzeRows(db, spec, parsed.headers, parsed.rows, strategy, req.user);
+    const analyzed = svc.analyzeRows(db, spec, parsed.headers, parsed.rows, strategy, req.user, currentOrgId(req));
     if (analyzed.error) {
       return res.status(400).json({
         ...IMPORT.MISSING_COLUMNS.toJSON(),
@@ -155,6 +157,7 @@ function createImportRouter() {
 
     const strategy = req.body?.strategy === 'update' ? 'update' : 'skip';
     const db = getDb();
+    const orgId = currentOrgId(req);
 
     // 逐行重建：只取属于本实体的列，忽略客户端塞进来的额外字段，
     // 并且不信任客户端的 action / existingId —— 预览与提交之间数据可能已变
@@ -164,13 +167,17 @@ function createImportRouter() {
       if (Array.isArray(row.errors) && row.errors.length > 0) continue;  // 预览已判错的行不写
       const data = {};
       for (const col of spec.columns) data[col.key] = row.data?.[col.key];
-      if (spec.validate(db, data).length > 0) continue;                  // 服务端再审一遍
+      if (spec.validate(db, data, orgId).length > 0) continue;            // 服务端再审一遍
 
       const key = String(data[spec.dedupeKey] ?? '').trim();
-      const existing = key ? db.prepare(`SELECT id FROM ${spec.table} WHERE ${spec.dedupeKey} = ?`).get(key) : null;
+      const existing = key
+        ? (spec.orgScoped
+          ? db.prepare(`SELECT id FROM ${spec.table} WHERE ${spec.dedupeKey} = ? AND org_id = ?`).get(key, orgId)
+          : db.prepare(`SELECT id FROM ${spec.table} WHERE ${spec.dedupeKey} = ?`).get(key))
+        : null;
       cleaned.push({
         rowNo: row.rowNo,
-        data: spec.normalize(db, data),
+        data: spec.normalize(db, data, orgId),
         errors: [],
         action: existing ? (strategy === 'update' ? 'update' : 'skip') : 'create',
         existingId: existing?.id || null,
@@ -179,7 +186,7 @@ function createImportRouter() {
 
     if (cleaned.length === 0) return res.status(IMPORT.NO_VALID_ROWS.status).json(IMPORT.NO_VALID_ROWS.toJSON());
 
-    const { created, updated, skipped } = svc.importRows(db, spec, cleaned, req.user);
+    const { created, updated, skipped } = svc.importRows(db, spec, cleaned, req.user, orgId);
 
     // 用 logAudit 而非 auditLog 中间件：中间件会把整个请求体（可能上千行）写进 detail
     logAudit(req.user?.id, 'batch_import_commit', 'import', spec.key, {

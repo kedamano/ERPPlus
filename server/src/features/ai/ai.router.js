@@ -228,6 +228,17 @@ function createAIRouter() {
   });
 
   /**
+   * GET /api/ai/status - AI 服务可用状态（前端据此决定是否展示在线对话）
+   */
+  router.get('/status', authenticate, (req, res) => {
+    res.json({
+      configured: !!process.env.GLM_API_KEY,
+      provider: '智谱 GLM',
+      defaultModel: process.env.GLM_MODEL || 'glm-4-flash',
+    });
+  });
+
+  /**
    * GET /api/ai/models - 获取可用模型列表
    */
   router.get('/models', authenticate, (req, res) => {

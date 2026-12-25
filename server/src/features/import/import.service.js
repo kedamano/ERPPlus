@@ -83,13 +83,15 @@ const DEDUPE_LABEL = { code: '产品编码', employee_no: '工号', name: '名�
  * supplier_name / department_name 这类"名称 → id"的关联字段在往返中会丢失。
  * 归一化统一在落库前做一次。
  */
-function analyzeRows(db, spec, headers, rows, strategy, actor) {
+function analyzeRows(db, spec, headers, rows, strategy, actor, orgId = 'org-hq') {
   const { mapping, missing } = mapColumns(spec, headers);
   if (missing.length > 0) return { error: 'MISSING_COLUMNS', missing };
 
   const result = [];
   const seenKeys = new Set();   // 文件内部重复
-  const existingStmt = db.prepare(`SELECT id FROM ${spec.table} WHERE ${spec.dedupeKey} = ?`);
+  const existingStmt = spec.orgScoped
+    ? db.prepare(`SELECT id FROM ${spec.table} WHERE ${spec.dedupeKey} = ? AND org_id = ?`)
+    : db.prepare(`SELECT id FROM ${spec.table} WHERE ${spec.dedupeKey} = ?`);
 
   for (const { rowNo, values } of rows) {
     const raw = {};
@@ -98,7 +100,7 @@ function analyzeRows(db, spec, headers, rows, strategy, actor) {
       raw[col.key] = idx === undefined ? '' : (values[idx] ?? '');
     }
 
-    const errors = spec.validate(db, raw);
+    const errors = spec.validate(db, raw, orgId);
     const dedupeValue = String(raw[spec.dedupeKey] ?? '').trim();
 
     // 文件内部重复：同一批里出现两次同样的业务键，后一条会覆盖前一条，
@@ -111,7 +113,7 @@ function analyzeRows(db, spec, headers, rows, strategy, actor) {
     let action = 'create';
     let existingId = null;
     if (errors.length === 0 && dedupeValue) {
-      const existing = existingStmt.get(dedupeValue);
+      const existing = spec.orgScoped ? existingStmt.get(dedupeValue, orgId) : existingStmt.get(dedupeValue);
       if (existing) {
         existingId = existing.id;
         action = strategy === 'update' ? 'update' : 'skip';
@@ -127,7 +129,7 @@ function analyzeRows(db, spec, headers, rows, strategy, actor) {
  * 真正写入。整批放在一个事务里：要么全成，要么全不成，
  * 避免"导了一半失败"留下难以核对的数据。
  */
-function importRows(db, spec, rows, actor) {
+function importRows(db, spec, rows, actor, orgId = 'org-hq') {
   const created = [];
   const updated = [];
   const skipped = [];
@@ -141,18 +143,20 @@ function importRows(db, spec, rows, actor) {
       if (row.action === 'skip') { skipped.push({ rowNo: row.rowNo, key }); continue; }
 
       if (row.action === 'update' && row.existingId) {
-        spec.update(db, row.existingId, row.data);
+        spec.update(db, row.existingId, row.data, orgId);
         updated.push({ rowNo: row.rowNo, id: row.existingId, key });
         continue;
       }
 
       // 服务端重新确认一次"是否已存在"：预览与提交之间可能有人手工插入，
-      // 留 dangling 会导致后续覆盖成重复数据
-      const existing = db.prepare(`SELECT id FROM ${spec.table} WHERE ${spec.dedupeKey} = ?`).get(key);
+      // 留 dangling 会导致后续覆盖成重复数据（按组织隔离去重）
+      const existing = spec.orgScoped
+        ? db.prepare(`SELECT id FROM ${spec.table} WHERE ${spec.dedupeKey} = ? AND org_id = ?`).get(key, orgId)
+        : db.prepare(`SELECT id FROM ${spec.table} WHERE ${spec.dedupeKey} = ?`).get(key);
       if (existing) { skipped.push({ rowNo: row.rowNo, key }); continue; }
 
       const id = require('uuid').v4();
-      spec.insert(db, id, row.data, actor);
+      spec.insert(db, id, row.data, actor, orgId);
       created.push({ rowNo: row.rowNo, id, key });
     }
   });

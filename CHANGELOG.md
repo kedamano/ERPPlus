@@ -5,6 +5,21 @@
 ## [Unreleased]
 
 ### Added
+
+- **多组织与多币种**：新增 `organizations` / `user_organizations` / `currencies` 表与 `org_id`、`currency`、`exchange_rate`、`base_total` 迁移；`GET/POST/PUT /api/organizations`、`GET /api/currencies`、`GET /api/currencies/convert`、`POST/PUT /api/currencies`；`X-Org-Id` 组织上下文中间件与成员授权；CRM/供应链/销售/财务/项目/工作台/经营洞察/商业智能 BI/全局搜索/CSV 导出/批量导入按组织隔离；发票、销售单、采购单支持多币种并按本位币汇总；顶栏组织切换器与「系统管理 → 组织与币种」页面；财务/销售/采购表单币种选择与本位币折算展示
+- **AI 单据识别（OCR）**：`GET /api/ocr/status`、`POST /api/ocr/extract`；GLM-4V 抽取发票/采购单/销售单/收据字段（单据号、日期、对方单位、金额、税额、明细、置信度），校验图片 MIME 与魔数、限制 8MB、按单据类型校验模块权限、写审计日志并发布 `ocr.extracted` 事件；前端新增 `DocumentOcrModal` 与 `ocrMatch` 匹配工具，接入财务发票、采购订单、销售订单表单预填；命令面板与工作台新增「AI 单据识别」入口
+- **洞察订阅与推送**：`insight_subscriptions` 表与 `GET/PUT /api/insights/subscription`、`POST /api/insights/subscription/digest`；新增高优先级洞察自动写入站内通知并发布 `insights.alert`，手动摘要发布 `insights.digest`；洞察页新增订阅卡片（开关 / 最低级别 / 立即推送摘要）
+- **洞察历史与趋势**：`insight_snapshots` 每日快照（按用户隔离）、`GET /api/insights/history`、7 天分数变化、风险关闭率、已关闭/新增风险与维度变化；洞察页新增健康度趋势折线图
+- **AI 行动中心**：`ai_actions` 表与 `GET/POST /api/insights/actions`、`POST /api/insights/actions/:id/approve|reject`；支持补货、应收催收、滞留订单跟进三类行动，审批后执行、通知相关角色、写审计日志并发布 `ai.action.*` 事件；补货卡片新增「提交审批」双通道
+- **自然语言取数**：`POST /api/insights/query` 提供 12 个白名单查询模板（低库存、逾期应收、现金头寸、库存价值、产品销量、销售漏斗、Top 客户、客户区域、近 6 月收支、项目风险、部门人数、采购订单状态），按权限与数据范围隔离，返回摘要 + 表格 + 图表；洞察页新增自然语言取数面板
+- **AI 经营洞察引擎**：`GET /api/insights` 输出六维健康度、风险/机会洞察、12 个月趋势与 3 个月线性回归预测、应收账龄、智能补货建议、项目风险雷达与组织效能，按模块权限与数据范围裁剪
+- **AI 经营简报**：`POST /api/insights/brief`，配置 GLM 时由大模型润色，未配置或失败时回退规则版
+- **洞察到行动**：`POST /api/insights/replenish` 按供应商把低库存建议一键生成 draft 采购单，支持幂等键与审计
+- **全局搜索**：`GET /api/search` 跨 10 类实体检索，按权限与数据范围过滤，LIKE 通配符转义
+- **命令面板（⌘K / Ctrl+K）**：页面导航、快捷操作、跨模块搜索与一键向 AI 提问
+- **AI 副驾驶**：任意页面可唤起的侧边抽屉，自动携带当前页面上下文；无密钥时降级为本地经营洞察简报
+- **AI 经营洞察页**（`/insights`）：健康度环、六维评分、洞察卡片、收支预测图、账龄分布、智能补货表、项目风险雷达、销售漏斗与组织效能
+- `GET /api/ai/status`：返回 AI 服务是否已配置，供前端决定对话或降级
 - 前端公共 UI 层：`DataTable`（分页/排序/权限列/三态）、`Modal`、`StateView`、`FieldValue` 掩码、`Toast` 与 `utils/feedback` 错误文案归一
 - `useQueryState`：标签页、页码、筛选条件写入 URL，刷新与分享链接后保持原位置
 - 销售订单、库存、财务、CRM 页面迁移到公共组件；财务应收/应付列表、付款弹窗、CRM 搜索与阶段筛选
@@ -17,11 +32,30 @@
 - `.gitattributes`：全仓文本统一 LF，Windows 批处理保留 CRLF
 
 ### Changed
+
+- **多组织与多币种**：默认组织为总部（`org-hq`）与华东分公司（`org-east`），管理员与张伟可切换；演示数据新增华东分公司客户/供应商/产品/项目与美元发票、美元销售订单；财务统计、工作台与洞察金额改为按本位币 `base_total` 汇总；前端金额统一通过 `utils/currency.js` 格式化
+- **前端 UI 彻底重构**：参考 Linear / Vercel Geist / shadcn/ui，采用中性 zinc 表面 + 单一 indigo 强调色、Inter 字体栈、紧凑密度、细边框与统一圆角/阴影；重写全局 token、侧边栏/顶栏、工作台深色聚焦横幅、洞察页、登录页（深色 Linear 风格）、BI 与 AI 助手布局；统一标签页、表格、表单、按钮、徽标、弹窗、分页、空态/骨架屏与 Toast；支持 `:focus-visible` 与 `prefers-reduced-motion`
+- 工作台改版：欢迎横幅、快捷入口、真实 KPI 副标题（移除硬编码假环比）、紧凑洞察面板与骨架屏
+- 设计系统升级：全局 token、渐变侧边栏、毛玻璃顶栏、暗色模式与移动端适配；登录页品牌与角色快速填充
+- 演示数据补齐发票、销售订单、库存流水、凭证、招聘职位与候选人，日期改为相对当前时间生成
+- `better-sqlite3` 升级至 `^12.2.0`，支持 Node 20–24；`services/shared` 补齐依赖声明
+- 测试数据库按 Jest worker 隔离（`test-<workerId>.db`），并行测试稳定
 - 全局错误中间件、参数校验、限流、认证/授权失败响应均输出错误码
 - 业务页的 `alert`/`prompt` 替换为 Toast 与弹窗内联校验，错误提示样式统一
 - 行尾一次性 renormalize，消除历史 CRLF 造成的 diff 噪声
 
 ### Fixed
+
+- 库存统计接口路径错误（`/api/inventory/inventory/stats`）导致统计卡片显示 `-`，现规范为 `/api/inventory/stats` 并保留旧路径兼容；补齐供应商数统计
+- CRM 客户类型仅识别 `enterprise` 导致「大型企业/中型企业」全部显示为「个人」
+- 系统日志页响应字段解析错误（`res.list` → `res.data`）导致列表始终为空；重写为 DataTable 并补齐审计日志演示数据
+- HR 合同类型、财务科目类型（`revenue`）显示英文原值，现映射为中文
+- AI 助手页被全局顶栏遮挡、页面高度溢出，现改为全宽布局
+- 个人中心面包屑错误显示「工作台」；财务应收账款图标缺失
+- 下拉选项请求 `limit=999` 超出分页校验上限导致 400，现统一为 100
+- 洞察历史 `days` 过滤使用 SQLite UTC 日期，在跨日时段多返回一天，现改为本地日期计算
+- 生产模式 SPA 回退中间件覆盖 `/health` 与 `/metrics`，导致健康检查返回 index.html
+- 顶栏用户下拉菜单缺少默认隐藏样式，登录后始终展开
 - 财务「应收账款 / 应付账款」标签页因接口键错配始终取不到发票列表
 - 财务收支趋势在无数据时展示伪造的兜底曲线，现改为空态
 - 库存产品/供应商搜索框输入后不触发列表刷新
@@ -30,6 +64,7 @@
 ## [2.1.0] - 2026-12-05
 
 ### Added
+
 - RBAC 授权体系：多角色（`user_roles`）、菜单权限、四档数据范围（all/dept_and_child/dept/self）、字段权限（敏感字段默认保护）
 - 角色管理界面：功能权限/菜单/数据范围/字段授权矩阵编辑，用户多角色分配
 - 数据范围落地到客户/线索/工单/项目/任务/员工/绩效/凭证/发票；CSV 导出同套过滤
@@ -37,15 +72,18 @@
 - `authz.test.js` 17 用例覆盖多角色并集、数据范围、字段脱敏与角色保护规则
 
 ### Changed
+
 - 角色迁移改为缺省回填，不再每次启动覆盖管理员配置
 - README 全面重写：业务价值、架构图、权限模型、部署与测试章节
 
 ### Fixed
+
 - BI 测试改为自足数据，不再依赖其他套件遗留状态
 
 ## [2.0.1] - 2026-12-05
 
 ### Added
+
 - AGPL-3.0 许可证
 - 多阶段 Dockerfile、docker-compose（数据/上传/日志卷）、.dockerignore
 - GitHub Actions CI（lint / 后端测试 / 前端测试+构建 / 依赖审计 / Docker 冒烟）与 Dependabot
@@ -53,15 +91,18 @@
 - jest 覆盖率阈值（全局 lines 62，middleware/users/finance 80）
 
 ### Changed
+
 - CORS 来源改为 `CORS_ORIGINS` 环境变量；生产模式 Express 托管前端静态文件
 - 清理 21 处服务端死代码与 16 处客户端死代码；移除死依赖 morgan
 
 ### Security
+
 - 根目录 `.env` 移出 git 追踪并补根级 ignore；本地 JWT_SECRET 轮换（历史值视为泄露）
 
 ## [2.0.0] - 2026-09-22
 
 ### Added
+
 - 微服务架构实验（gateway / auth / system / erp / shared），参考 yudao-cloud
 - 商业智能模块：多维分析、趋势、线性回归预测、自定义报表与 CSV 导出
 - AI 助手增强：GLM 流式对话、多模态识图、文件上传、ERP 数据上下文、财务报表生成
@@ -69,19 +110,23 @@
 ## [1.1.0] - 2026-08-21
 
 ### Added
+
 - 前端 Vitest 测试套件；后端 Jest 覆盖面扩展
 
 ## [1.0.1] - 2026-04-18
 
 ### Added
+
 - 安全 Markdown 渲染（marked + DOMPurify）
 
 ### Changed
+
 - 三阶段代码优化与安全加固：限流、审计日志、上传魔数校验、N+1 查询治理
 
 ## [1.0.0] - 2026-04-07
 
 ### Added
+
 - 首版：HR / CRM / 供应链 / 财务 / 项目 / 工作台六大模块，JWT 认证与角色权限，SQLite 持久化，种子数据
 
 [Unreleased]: https://github.com/kedamano/ERPPlus/compare/v2.1.0...HEAD

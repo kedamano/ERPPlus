@@ -8,10 +8,12 @@ import ImportWizard from '../components/ImportWizard'
 import { useQueryState } from '../hooks/useQueryState'
 import { notifyError, notifySuccess } from '../utils/feedback'
 
-const COLORS = ['#2563eb', '#3b82f6', '#0ea5e9', '#f59e0b', '#ef4444', '#8b5cf6']
+const COLORS = ['#4f46e5', '#6366f1', '#0ea5e9', '#f59e0b', '#ef4444', '#8b5cf6']
 const STAGE_LABEL = { lead: '线索', qualified: '意向客户', proposal: '方案制定', negotiation: '商务谈判', won: '赢单', lost: '失单' }
 const STAGE_COLOR = { lead: 'badge-secondary', qualified: 'badge-info', proposal: 'badge-primary', negotiation: 'badge-warning', won: 'badge-success', lost: 'badge-danger' }
 const TYPE_LABEL = { support: '技术支持', complaint: '投诉', consult: '咨询' }
+const CUSTOMER_TYPE_LABEL = { enterprise: '企业', individual: '个人', '大型企业': '大型企业', '中型企业': '中型企业', '小微企业': '小微企业' }
+const CUSTOMER_TYPE_BADGE = { enterprise: 'badge-info', individual: 'badge-secondary', '大型企业': 'badge-info', '中型企业': 'badge-info', '小微企业': 'badge-secondary' }
 const PRIORITY_LABEL = { high: '高', medium: '中', low: '低' }
 const PRIORITY_COLOR = { high: 'badge-danger', medium: 'badge-warning', low: 'badge-secondary' }
 const STATUS_LABEL = { open: '待处理', in_progress: '处理中', resolved: '已解决', closed: '已关闭' }
@@ -53,7 +55,7 @@ export default function CRMPage() {
     refreshStats()
     api.get('/users/', { params: { limit: 100, status: 'active' } }).then(r => setUsers(r.data || [])).catch(() => {})
     // 工单弹窗的客户下拉需要全量选项，不能只依赖列表当前页
-    api.get('/crm/customers', { params: { limit: 999 } }).then(r => setCustomerOptions(r.data || [])).catch(() => {})
+    api.get('/crm/customers', { params: { limit: 100 } }).then(r => setCustomerOptions(r.data || [])).catch(() => {})
   }, [])
 
   const loadTab = useCallback((t, p, keyword = '', leadStage = '') => {
@@ -166,7 +168,7 @@ export default function CRMPage() {
         </div>
       ),
     },
-    { key: 'type', title: '类型', render: c => <span className="badge badge-info">{c.type === 'enterprise' ? '企业' : '个人'}</span> },
+    { key: 'type', title: '类型', render: c => <span className={`badge ${CUSTOMER_TYPE_BADGE[c.type] || 'badge-info'}`}>{CUSTOMER_TYPE_LABEL[c.type] || c.type || '企业'}</span> },
     { key: 'industry', title: '行业', render: c => c.industry || '-' },
     { key: 'contact_person', title: '联系人', render: c => c.contact_person || '-' },
     { key: 'contact_phone', title: '联系电话', render: c => <span style={{ fontSize: 13 }}>{c.contact_phone || '-'}</span> },
@@ -215,7 +217,7 @@ export default function CRMPage() {
       key: 'title', title: '工单标题', sortable: true,
       render: s => (
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }} onClick={() => openModal('serviceDetail', s)}>
-          <div style={{ width: 36, height: 36, borderRadius: 8, background: s.status === 'resolved' || s.status === 'closed' ? 'var(--success-light, #dcfce7)' : 'var(--primary-light)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+          <div style={{ width: 36, height: 36, borderRadius: 8, background: s.status === 'resolved' || s.status === 'closed' ? 'var(--success-light, #ecfdf5)' : 'var(--primary-light)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
             <i className={`fa-solid ${s.type === 'complaint' ? 'fa-triangle-exclamation' : s.type === 'consult' ? 'fa-comments' : 'fa-screwdriver-wrench'}`} style={{ fontSize: 14, color: s.type === 'complaint' ? 'var(--danger, #ef4444)' : 'var(--primary)' }} />
           </div>
           <div>
@@ -253,9 +255,9 @@ export default function CRMPage() {
         <div style={{ display: 'flex', gap: 4 }}>
           <button className="btn btn-secondary btn-sm" onClick={() => openModal('serviceDetail', s)} title="查看详情" aria-label={`查看工单 ${s.title}`}><i className="fa-solid fa-eye" /></button>
           <button className="btn btn-secondary btn-sm" onClick={() => openModal('service', s)} title="编辑" aria-label={`编辑工单 ${s.title}`}><i className="fa-solid fa-pen" /></button>
-          {s.status === 'open' && <button className="btn btn-sm" style={{ background: '#dbeafe', color: '#2563eb', border: 'none' }} onClick={() => updateServiceStatus(s.id, 'in_progress')} title="开始处理" aria-label="开始处理"><i className="fa-solid fa-play" /></button>}
-          {s.status === 'in_progress' && <button className="btn btn-sm" style={{ background: '#dcfce7', color: '#16a34a', border: 'none' }} onClick={() => updateServiceStatus(s.id, 'resolved')} title="标记解决" aria-label="标记解决"><i className="fa-solid fa-check" /></button>}
-          <button className="btn btn-sm" style={{ background: '#fee2e2', color: '#ef4444', border: 'none' }} onClick={() => deleteService(s.id)} title="删除" aria-label={`删除工单 ${s.title}`}><i className="fa-solid fa-trash-can" /></button>
+          {s.status === 'open' && <button className="btn btn-sm" style={{ background: 'var(--primary-light)', color: 'var(--primary)', border: 'none' }} onClick={() => updateServiceStatus(s.id, 'in_progress')} title="开始处理" aria-label="开始处理"><i className="fa-solid fa-play" /></button>}
+          {s.status === 'in_progress' && <button className="btn btn-sm" style={{ background: 'var(--success-soft)', color: 'var(--success)', border: 'none' }} onClick={() => updateServiceStatus(s.id, 'resolved')} title="标记解决" aria-label="标记解决"><i className="fa-solid fa-check" /></button>}
+          <button className="btn btn-sm" style={{ background: 'var(--danger-soft)', color: 'var(--danger)', border: 'none' }} onClick={() => deleteService(s.id)} title="删除" aria-label={`删除工单 ${s.title}`}><i className="fa-solid fa-trash-can" /></button>
         </div>
       ),
     },
@@ -287,18 +289,16 @@ export default function CRMPage() {
       </div>
 
       <div className="stats-grid" style={{ gridTemplateColumns: 'repeat(4,1fr)' }}>
-        <div className="stat-card"><div className="stat-icon" style={{ background: '#dbeafe', color: '#2563eb' }}><i className="fa-solid fa-building" /></div><div className="stat-content"><div className="stat-value">{stats.totalCustomers ?? 0}</div><div className="stat-label">客户总数</div></div></div>
-        <div className="stat-card"><div className="stat-icon" style={{ background: '#dbeafe', color: '#2563eb' }}><i className="fa-solid fa-coins" /></div><div className="stat-content"><div className="stat-value">¥{stats.wonDeals?.total ? (stats.wonDeals.total / 10000).toFixed(0) + '万' : '0'}</div><div className="stat-label">已赢单金额</div></div></div>
-        <div className="stat-card"><div className="stat-icon" style={{ background: '#fef3c7', color: '#b45309' }}><i className="fa-solid fa-chart-line" /></div><div className="stat-content"><div className="stat-value">¥{stats.totalLeadValue ? (stats.totalLeadValue / 10000).toFixed(0) + '万' : '0'}</div><div className="stat-label">商机总值</div></div></div>
-        <div className="stat-card"><div className="stat-icon" style={{ background: '#fee2e2', color: '#b91c1c' }}><i className="fa-solid fa-headset" /></div><div className="stat-content"><div className="stat-value">{stats.openService ?? 0}</div><div className="stat-label">待处理工单</div></div></div>
+        <div className="stat-card"><div className="stat-icon" style={{ background: 'var(--primary-light)', color: 'var(--primary)' }}><i className="fa-solid fa-building" /></div><div className="stat-content"><div className="stat-value">{stats.totalCustomers ?? 0}</div><div className="stat-label">客户总数</div></div></div>
+        <div className="stat-card"><div className="stat-icon" style={{ background: 'var(--primary-light)', color: 'var(--primary)' }}><i className="fa-solid fa-coins" /></div><div className="stat-content"><div className="stat-value">¥{stats.wonDeals?.total ? (stats.wonDeals.total / 10000).toFixed(0) + '万' : '0'}</div><div className="stat-label">已赢单金额</div></div></div>
+        <div className="stat-card"><div className="stat-icon" style={{ background: 'var(--warning-soft)', color: 'var(--warning)' }}><i className="fa-solid fa-chart-line" /></div><div className="stat-content"><div className="stat-value">¥{stats.totalLeadValue ? (stats.totalLeadValue / 10000).toFixed(0) + '万' : '0'}</div><div className="stat-label">商机总值</div></div></div>
+        <div className="stat-card"><div className="stat-icon" style={{ background: 'var(--danger-soft)', color: 'var(--danger)' }}><i className="fa-solid fa-headset" /></div><div className="stat-content"><div className="stat-value">{stats.openService ?? 0}</div><div className="stat-label">待处理工单</div></div></div>
       </div>
 
-      <div role="tablist" style={{ display: 'flex', gap: 4, marginBottom: 20, borderBottom: '1px solid var(--border)' }}>
+      <div className="tabs" role="tablist">
         {TABS.map(t => (
           <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => switchTab(t.id)}
-            style={{ padding: '10px 16px', background: 'none', border: 'none', fontSize: 14, fontWeight: tab === t.id ? 600 : 400,
-              color: tab === t.id ? 'var(--primary)' : 'var(--text-muted)', borderBottom: tab === t.id ? '2px solid var(--primary)' : '2px solid transparent',
-              cursor: 'pointer', transition: 'all .15s', display: 'flex', alignItems: 'center', gap: 6 }}>
+            className={`tab ${tab === t.id ? 'active' : ''}`}>
             <i className={t.icon} />{t.label}
           </button>
         ))}
@@ -355,7 +355,7 @@ export default function CRMPage() {
                         <YAxis tick={{ fontSize: 11, fill: 'var(--text-muted)' }} />
                         <Tooltip formatter={(v, n) => [n === 'amount' ? `¥${Number(v || 0).toLocaleString()}` : v, n === 'amount' ? '金额' : '数量']} />
                         <Legend />
-                        <Bar dataKey="count" name="数量" fill="#2563eb" radius={[4, 4, 0, 0]} />
+                        <Bar dataKey="count" name="数量" fill="#4f46e5" radius={[4, 4, 0, 0]} />
                       </BarChart>
                     </ResponsiveContainer>
                   </div>
@@ -393,7 +393,7 @@ export default function CRMPage() {
                 {
                   key: 'rank', title: '排名', width: 70,
                   render: (c, i) => (
-                    <span style={{ width: 28, height: 28, borderRadius: '50%', background: i < 3 ? ['#f59e0b', '#94a3b8', '#b45309'][i] : 'var(--bg)', color: i < 3 ? 'white' : 'var(--text-muted)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: 13 }}>{i + 1}</span>
+                    <span style={{ width: 28, height: 28, borderRadius: '50%', background: i < 3 ? ['#f59e0b', '#a1a1aa', '#b45309'][i] : 'var(--bg)', color: i < 3 ? 'white' : 'var(--text-muted)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: 13 }}>{i + 1}</span>
                   ),
                 },
                 { key: 'name', title: '客户名称', render: c => <span style={{ fontWeight: 500 }}>{c.name}</span> },
@@ -579,22 +579,22 @@ export default function CRMPage() {
           <h4 style={{ fontSize: 14, color: 'var(--text-secondary)', marginBottom: 10 }}>快捷操作</h4>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             {form.status === 'open' && (
-              <button className="btn btn-sm" style={{ background: '#dbeafe', color: '#2563eb', border: 'none', padding: '8px 16px' }} onClick={() => updateServiceStatus(form.id, 'in_progress')}>
+              <button className="btn btn-sm" style={{ background: 'var(--primary-light)', color: 'var(--primary)', border: 'none', padding: '8px 16px' }} onClick={() => updateServiceStatus(form.id, 'in_progress')}>
                 <i className="fa-solid fa-play" style={{ marginRight: 6 }} />开始处理
               </button>
             )}
             {form.status === 'in_progress' && (
-              <button className="btn btn-sm" style={{ background: '#dcfce7', color: '#16a34a', border: 'none', padding: '8px 16px' }} onClick={() => updateServiceStatus(form.id, 'resolved')}>
+              <button className="btn btn-sm" style={{ background: 'var(--success-soft)', color: 'var(--success)', border: 'none', padding: '8px 16px' }} onClick={() => updateServiceStatus(form.id, 'resolved')}>
                 <i className="fa-solid fa-check" style={{ marginRight: 6 }} />标记已解决
               </button>
             )}
             {(form.status === 'open' || form.status === 'in_progress') && (
-              <button className="btn btn-sm" style={{ background: '#f1f5f9', color: '#64748b', border: 'none', padding: '8px 16px' }} onClick={() => updateServiceStatus(form.id, 'closed')}>
+              <button className="btn btn-sm" style={{ background: 'var(--bg-subtle)', color: 'var(--text-muted)', border: 'none', padding: '8px 16px' }} onClick={() => updateServiceStatus(form.id, 'closed')}>
                 <i className="fa-solid fa-xmark" style={{ marginRight: 6 }} />关闭工单
               </button>
             )}
             {(form.status === 'resolved' || form.status === 'closed') && (
-              <button className="btn btn-sm" style={{ background: '#dbeafe', color: '#2563eb', border: 'none', padding: '8px 16px' }} onClick={() => updateServiceStatus(form.id, 'open')}>
+              <button className="btn btn-sm" style={{ background: 'var(--primary-light)', color: 'var(--primary)', border: 'none', padding: '8px 16px' }} onClick={() => updateServiceStatus(form.id, 'open')}>
                 <i className="fa-solid fa-rotate-left" style={{ marginRight: 6 }} />重新打开
               </button>
             )}

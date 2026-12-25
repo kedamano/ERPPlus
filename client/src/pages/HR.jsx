@@ -5,6 +5,7 @@ import ImportWizard from '../components/ImportWizard'
 
 const STAGE_MAP = { applied: '已投递', screening: '筛选中', interview: '面试中', offer: '已发Offer', hired: '已录用', rejected: '已拒绝' }
 const STAGE_COLOR = { applied: 'badge-secondary', screening: 'badge-info', interview: 'badge-primary', offer: 'badge-warning', hired: 'badge-success', rejected: 'badge-danger' }
+const CONTRACT_TYPE_LABEL = { fulltime: '全职', parttime: '兼职', contract: '合同制', intern: '实习', probation: '试用期' }
 
 export default function HRPage() {
   const [tab, setTab] = useState('employees')
@@ -111,19 +112,17 @@ export default function HRPage() {
 
       {/* KPI */}
       <div className="stats-grid" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
-        <div className="stat-card"><div className="stat-icon" style={{ background: '#dbeafe', color: '#2563eb' }}><i className="fa-solid fa-users"/></div><div className="stat-content"><div className="stat-value">{stats.totalEmployees}</div><div className="stat-label">在职员工</div></div></div>
-        <div className="stat-card"><div className="stat-icon" style={{ background: '#dbeafe', color: '#2563eb' }}><i className="fa-solid fa-user-plus"/></div><div className="stat-content"><div className="stat-value">{stats.newHires}</div><div className="stat-label">本月新增</div></div></div>
-        <div className="stat-card"><div className="stat-icon" style={{ background: '#fef3c7', color: '#b45309' }}><i className="fa-solid fa-briefcase"/></div><div className="stat-content"><div className="stat-value">{stats.openJobs}</div><div className="stat-label">在招岗位</div></div></div>
-        <div className="stat-card"><div className="stat-icon" style={{ background: '#dbeafe', color: '#2563eb' }}><i className="fa-solid fa-coins"/></div><div className="stat-content"><div className="stat-value">¥{stats.avgSalary?.toLocaleString()}</div><div className="stat-label">平均薪资</div></div></div>
+        <div className="stat-card"><div className="stat-icon" style={{ background: 'var(--primary-light)', color: 'var(--primary)' }}><i className="fa-solid fa-users"/></div><div className="stat-content"><div className="stat-value">{stats.totalEmployees}</div><div className="stat-label">在职员工</div></div></div>
+        <div className="stat-card"><div className="stat-icon" style={{ background: 'var(--primary-light)', color: 'var(--primary)' }}><i className="fa-solid fa-user-plus"/></div><div className="stat-content"><div className="stat-value">{stats.newHires}</div><div className="stat-label">本月新增</div></div></div>
+        <div className="stat-card"><div className="stat-icon" style={{ background: 'var(--warning-soft)', color: 'var(--warning)' }}><i className="fa-solid fa-briefcase"/></div><div className="stat-content"><div className="stat-value">{stats.openJobs}</div><div className="stat-label">在招岗位</div></div></div>
+        <div className="stat-card"><div className="stat-icon" style={{ background: 'var(--primary-light)', color: 'var(--primary)' }}><i className="fa-solid fa-coins"/></div><div className="stat-content"><div className="stat-value">¥{stats.avgSalary?.toLocaleString()}</div><div className="stat-label">平均薪资</div></div></div>
       </div>
 
       {/* 标签页 */}
-      <div style={{ display: 'flex', gap: 4, marginBottom: 20, borderBottom: '1px solid var(--border)', paddingBottom: 0 }}>
+      <div className="tabs" role="tablist">
         {tabs.map(t => (
-          <button key={t.id} onClick={() => switchTab(t.id)}
-            style={{ padding: '10px 16px', background: 'none', border: 'none', fontSize: 14, fontWeight: tab === t.id ? 600 : 400,
-              color: tab === t.id ? 'var(--primary)' : 'var(--text-muted)', borderBottom: tab === t.id ? '2px solid var(--primary)' : '2px solid transparent',
-              cursor: 'pointer', transition: 'all .15s', whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', gap: 6 }}>
+          <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => switchTab(t.id)}
+            className={`tab ${tab === t.id ? 'active' : ''}`}>
             <i className={t.icon} />{t.label}
           </button>
         ))}
@@ -161,7 +160,7 @@ export default function HRPage() {
                         <td>{e.dept_name}</td>
                         <td>{e.position}</td>
                         <td style={{ fontSize: 13 }}>{e.hire_date}</td>
-                        <td><span className="badge badge-info">{e.contract_type}</span></td>
+                        <td><span className="badge badge-info">{CONTRACT_TYPE_LABEL[e.contract_type] || e.contract_type}</span></td>
                         <td style={{ fontWeight: 600 }}>¥{e.salary?.toLocaleString()}</td>
                         <td><span className={`badge ${e.status === 'active' ? 'badge-success' : 'badge-secondary'}`}>{e.status === 'active' ? '在职' : '离职'}</span></td>
                         <td><button className="btn btn-secondary btn-sm" onClick={() => openModal('employee', e)}>编辑</button></td>
@@ -189,7 +188,7 @@ export default function HRPage() {
                         <td>
                           <div style={{ display: 'flex', gap: 6 }}>
                             <button className="btn btn-secondary btn-sm" onClick={() => openModal('job', j)}>编辑</button>
-                            <button className="btn btn-sm" style={{ background: '#fee2e2', color: '#ef4444', border: 'none' }} onClick={() => deleteJob(j.id)}><i className="fa-solid fa-trash-can"/></button>
+                            <button className="btn btn-sm" style={{ background: 'var(--danger-soft)', color: 'var(--danger)', border: 'none' }} onClick={() => deleteJob(j.id)}><i className="fa-solid fa-trash-can"/></button>
                           </div>
                         </td>
                       </tr>

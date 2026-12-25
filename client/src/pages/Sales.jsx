@@ -5,6 +5,9 @@ import Modal from '../components/ui/Modal'
 import { useQueryState } from '../hooks/useQueryState'
 import { notifyError, notifySuccess } from '../utils/feedback'
 import { SALES_ORDER_STATUS_MAP, SALES_ORDER_STATUS_COLOR } from '../utils/constants'
+import DocumentOcrModal from '../components/DocumentOcrModal'
+import { matchByName, matchOcrItems } from '../utils/ocrMatch'
+import { formatMoney, normalizeCurrencyList } from '../utils/currency'
 
 /**
  * 销售订单 —— 销售侧业务闭环
@@ -35,6 +38,8 @@ export default function SalesPage() {
   const [detail, setDetail] = useState(null)
   const [error, setError] = useState('')       // 列表级错误
   const [modalError, setModalError] = useState('')  // 弹窗内错误，与列表错误分开
+  const [ocrOpen, setOcrOpen] = useState(false)
+  const [currencies, setCurrencies] = useState([])
 
   // 列表加载只依赖生效中的筛选条件；page 变化由下面的 effect 触发
   const load = useCallback((p) => {
@@ -64,15 +69,38 @@ export default function SalesPage() {
 
   // 下拉数据：客户与产品（不分页）
   useEffect(() => {
-    api.get('/crm/customers', { params: { limit: 999 } }).then(r => setCustomers(r.data || [])).catch(() => {})
-    api.get('/inventory/products', { params: { limit: 999 } }).then(r => setProducts(r.data || [])).catch(() => {})
+    api.get('/crm/customers', { params: { limit: 100 } }).then(r => setCustomers(r.data || [])).catch(() => {})
+    api.get('/inventory/products', { params: { limit: 100 } }).then(r => setProducts(r.data || [])).catch(() => {})
+    api.get('/currencies').then(r => setCurrencies(normalizeCurrencyList(r))).catch(() => {})
   }, [])
 
   const openCreate = () => {
-    setForm({ customer_id: '', order_date: new Date().toISOString().slice(0, 10), expected_date: '', notes: '' })
+    setForm({ customer_id: '', order_date: new Date().toISOString().slice(0, 10), expected_date: '', currency: 'CNY', notes: '' })
     setItems([{ ...EMPTY_ITEM }])
     setModalError('')
     setModal(true)
+  }
+
+  const applyOcrOrder = (result) => {
+    const customer = matchByName(customers, result.counterparty)
+    const matchedItems = matchOcrItems(products, result.items || [], 'sale_price')
+    setForm({
+      customer_id: customer?.id || '',
+      order_date: result.date || new Date().toISOString().slice(0, 10),
+      expected_date: result.dueDate || '',
+      currency: result.currency || 'CNY',
+      notes: [
+        result.documentNo ? `单据号 ${result.documentNo}` : '',
+        result.notes || '',
+      ].filter(Boolean).join(' · '),
+    })
+    setItems(matchedItems.length ? matchedItems : [{ ...EMPTY_ITEM }])
+    setModalError('')
+    setModal(true)
+    notifySuccess(matchedItems.length
+      ? `已填入识别结果并匹配 ${matchedItems.length} 条订单明细，请核对后保存`
+      : '已填入识别结果；未匹配到产品明细，请手动选择产品')
+    if (!customer) notifyError(null, '未匹配到客户，请手动选择')
   }
 
   const updateItem = (idx, patch) => {
@@ -105,6 +133,7 @@ export default function SalesPage() {
         customer_id: form.customer_id,
         order_date: form.order_date || undefined,
         expected_date: form.expected_date || null,
+        currency: form.currency || 'CNY',
         notes: form.notes || null,
         items: valid.map(i => ({
           product_id: i.product_id,
@@ -150,7 +179,7 @@ export default function SalesPage() {
     total: total,
     shipped: orders.filter(o => o.status === 'shipped').length,
     pending: orders.filter(o => ['draft', 'pending', 'confirmed'].includes(o.status)).length,
-    amount: orders.reduce((s, o) => s + (Number(o.total_amount) || 0), 0),
+    amount: orders.reduce((s, o) => s + (Number(o.base_total) || Number(o.total_amount) || 0), 0),
   }
 
   // 列表列定义：操作按钮严格按状态机渲染，非法动作不出现在界面上
@@ -161,8 +190,17 @@ export default function SalesPage() {
     },
     { key: 'customer_name', title: '客户', render: o => <span style={{ fontWeight: 500 }}>{o.customer_name || '-'}</span> },
     {
-      key: 'total_amount', title: '金额', sortable: true, align: 'right', width: 130,
-      render: o => <span style={{ fontWeight: 600, color: 'var(--primary)' }}>¥{Number(o.total_amount || 0).toLocaleString()}</span>,
+      key: 'total_amount', title: '金额', sortable: true, align: 'right', width: 150,
+      render: o => (
+        <span style={{ fontWeight: 600, color: 'var(--primary)' }}>
+          {formatMoney(o.total_amount, o.currency)}
+          {o.currency && o.currency !== 'CNY' && (
+            <span style={{ display: 'block', fontSize: 11, fontWeight: 400, color: 'var(--text-muted)' }}>
+              ≈ {formatMoney(o.base_total, 'CNY')}
+            </span>
+          )}
+        </span>
+      ),
     },
     { key: 'order_date', title: '下单日期', sortable: true, render: o => <span style={{ fontSize: 13 }}>{o.order_date}</span> },
     { key: 'expected_date', title: '预计交付', render: o => <span style={{ fontSize: 13 }}>{o.expected_date || '-'}</span> },
@@ -184,7 +222,7 @@ export default function SalesPage() {
           )}
           {o.status === 'shipped' && <button className="btn btn-secondary btn-sm" onClick={() => changeStatus(o.id, 'closed')}>关闭</button>}
           {['draft', 'pending', 'confirmed'].includes(o.status) && (
-            <button className="btn btn-sm" style={{ background: '#fee2e2', color: '#ef4444', border: 'none' }} onClick={() => changeStatus(o.id, 'cancelled')}>取消</button>
+            <button className="btn btn-sm" style={{ background: 'var(--danger-soft)', color: 'var(--danger)', border: 'none' }} onClick={() => changeStatus(o.id, 'cancelled')}>取消</button>
           )}
         </div>
       ),
@@ -199,9 +237,9 @@ export default function SalesPage() {
       </div>
 
       <div className="stats-grid" style={{ gridTemplateColumns: 'repeat(4,1fr)' }}>
-        <div className="stat-card"><div className="stat-icon" style={{ background: '#dbeafe', color: '#2563eb' }}><i className="fa-solid fa-file-lines" /></div><div className="stat-content"><div className="stat-value">{stats.total}</div><div className="stat-label">订单总数</div></div></div>
-        <div className="stat-card"><div className="stat-icon" style={{ background: '#fef3c7', color: '#b45309' }}><i className="fa-solid fa-hourglass-half" /></div><div className="stat-content"><div className="stat-value">{stats.pending}</div><div className="stat-label">待发货</div></div></div>
-        <div className="stat-card"><div className="stat-icon" style={{ background: '#dcfce7', color: '#16a34a' }}><i className="fa-solid fa-truck-fast" /></div><div className="stat-content"><div className="stat-value">{stats.shipped}</div><div className="stat-label">已发货</div></div></div>
+        <div className="stat-card"><div className="stat-icon" style={{ background: 'var(--primary-light)', color: 'var(--primary)' }}><i className="fa-solid fa-file-lines" /></div><div className="stat-content"><div className="stat-value">{stats.total}</div><div className="stat-label">订单总数</div></div></div>
+        <div className="stat-card"><div className="stat-icon" style={{ background: 'var(--warning-soft)', color: 'var(--warning)' }}><i className="fa-solid fa-hourglass-half" /></div><div className="stat-content"><div className="stat-value">{stats.pending}</div><div className="stat-label">待发货</div></div></div>
+        <div className="stat-card"><div className="stat-icon" style={{ background: 'var(--success-soft)', color: 'var(--success)' }}><i className="fa-solid fa-truck-fast" /></div><div className="stat-content"><div className="stat-value">{stats.shipped}</div><div className="stat-label">已发货</div></div></div>
         <div className="stat-card"><div className="stat-icon" style={{ background: '#ede9fe', color: '#7c3aed' }}><i className="fa-solid fa-coins" /></div><div className="stat-content"><div className="stat-value">¥{stats.amount.toLocaleString()}</div><div className="stat-label">本页订单金额</div></div></div>
       </div>
 
@@ -217,6 +255,7 @@ export default function SalesPage() {
               onChange={e => setSearch(e.target.value)}
               onKeyDown={e => { if (e.key === 'Enter') applyFilter({ query: search }) }}
               style={{ width: 210 }} aria-label="搜索订单" />
+            <button className="btn btn-secondary" onClick={() => setOcrOpen(true)}><i className="fa-solid fa-wand-magic-sparkles" style={{ marginRight: 6 }} />AI 识别单据</button>
             <button className="btn btn-primary" onClick={openCreate}><i className="fa-solid fa-plus" style={{ marginRight: 6 }} />新建订单</button>
           </div>
         </div>
@@ -235,6 +274,13 @@ export default function SalesPage() {
           pagination={{ page, limit, total, totalPages, onChange: p => setParams({ page: p }) }}
         />
       </div>
+
+      <DocumentOcrModal
+        open={ocrOpen}
+        onClose={() => setOcrOpen(false)}
+        defaultDocType="sales_order"
+        onApply={applyOcrOrder}
+      />
 
       {/* 新建订单 */}
       <Modal
@@ -300,7 +346,7 @@ export default function SalesPage() {
                         </td>
                         <td>
                           {items.length > 1 && (
-                            <button className="btn btn-sm" style={{ background: '#fee2e2', color: '#ef4444', border: 'none' }}
+                            <button className="btn btn-sm" style={{ background: 'var(--danger-soft)', color: 'var(--danger)', border: 'none' }}
                               onClick={() => setItems(prev => prev.filter((_, i) => i !== idx))}>
                               <i className="fa-solid fa-trash-can" />
                             </button>
@@ -316,8 +362,26 @@ export default function SalesPage() {
                 <i className="fa-solid fa-plus" style={{ marginRight: 6 }} />添加明细
               </button>
 
+              <div className="form-group" style={{ marginTop: 12, maxWidth: 240 }}>
+                <label htmlFor="sales-currency">币种</label>
+                <select id="sales-currency" className="form-control" value={form.currency || 'CNY'}
+                  onChange={e => setForm({ ...form, currency: e.target.value })}>
+                  {(currencies.length > 0 ? currencies : [{ code: 'CNY', name: '人民币' }]).map(c => (
+                    <option key={c.code} value={c.code}>{c.code} · {c.name}</option>
+                  ))}
+                </select>
+              </div>
+
               <div style={{ marginTop: 16, textAlign: 'right', fontSize: 16 }}>
-                订单总额：<strong style={{ color: 'var(--primary)' }}>¥{orderTotal.toLocaleString()}</strong>
+                订单总额：<strong style={{ color: 'var(--primary)' }}>{formatMoney(orderTotal, form.currency || 'CNY')}</strong>
+                {(form.currency || 'CNY') !== 'CNY' && (() => {
+                  const rate = Number(currencies.find(c => c.code === form.currency)?.rate_to_base) || 1
+                  return (
+                    <div style={{ fontSize: 12.5, color: 'var(--text-muted)', marginTop: 2 }}>
+                      按汇率 {rate} 折算本位币：{formatMoney(orderTotal * rate, 'CNY')}
+                    </div>
+                  )
+                })()}
               </div>
 
               <div className="form-group" style={{ marginTop: 12 }}>
@@ -338,10 +402,10 @@ export default function SalesPage() {
         {detail && (
           <>
               <div className="form-row">
-                <div><label style={{ fontSize: 12, color: '#64748b' }}>客户</label><div style={{ fontWeight: 600 }}>{detail.customer_name || '-'}</div></div>
-                <div><label style={{ fontSize: 12, color: '#64748b' }}>状态</label><div><span className={`badge ${STATUS_COLOR[detail.status]}`}>{STATUS_LABEL[detail.status]}</span></div></div>
-                <div><label style={{ fontSize: 12, color: '#64748b' }}>订单金额</label><div style={{ fontWeight: 600, color: 'var(--primary)' }}>¥{Number(detail.total_amount || 0).toLocaleString()}</div></div>
-                <div><label style={{ fontSize: 12, color: '#64748b' }}>发货时间</label><div>{detail.shipped_at || '-'}</div></div>
+                <div><label style={{ fontSize: 12, color: 'var(--text-muted)' }}>客户</label><div style={{ fontWeight: 600 }}>{detail.customer_name || '-'}</div></div>
+                <div><label style={{ fontSize: 12, color: 'var(--text-muted)' }}>状态</label><div><span className={`badge ${STATUS_COLOR[detail.status]}`}>{STATUS_LABEL[detail.status]}</span></div></div>
+                <div><label style={{ fontSize: 12, color: 'var(--text-muted)' }}>订单金额</label><div style={{ fontWeight: 600, color: 'var(--primary)' }}>{formatMoney(detail.total_amount, detail.currency)}{detail.currency && detail.currency !== 'CNY' && <span style={{ display: 'block', fontSize: 11, fontWeight: 400, color: 'var(--text-muted)' }}>≈ {formatMoney(detail.base_total, 'CNY')}</span>}</div></div>
+                <div><label style={{ fontSize: 12, color: 'var(--text-muted)' }}>发货时间</label><div>{detail.shipped_at || '-'}</div></div>
               </div>
               <div className="table-wrap" style={{ marginTop: 16 }}>
                 <table>
@@ -351,14 +415,14 @@ export default function SalesPage() {
                       <tr key={it.id}>
                         <td style={{ fontWeight: 500 }}>{it.product_name}</td>
                         <td>{it.quantity} {it.unit || ''}</td>
-                        <td>¥{Number(it.unit_price).toLocaleString()}</td>
-                        <td style={{ fontWeight: 600 }}>¥{Number(it.amount).toLocaleString()}</td>
+                        <td>{formatMoney(it.unit_price, detail.currency)}</td>
+                        <td style={{ fontWeight: 600 }}>{formatMoney(it.amount, detail.currency)}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
-              {detail.notes && <div style={{ marginTop: 12, fontSize: 13, color: '#64748b' }}>备注：{detail.notes}</div>}
+              {detail.notes && <div style={{ marginTop: 12, fontSize: 13, color: 'var(--text-muted)' }}>备注：{detail.notes}</div>}
           </>
         )}
       </Modal>

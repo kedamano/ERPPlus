@@ -45,19 +45,25 @@ function userDeptIds(userId) {
  * @returns {{ sql: string, params: Array }}
  */
 function scopeFilter(req, options = {}) {
+  // 组织隔离：即使超级管理员 / 全部数据范围，也只能看到当前组织的数据
+  const org = options.orgColumn
+    ? { sql: ` AND ${options.orgColumn} = ?`, params: [req.orgId || 'org-hq'] }
+    : { sql: '', params: [] };
+
   const authz = req.authz;
-  if (!authz) return { sql: '', params: [] };
-  if (authz.isSuperAdmin || authz.dataScope === 'all') return { sql: '', params: [] };
+  if (!authz) return org;
+  if (authz.isSuperAdmin || authz.dataScope === 'all') return org;
 
   const deptIds = userDeptIds(req.user?.id);
   const childDeptIds = collectDeptTree(getDepartments(), deptIds).filter(id => !deptIds.includes(id));
-  return buildScopeFilter(authz, {
+  const built = buildScopeFilter(authz, {
     ownerColumns: options.ownerColumns || null,
     deptColumn: options.deptColumn || null,
     userId: req.user?.id,
     deptIds,
     childDeptIds,
   });
+  return { sql: org.sql + built.sql, params: [...org.params, ...built.params] };
 }
 
 /**
@@ -82,14 +88,14 @@ function scopeFilter(req, options = {}) {
  *   exists=false 表示记录根本不存在；row=null 且 exists=true 表示越权。
  */
 function scopedRow(req, options) {
-  const { table, id, columns = '*', ownerColumns = null, deptColumn = null } = options;
+  const { table, id, columns = '*', ownerColumns = null, deptColumn = null, orgColumn = null } = options;
   const alias = options.alias || table.charAt(0);
   const db = getDb();
 
   const base = db.prepare(`SELECT ${columns} FROM ${table} ${alias} WHERE ${alias}.id = ?`).get(id);
   if (!base) return { row: null, exists: false };
 
-  const scope = scopeFilter(req, { ownerColumns, deptColumn });
+  const scope = scopeFilter(req, { ownerColumns, deptColumn, orgColumn });
   if (!scope.sql) return { row: base, exists: true };
 
   const scoped = db.prepare(

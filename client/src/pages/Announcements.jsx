@@ -1,8 +1,13 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useContext } from 'react'
 import { AuthContext } from '../App'
-import { useContext } from 'react'
 import api from '../utils/api'
+import Modal from '../components/ui/Modal'
+import { notifyError, notifySuccess } from '../utils/feedback'
 import './SharedPages.css'
+
+const TYPE_LABELS = { notice: '通知', news: '新闻', alert: '紧急', maintenance: '维护' }
+const PRIORITY_LABELS = { low: '低', normal: '普通', high: '高', urgent: '紧急' }
+const EMPTY_FORM = { title: '', content: '', type: 'notice', priority: 'normal', status: 'published' }
 
 export default function Announcements() {
   const authCtx = useContext(AuthContext) || {}
@@ -11,7 +16,7 @@ export default function Announcements() {
   const [loading, setLoading] = useState(true)
   const [showForm, setShowForm] = useState(false)
   const [editing, setEditing] = useState(null)
-  const [form, setForm] = useState({ title: '', content: '', type: 'notice', priority: 'normal', status: 'published' })
+  const [form, setForm] = useState(EMPTY_FORM)
   const isAdmin = user?.permissions?.includes('*')
 
   const fetchList = () => {
@@ -25,26 +30,28 @@ export default function Announcements() {
 
   const handleSubmit = async (e) => {
     e.preventDefault()
-    if (!form.title.trim()) return alert('标题不能为空')
+    if (!form.title.trim()) return notifyError(null, '标题不能为空')
     try {
       if (editing) {
         await api.put('/system/announcements/' + editing.id, form)
       } else {
         await api.post('/system/announcements', form)
       }
+      notifySuccess(editing ? '公告已更新' : '公告已发布')
       setShowForm(false)
       setEditing(null)
-      setForm({ title: '', content: '', type: 'notice', priority: 'normal', status: 'published' })
+      setForm(EMPTY_FORM)
       fetchList()
-    } catch (e) { alert('保存失败: ' + (e.error || '未知错误')) }
+    } catch (e) { notifyError(e, '保存失败') }
   }
 
   const handleDelete = async (id) => {
     if (!confirm('确定删除这条公告？')) return
     try {
       await api.delete('/system/announcements/' + id)
+      notifySuccess('公告已删除')
       fetchList()
-    } catch (e) { alert('删除失败: ' + (e.error || '')) }
+    } catch (e) { notifyError(e, '删除失败') }
   }
 
   const handleEdit = (item) => {
@@ -53,76 +60,79 @@ export default function Announcements() {
     setShowForm(true)
   }
 
-  const typeLabels = { notice: '通知', news: '新闻', alert: '紧急', maintenance: '维护' }
-  const priorityLabels = { low: '低', normal: '普通', high: '高', urgent: '紧急' }
+  const openCreate = () => {
+    setEditing(null)
+    setForm(EMPTY_FORM)
+    setShowForm(true)
+  }
 
   return (
     <div>
-      <div className="page-header">
+      <div className="page-header page-header-row">
         <div>
-          <h2><i className="fa-solid fa-bullhorn" style={{ marginRight: 8 }} />通知公告</h2>
+          <h2><i className="fa-solid fa-bullhorn" />通知公告</h2>
           <p className="page-subtitle">查看和管理系统公告与通知</p>
         </div>
         {isAdmin && (
-          <button className="btn btn-primary" onClick={() => { setEditing(null); setForm({ title: '', content: '', type: 'notice', priority: 'normal', status: 'published' }); setShowForm(true) }}>
-            <i className="fa-solid fa-plus" style={{ marginRight: 6 }} />发布公告
+          <button className="btn btn-primary" onClick={openCreate}>
+            <i className="fa-solid fa-plus" />发布公告
           </button>
         )}
       </div>
 
-      {/* 表单弹窗 */}
-      {showForm && isAdmin && (
-        <div className="modal-overlay">
-          <div className="card modal-card">
-            <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 16 }}>
-              {editing ? '编辑公告' : '发布公告'}
-            </h3>
-            <form onSubmit={handleSubmit}>
-              <div className="form-group">
-                <label className="form-label">标题</label>
-                <input className="form-control" value={form.title} onChange={e => setForm(f => ({ ...f, title: e.target.value }))} required />
-              </div>
-              <div className="form-group">
-                <label className="form-label">内容</label>
-                <textarea className="form-control" rows={5} value={form.content} onChange={e => setForm(f => ({ ...f, content: e.target.value }))} />
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 12 }}>
-                <div className="form-group">
-                  <label className="form-label">类型</label>
-                  <select className="form-control" value={form.type} onChange={e => setForm(f => ({ ...f, type: e.target.value }))}>
-                    <option value="notice">通知</option>
-                    <option value="news">新闻</option>
-                    <option value="alert">紧急</option>
-                    <option value="maintenance">维护</option>
-                  </select>
-                </div>
-                <div className="form-group">
-                  <label className="form-label">优先级</label>
-                  <select className="form-control" value={form.priority} onChange={e => setForm(f => ({ ...f, priority: e.target.value }))}>
-                    <option value="low">低</option>
-                    <option value="normal">普通</option>
-                    <option value="high">高</option>
-                    <option value="urgent">紧急</option>
-                  </select>
-                </div>
-                <div className="form-group">
-                  <label className="form-label">状态</label>
-                  <select className="form-control" value={form.status} onChange={e => setForm(f => ({ ...f, status: e.target.value }))}>
-                    <option value="published">立即发布</option>
-                    <option value="draft">草稿</option>
-                  </select>
-                </div>
-              </div>
-              <div style={{ display: 'flex', gap: 10, marginTop: 20 }}>
-                <button type="submit" className="btn btn-primary"><i className="fa-solid fa-check" style={{ marginRight: 6 }} />{editing ? '更新' : '发布'}</button>
-                <button type="button" className="btn btn-secondary" onClick={() => setShowForm(false)}>取消</button>
-              </div>
-            </form>
+      <Modal
+        open={showForm && isAdmin}
+        title={editing ? '编辑公告' : '发布公告'}
+        size={560}
+        onClose={() => setShowForm(false)}
+        footer={(
+          <>
+            <button type="button" className="btn btn-secondary" onClick={() => setShowForm(false)}>取消</button>
+            <button type="submit" form="announcement-form" className="btn btn-primary">
+              <i className="fa-solid fa-check" />{editing ? '更新' : '发布'}
+            </button>
+          </>
+        )}
+      >
+        <form id="announcement-form" onSubmit={handleSubmit}>
+          <div className="form-group">
+            <label className="form-label" htmlFor="ann-title">标题</label>
+            <input id="ann-title" className="form-control" value={form.title} onChange={e => setForm(f => ({ ...f, title: e.target.value }))} required />
           </div>
-        </div>
-      )}
+          <div className="form-group">
+            <label className="form-label" htmlFor="ann-content">内容</label>
+            <textarea id="ann-content" className="form-control" rows={5} value={form.content} onChange={e => setForm(f => ({ ...f, content: e.target.value }))} />
+          </div>
+          <div className="form-row" style={{ gridTemplateColumns: '1fr 1fr 1fr' }}>
+            <div className="form-group">
+              <label className="form-label" htmlFor="ann-type">类型</label>
+              <select id="ann-type" className="form-control" value={form.type} onChange={e => setForm(f => ({ ...f, type: e.target.value }))}>
+                <option value="notice">通知</option>
+                <option value="news">新闻</option>
+                <option value="alert">紧急</option>
+                <option value="maintenance">维护</option>
+              </select>
+            </div>
+            <div className="form-group">
+              <label className="form-label" htmlFor="ann-priority">优先级</label>
+              <select id="ann-priority" className="form-control" value={form.priority} onChange={e => setForm(f => ({ ...f, priority: e.target.value }))}>
+                <option value="low">低</option>
+                <option value="normal">普通</option>
+                <option value="high">高</option>
+                <option value="urgent">紧急</option>
+              </select>
+            </div>
+            <div className="form-group">
+              <label className="form-label" htmlFor="ann-status">状态</label>
+              <select id="ann-status" className="form-control" value={form.status} onChange={e => setForm(f => ({ ...f, status: e.target.value }))}>
+                <option value="published">立即发布</option>
+                <option value="draft">草稿</option>
+              </select>
+            </div>
+          </div>
+        </form>
+      </Modal>
 
-      {/* 列表 */}
       {loading ? (
         <div className="empty-cell"><div className="spinner" style={{ margin: 'auto' }} /></div>
       ) : list.length === 0 ? (
@@ -131,34 +141,32 @@ export default function Announcements() {
           暂无公告
         </div>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           {list.map(item => (
-            <div key={item.id} className="card" style={{ padding: 18, transition: 'box-shadow .15s' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                <div style={{ flex: 1 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-                    <span className={`badge ${item.priority === 'urgent' || item.priority === 'high' ? 'badge-danger' : item.type === 'alert' ? 'badge-warning' : 'badge-primary'}`}>
-                      {typeLabels[item.type] || item.type} · {priorityLabels[item.priority] || item.priority}
-                    </span>
-                    {item.status === 'draft' && <span className="badge badge-secondary">草稿</span>}
-                    <span className="cell-muted">{item.creator_name || '系统'}</span>
-                    <span className="cell-muted">{item.created_at}</span>
-                  </div>
-                  <h4 style={{ fontSize: 15, fontWeight: 600, color: '#1e293b', marginBottom: 4 }}>{item.title}</h4>
-                  <p style={{ fontSize: 13, color: '#64748b', lineHeight: 1.6 }}>{item.content}</p>
+            <article key={item.id} className="card announcement-card">
+              <div className="announcement-main">
+                <div className="announcement-meta">
+                  <span className={`badge ${item.priority === 'urgent' || item.priority === 'high' ? 'badge-danger' : item.type === 'alert' ? 'badge-warning' : 'badge-primary'}`}>
+                    {TYPE_LABELS[item.type] || item.type} · {PRIORITY_LABELS[item.priority] || item.priority}
+                  </span>
+                  {item.status === 'draft' && <span className="badge badge-secondary">草稿</span>}
+                  <span className="cell-muted">{item.creator_name || '系统'}</span>
+                  <span className="cell-muted">{item.created_at}</span>
                 </div>
-                {isAdmin && (
-                  <div style={{ display: 'flex', gap: 6, marginLeft: 16 }}>
-                    <button className="btn btn-sm btn-secondary" onClick={() => handleEdit(item)}>
-                      <i className="fa-solid fa-pen" />
-                    </button>
-                    <button className="btn btn-sm btn-danger" onClick={() => handleDelete(item.id)}>
-                      <i className="fa-solid fa-trash" />
-                    </button>
-                  </div>
-                )}
+                <h4 className="announcement-title">{item.title}</h4>
+                <p className="announcement-content">{item.content}</p>
               </div>
-            </div>
+              {isAdmin && (
+                <div className="table-actions">
+                  <button className="btn btn-sm btn-secondary" onClick={() => handleEdit(item)} aria-label="编辑公告">
+                    <i className="fa-solid fa-pen" />
+                  </button>
+                  <button className="btn btn-sm btn-danger-ghost" onClick={() => handleDelete(item.id)} aria-label="删除公告">
+                    <i className="fa-solid fa-trash" />
+                  </button>
+                </div>
+              )}
+            </article>
           ))}
         </div>
       )}

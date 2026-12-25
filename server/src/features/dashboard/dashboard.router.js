@@ -1,36 +1,39 @@
 const express = require('express');
 const { getDb } = require('../../database/db');
 const { authenticate, requirePermission } = require('../../middleware/auth');
+const { orgContext } = require('../../middleware/org');
+const { currentOrgId } = require('../../utils/org');
 
 const router = express.Router();
-router.use(authenticate, requirePermission('dashboard'));
+router.use(authenticate, requirePermission('dashboard'), orgContext);
 
 router.get('/', (req, res) => {
   const db = getDb();
+  const orgId = currentOrgId(req);
 
-  // 核心KPI
-  const totalRevenue = db.prepare("SELECT SUM(total) as total FROM invoices WHERE type='sales'").get()?.total || 0;
-  const totalCustomers = db.prepare("SELECT COUNT(*) as cnt FROM customers WHERE status='active'").get().cnt;
+  // 核心KPI（金额按本位币 base_total 汇总，兼容多币种）
+  const totalRevenue = db.prepare("SELECT SUM(COALESCE(NULLIF(base_total,0), total)) as total FROM invoices WHERE type='sales' AND org_id = ?").get(orgId)?.total || 0;
+  const totalCustomers = db.prepare("SELECT COUNT(*) as cnt FROM customers WHERE status='active' AND org_id = ?").get(orgId).cnt;
   const totalEmployees = db.prepare("SELECT COUNT(*) as cnt FROM employees WHERE status='active'").get().cnt;
-  const activeProjects = db.prepare("SELECT COUNT(*) as cnt FROM projects WHERE status='in_progress'").get().cnt;
-  const totalOrders = db.prepare("SELECT COUNT(*) as cnt FROM purchase_orders").get().cnt;
-  const pendingOrders = db.prepare("SELECT COUNT(*) as cnt FROM purchase_orders WHERE status='draft' OR status='pending'").get().cnt;
+  const activeProjects = db.prepare("SELECT COUNT(*) as cnt FROM projects WHERE status='in_progress' AND org_id = ?").get(orgId).cnt;
+  const totalOrders = db.prepare("SELECT COUNT(*) as cnt FROM purchase_orders WHERE org_id = ?").get(orgId).cnt;
+  const pendingOrders = db.prepare("SELECT COUNT(*) as cnt FROM purchase_orders WHERE (status='draft' OR status='pending') AND org_id = ?").get(orgId).cnt;
   const bankBalance = db.prepare("SELECT balance FROM accounts WHERE code='1002'").get()?.balance || 0;
-  const lowStockItems = db.prepare("SELECT COUNT(*) as cnt FROM products WHERE stock_qty <= min_stock AND status='active'").get().cnt;
+  const lowStockItems = db.prepare("SELECT COUNT(*) as cnt FROM products WHERE stock_qty <= min_stock AND status='active' AND org_id = ?").get(orgId).cnt;
 
   // 月度收入趋势（近6个月）
   const revenueTrend = db.prepare(`
     SELECT strftime('%Y-%m', created_at) as month,
-           SUM(CASE WHEN type='sales' THEN total ELSE 0 END) as income,
-           SUM(CASE WHEN type='purchase' THEN total ELSE 0 END) as expense
-    FROM invoices WHERE created_at >= date('now', '-6 months')
+           SUM(CASE WHEN type='sales' THEN COALESCE(NULLIF(base_total,0), total) ELSE 0 END) as income,
+           SUM(CASE WHEN type='purchase' THEN COALESCE(NULLIF(base_total,0), total) ELSE 0 END) as expense
+    FROM invoices WHERE org_id = ? AND created_at >= date('now', '-6 months')
     GROUP BY strftime('%Y-%m', created_at) ORDER BY month
-  `).all();
+  `).all(orgId);
 
   // 销售漏斗
   const salesFunnel = db.prepare(`
-    SELECT stage, COUNT(*) as count, SUM(amount) as amount FROM sales_leads GROUP BY stage ORDER BY count DESC
-  `).all();
+    SELECT stage, COUNT(*) as count, SUM(amount) as amount FROM sales_leads WHERE org_id = ? GROUP BY stage ORDER BY count DESC
+  `).all(orgId);
 
   // 部门人员分布
   const deptDistribution = db.prepare(`
@@ -46,18 +49,18 @@ router.get('/', (req, res) => {
            COUNT(t.id) as total_tasks
     FROM projects p
     LEFT JOIN tasks t ON t.project_id = p.id
-    WHERE p.status IN ('in_progress', 'planning')
+    WHERE p.status IN ('in_progress', 'planning') AND p.org_id = ?
     GROUP BY p.id
     ORDER BY CASE p.priority WHEN 'high' THEN 0 WHEN 'medium' THEN 1 ELSE 2 END, p.progress DESC
     LIMIT 5
-  `).all();
+  `).all(orgId);
 
   // 库存预警
   const stockAlerts = db.prepare(`
     SELECT p.code, p.name, p.stock_qty, p.min_stock, p.unit, s.name as supplier_name
     FROM products p LEFT JOIN suppliers s ON p.supplier_id = s.id
-    WHERE p.stock_qty <= p.min_stock AND p.status='active' ORDER BY (p.stock_qty - p.min_stock) LIMIT 8
-  `).all();
+    WHERE p.stock_qty <= p.min_stock AND p.status='active' AND p.org_id = ? ORDER BY (p.stock_qty - p.min_stock) LIMIT 8
+  `).all(orgId);
 
   // 最新通知
   const notifications = db.prepare(`
@@ -69,17 +72,17 @@ router.get('/', (req, res) => {
     SELECT t.*, p.name as project_name, u.full_name as assignee_name FROM tasks t
     JOIN projects p ON t.project_id = p.id
     LEFT JOIN users u ON t.assignee_id = u.id
-    WHERE t.status != 'done' ORDER BY t.due_date ASC LIMIT 8
-  `).all();
+    WHERE t.status != 'done' AND p.org_id = ? ORDER BY t.due_date ASC LIMIT 8
+  `).all(orgId);
 
   // 客户分布（按地区）
   const customerByProvince = db.prepare(`
-    SELECT province, COUNT(*) as count FROM customers WHERE status='active' GROUP BY province ORDER BY count DESC LIMIT 8
-  `).all();
+    SELECT province, COUNT(*) as count FROM customers WHERE status='active' AND org_id = ? GROUP BY province ORDER BY count DESC LIMIT 8
+  `).all(orgId);
 
   res.json({
     kpis: { totalRevenue, totalCustomers, totalEmployees, activeProjects, totalOrders, pendingOrders, bankBalance, lowStockItems,
-      receivables: db.prepare("SELECT SUM(total - paid_amount) as amt FROM invoices WHERE type='sales' AND status!='paid'").get()?.amt || 0 },
+      receivables: db.prepare("SELECT SUM(COALESCE(NULLIF(base_total,0), total) - paid_amount * COALESCE(exchange_rate,1)) as amt FROM invoices WHERE type='sales' AND status!='paid' AND org_id = ?").get(orgId)?.amt || 0 },
     revenueTrend, salesFunnel, deptDistribution, projectProgress, stockAlerts, notifications, recentTasks, customerByProvince
   });
 });

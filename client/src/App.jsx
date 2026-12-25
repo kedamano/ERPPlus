@@ -21,11 +21,13 @@ const FinancePage = lazy(() => import('./pages/Finance'))
 const ProjectsPage = lazy(() => import('./pages/Projects'))
 const UsersPage = lazy(() => import('./pages/Users'))
 const AIAssistant = lazy(() => import('./pages/AIAssistant'))
+const Insights = lazy(() => import('./pages/Insights'))
 const Analytics = lazy(() => import('./pages/Analytics'))
 const Profile = lazy(() => import('./pages/Profile'))
 const Announcements = lazy(() => import('./pages/Announcements'))
 const SystemConfigs = lazy(() => import('./pages/SystemConfigs'))
 const SystemLogs = lazy(() => import('./pages/SystemLogs'))
+const Organizations = lazy(() => import('./pages/Organizations'))
 
 export const ThemeContext = createContext(null)
 
@@ -54,7 +56,7 @@ function PageLoader() {
     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '60vh' }}>
       <div style={{ textAlign: 'center' }}>
         <div className="spinner" style={{ margin: '0 auto 16px' }} />
-        <div style={{ fontSize: 14, color: '#94a3b8' }}>页面加载中...</div>
+        <div style={{ fontSize: 14, color: 'var(--text-muted)' }}>页面加载中...</div>
       </div>
     </div>
   )
@@ -113,9 +115,11 @@ export default function App() {
                           <Route path="/projects/*" element={<AuthorizedRoute permission="projects" menu="projects"><ProjectsPage /></AuthorizedRoute>} />
                           <Route path="/users/*" element={<AuthorizedRoute permission="users" menu="users"><UsersPage /></AuthorizedRoute>} />
                           <Route path="/ai/*" element={<AuthorizedRoute permission="ai" menu="ai"><AIAssistant /></AuthorizedRoute>} />
+                          <Route path="/insights/*" element={<AuthorizedRoute permission="dashboard" menu="analytics"><Insights /></AuthorizedRoute>} />
                           <Route path="/analytics/*" element={<AuthorizedRoute permission="dashboard" menu="analytics"><Analytics /></AuthorizedRoute>} />
                           <Route path="/profile" element={<Profile />} />
                           <Route path="/announcements" element={<Announcements />} />
+                          <Route path="/system/orgs" element={<AuthorizedRoute permission="system" menu="system"><Organizations /></AuthorizedRoute>} />
                           <Route path="/system/configs" element={<AuthorizedRoute permission="system" menu="system"><SystemConfigs /></AuthorizedRoute>} />
                           <Route path="/system/logs" element={<AuthorizedRoute permission="system" menu="system"><SystemLogs /></AuthorizedRoute>} />
                           <Route path="*" element={<Navigate to="/" replace />} />

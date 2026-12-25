@@ -1,82 +1,151 @@
 <div align="center">
 
+<img src="docs/images/logo.svg" width="88" alt="ERPPlus logo" />
+
 # ERPPlus
 
-### 轻量、可自托管的企业资源规划系统
+### AI 时代的企业经营中枢 · The open-source, AI-native ERP
 
-**把客户、销售、采购、库存、财务、人事和项目放进同一套业务模型。**<br>
-React 18 + Express 4 + SQLite，单进程部署，内置经营分析、BI 与可选的 AI 数据助手。
+把客户、销售、采购、库存、财务、项目与人事放进同一套业务模型，<br />
+再用 AI 把数据变成洞察，把洞察变成行动。
 
 [![Node.js](https://img.shields.io/badge/Node.js-20%20LTS-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
 [![React](https://img.shields.io/badge/React-18-149ECA?logo=react&logoColor=white)](https://react.dev/)
 [![Express](https://img.shields.io/badge/Express-4-000000?logo=express&logoColor=white)](https://expressjs.com/)
 [![SQLite](https://img.shields.io/badge/SQLite-better--sqlite3-003B57?logo=sqlite&logoColor=white)](https://www.sqlite.org/)
-[![Tests](https://img.shields.io/badge/tests-505%20passed-16a34a)](#工程质量与测试)
+[![Tests](https://img.shields.io/badge/tests-666%20passed-16a34a)](#工程质量与测试)
 [![License](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENSE)
 
-[快速开始](#快速开始) · [功能模块](#功能模块) · [系统架构](#系统架构) · [工程质量](#工程质量与测试) · [安全与部署](#安全与部署) · [开发指南](#开发指南)
+[快速开始](#快速开始) · [功能全景](#功能全景) · [AI 原生](#ai-原生从洞察到行动) · [多组织与多币种](#多组织与多币种) · [系统架构](#系统架构) · [工程质量](#工程质量与测试) · [路线图](docs/roadmap.md) · [文档](#文档)
 
 </div>
 
 ---
 
-![ERPPlus 工作台展示图](docs/images/dashboard-preview.png)
+![ERPPlus 工作台](docs/images/dashboard.png)
 
-> 展示图依据当前工作台布局与演示数据制作，实际指标由系统实时计算。
->
-> **项目定位**：面向中小团队、企业内部工具、ERP 学习与二次开发。主线是单体应用 + 文件数据库，不需要额外的数据库服务。
->
-> **成熟度**：核心业务闭环（销售/采购/库存/财务）已打通，权限、审计、幂等、错误码与自动化测试已落地；正式生产前仍建议完成部署加固、真实业务验收与备份恢复演练。`services/` 下的微服务是实验性重构，不是运行入口。
+<p align="center"><sub>工作台：实时 KPI、AI 经营健康度、风险与机会洞察、快捷入口与全局命令面板（⌘K）</sub></p>
 
-## 为什么选择 ERPPlus
+## 为什么是 ERPPlus
+
+大多数轻量 ERP 只做到「把表单存进数据库」：销售发货不扣库存，采购收货不写流水，财务开票靠手工对账，AI 只是聊天框。ERPPlus 的取舍很明确：
 
 - **业务真的连起来**：销售订单发货自动扣库存并写出库流水，开票生成应收，财务收款核销；采购收货自动入库。状态机在后端拦截非法流转，不靠前端隐藏按钮。
-- **权限不是装饰**：多角色并集、四档数据范围（全部/本部门及下级/本部门/本人）、敏感字段默认脱敏，API 与 CSV 导出走同一套过滤，改角色即时生效。
-- **轻量但不简陋**：SQLite + WAL + 复合索引 + 事务；十万级数据的分页与聚合有实测数据，不把全表排序留在接口里。
-- **可维护的前端**：通用 `DataTable` / `Modal` / `StateView` / `Toast`，列表页三态统一，标签页、页码与筛选条件写入 URL，刷新和分享链接不丢状态。
-- **面向经营**：工作台 KPI、账龄、趋势与回归预测、库存预警、BI 多维分析与 CSV 导出。
-- **可选 AI**：接入智谱 GLM，把实时 ERP 数据注入上下文，支持流式回答、图片理解、文件上传与结构化财务报表；不配置密钥不影响其他模块。
+- **AI 原生，而不是加个聊天框**：六维经营健康度、风险/机会洞察、3 个月收支预测、智能补货、AI 行动审批流、自然语言取数、洞察订阅推送与单据 OCR，全部基于实时业务数据与 RBAC 权限裁剪；未配置大模型密钥时规则引擎仍可完整运行。
+- **多组织与多币种开箱即用**：总部 / 分公司数据隔离、顶栏一键切换、成员授权；发票 / 销售单 / 采购单支持外币与本位币折算，财务统计与洞察按本位币汇总。
+- **权限不是装饰**：多角色并集、四档数据范围（全部 / 本部门及下级 / 本部门 / 本人）、敏感字段默认脱敏；API、搜索、导出、导入与 AI 洞察走同一套过滤。
+- **轻量但不简陋**：React 18 + Express 4 + SQLite（WAL + 复合索引 + 事务），单进程即可部署；十万级数据的分页与聚合有实测数据。
+- **现代设计系统**：参考 Linear × Vercel Geist × shadcn/ui，中性 zinc 表面 + 单一 indigo 强调色、Inter 字体栈、紧凑密度、细边框；支持暗色模式、移动端、键盘焦点环与 `prefers-reduced-motion`。
 
-## 功能模块
+> **项目定位**：面向中小团队、企业内部工具、ERP 学习与二次开发。主线是单体应用 + 文件数据库，不需要额外的数据库服务。`services/` 下的微服务是实验性重构，不是运行入口。
+>
+> **成熟度**：核心业务闭环（销售 / 采购 / 库存 / 财务）已打通，权限、审计、幂等、错误码、多组织多币种与自动化测试已落地；正式生产前仍建议完成部署加固、真实业务验收与备份恢复演练。
 
-| 业务域 | 已实现能力 |
-| --- | --- |
-| **经营工作台** | 银行余额、应收应付、员工、客户、项目、采购等 KPI；收支趋势、销售漏斗、部门分布、库存预警、近期任务与公告 |
-| **财务管理** | 会计科目、借贷凭证（借贷平衡校验）、应收/应付发票、部分付款与付清、超额付款拦截、账龄与财务统计 |
-| **客户关系 CRM** | 客户档案与信用等级、销售线索与赢单率、技术支持/投诉/咨询工单、负责人分配、状态流转与分析 |
-| **供应链与库存** | 产品、供应商、采购订单及明细、审批与收货；收货自动增加库存并生成流水；低库存与断货预警 |
-| **销售订单** | 销售单及明细、`draft → confirmed → shipped → closed` 状态机；发货整单预校验库存后扣减；一键开票并防重复开票 |
-| **人力资源** | 员工档案、部门、招聘职位、候选人、绩效考核、培训计划与薪资统计（受字段权限保护） |
-| **项目管理** | 项目预算与实际成本、优先级、起止日期、进度、任务看板与负责人 |
-| **商业智能 BI** | 综合概览、多维分析、3/6/12 个月趋势、线性回归预测、库存消耗预警、逾期应收与自定义报表 |
-| **AI 数据助手** | GLM 流式对话、ERP 实时数据上下文、图片理解、文件上传、模型选择、会话导入导出 |
-| **组织与权限** | 用户、角色、部门；功能/菜单/数据范围/字段四层授权；登录日志、API 日志、操作审计、公告与字典 |
-| **数据交换** | 客户、线索、产品、供应商、凭证、发票、员工、项目、任务的 CSV 导出（UTF-8 BOM 兼容 Excel） |
-| **批量导入** | 产品、供应商、客户、员工支持 Excel/CSV：模板下载、逐行校验、预览后确认、按业务键去重或覆盖、导入审计 |
+## 功能全景
 
-> 财务面向轻量业务管理，不是完整总账或税务申报系统；不含多币种、多公司、生产制造、工资核算与电子发票对接。
+| 业务域                 | 已实现能力                                                                                                                                                                                                                                            |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **经营工作台**         | 银行余额、应收应付、员工、客户、项目、采购等 KPI；收支趋势、销售漏斗、部门分布、库存预警、近期任务与公告                                                                                                                                              |
+| **财务管理**           | 会计科目、借贷凭证（借贷平衡校验）、应收 / 应付发票、部分付款与付清、超额付款拦截、账龄与财务统计                                                                                                                                                     |
+| **客户关系 CRM**       | 客户档案与信用等级、销售线索与赢单率、技术支持 / 投诉 / 咨询工单、负责人分配、状态流转与分析                                                                                                                                                          |
+| **供应链与库存**       | 产品、供应商、采购订单及明细、审批与收货；收货自动增加库存并生成流水；低库存与断货预警                                                                                                                                                                |
+| **销售订单**           | 销售单及明细、`draft → confirmed → shipped → closed` 状态机；发货整单预校验库存后扣减；一键开票并防重复开票                                                                                                                                           |
+| **人力资源**           | 员工档案、部门、招聘职位、候选人、绩效考核、培训计划与薪资统计（受字段权限保护）                                                                                                                                                                      |
+| **项目管理**           | 项目预算与实际成本、优先级、起止日期、进度、任务看板与负责人                                                                                                                                                                                          |
+| **AI 经营洞察**        | 六维健康度评分（现金流 / 应收 / 盈利 / 库存 / 销售 / 项目）、风险与机会识别、3 个月收支预测、应收账龄、智能补货建议与**一键生成采购草稿**、AI 经营简报（未配置大模型时规则引擎兜底）                                                                  |
+| **洞察历史与趋势**     | 每日健康度快照（按用户隔离）、7 天对比、风险关闭率、已关闭 / 新增风险与各维度分数变化                                                                                                                                                                 |
+| **AI 行动中心**        | 补货 / 应收催收 / 滞留订单跟进三类行动：提交审批 → 批准执行 / 拒绝 → 通知相关角色 → 写审计日志并发布 Webhook 事件；支持幂等与重复审批拦截                                                                                                             |
+| **自然语言取数**       | 12 个白名单查询模板（低库存、逾期应收、现金头寸、库存价值、产品销量、销售漏斗、Top 客户、客户区域、近 6 月收支、项目风险、部门人数、采购订单状态），按权限与数据范围隔离，返回摘要 + 表格 + 图表                                                      |
+| **洞察订阅与推送**     | 按严重级别订阅经营洞察；新增高优先级洞察自动写入站内通知并发布 `insights.alert` Webhook 事件；支持「立即推送摘要」（`insights.digest`）                                                                                                               |
+| **AI 单据识别（OCR）** | 上传发票 / 采购单 / 销售订单 / 收据图片，GLM-4V 抽取单据号、日期、对方单位、金额、税额、明细等字段；核对后一键预填财务发票、采购订单或销售订单表单，人工确认后落库                                                                                    |
+| **多组织与多币种**     | 组织档案与成员授权（总部 / 华东分公司示例），顶栏一键切换当前组织；CRM、供应链、销售、财务、项目、工作台、经营洞察、商业智能、全局搜索、CSV 导出与批量导入均按组织隔离；币种与汇率维护（CNY / USD / EUR / HKD / JPY），单据记录原币、汇率与本位币金额 |
+| **全局搜索与命令面板** | `⌘K / Ctrl+K` 跨模块搜索客户、线索、销售单、产品、供应商、采购单、发票、项目、任务与员工；按模块权限、数据范围与组织过滤；支持页面导航、快捷操作与一键向 AI 提问                                                                                      |
+| **AI 副驾驶**          | 任意页面可唤起的侧边抽屉，自动携带当前页面上下文；配置 GLM 时流式对话，未配置时自动降级为本地经营洞察简报                                                                                                                                             |
+| **商业智能 BI**        | 综合概览、多维分析、3 / 6 / 12 个月趋势、线性回归预测、库存消耗预警、逾期应收与自定义报表；按组织隔离并支持 CSV 导出                                                                                                                                  |
+| **AI 数据助手**        | GLM 流式对话、ERP 实时数据上下文、图片理解、文件上传、模型选择、会话导入导出                                                                                                                                                                          |
+| **组织与权限**         | 用户、角色、部门；功能 / 菜单 / 数据范围 / 字段四层授权；登录日志、API 日志、操作审计、公告与字典                                                                                                                                                     |
+| **数据交换**           | 客户、线索、产品、供应商、凭证、发票、员工、项目、任务的 CSV 导出（UTF-8 BOM 兼容 Excel）                                                                                                                                                             |
+| **批量导入**           | 产品、供应商、客户、员工支持 Excel / CSV：模板下载、逐行校验、预览后确认、按业务键去重或覆盖、导入审计；业务数据按当前组织写入与去重                                                                                                                  |
 
-## 一次完整业务体验
+> 财务面向轻量业务管理，不是完整总账或税务申报系统；已支持多组织与多币种，但不含生产制造、工资核算与电子发票对接。
 
-1. 用 `admin` 登录，查看工作台 KPI、销售漏斗、项目进度与库存预警。
-2. 在 CRM 新建客户与线索，创建服务工单并指派负责人、推进状态。
-3. 在供应链创建采购订单，审批后确认收货，检查产品库存与库存流水。
-4. 在销售订单选客户与产品下单，点「发货」自动扣库存并写出库流水，再点「开票」生成应收；到财务做部分付款与付清，完成销售闭环。
-5. 在「商业智能」查看趋势与多维分析，按日期范围导出 CSV。
-6. 配置 `GLM_API_KEY` 后，在 AI 助手询问经营情况或生成财务报表；未配置时跳过。
-7. 换成 `wangfang`（财务经理）或 `chenjun`（销售经理）登录，验证菜单、数据范围与字段脱敏的差异。
+## 产品一瞥
+
+<table>
+  <tr>
+    <td width="50%">
+      <img src="docs/images/insights.png" alt="AI 经营洞察" />
+      <p align="center"><b>AI 经营洞察</b> · 六维健康度、风险与机会、预测与补货建议</p>
+    </td>
+    <td width="50%">
+      <img src="docs/images/organizations.png" alt="组织与币种" />
+      <p align="center"><b>组织与币种</b> · 多组织档案、本位币与汇率维护</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%">
+      <img src="docs/images/multi-currency.png" alt="多币种单据" />
+      <p align="center"><b>多币种单据</b> · 原币金额与本位币折算同时呈现</p>
+    </td>
+    <td width="50%">
+      <img src="docs/images/command-palette.png" alt="命令面板" />
+      <p align="center"><b>命令面板</b> · ⌘K 跨模块搜索、导航与问 AI</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%">
+      <img src="docs/images/ocr.png" alt="单据 OCR" />
+      <p align="center"><b>AI 单据识别</b> · 上传单据图片，抽取字段并预填表单</p>
+    </td>
+    <td width="50%">
+      <img src="docs/images/dark-mode.png" alt="暗色模式" />
+      <p align="center"><b>暗色模式</b> · 与亮色主题一致的 token 与对比度</p>
+    </td>
+  </tr>
+</table>
+
+## AI 原生：从洞察到行动
+
+```mermaid
+flowchart LR
+    A[业务数据<br/>销售 / 采购 / 库存 / 财务 / 项目] --> B[AI 经营洞察引擎]
+    B --> C[六维健康度与风险识别]
+    B --> D[自然语言取数]
+    B --> E[洞察订阅与推送]
+    C --> F[AI 行动中心]
+    F -->|批准| G[生成采购草稿 / 催收任务 / 订单跟进]
+    F -->|拒绝| H[记录决策与审计]
+    G --> I[站内通知 + Webhook 事件]
+    J[单据 OCR] --> K[预填发票 / 采购单 / 销售单]
+    K --> A
+```
+
+- **主动洞察**：不等用户提问，系统持续计算健康度、风险与机会，并按严重程度排序。
+- **洞察可执行**：每条洞察都带指标、建议与跳转入口；补货建议可直接生成采购草稿，或提交审批进入行动中心。
+- **零门槛可用**：未配置大模型密钥时，规则引擎仍能产出完整洞察与经营简报；配置 `GLM_API_KEY` 后自动升级为自然语言对话、AI 润色与单据 OCR。
+- **权限不妥协**：洞察、搜索、行动、自然语言取数、BI、导出与导入严格按模块权限、数据范围与当前组织裁剪，AI 不能绕过 RBAC。
+
+详细方案见 [docs/ai-native-erp.md](docs/ai-native-erp.md)。
+
+## 多组织与多币种
+
+- **组织隔离**：`organizations` / `user_organizations` 管理组织与成员；`X-Org-Id` 请求头或 `?org_id=` 指定当前组织，默认取用户所属组织；超级管理员可切换任意启用组织，其他用户按成员授权校验。
+- **全链路过滤**：客户、供应商、产品、销售单、采购单、发票、凭证、项目、线索、工单均带 `org_id`；列表、详情、写操作、搜索、导出、导入、BI 与洞察统一隔离。
+- **多币种单据**：发票、销售单、采购单记录 `currency`、`exchange_rate` 与 `base_total`；销售单开票继承订单币种；财务统计、工作台与洞察按本位币汇总。
+- **汇率维护**：内置 CNY / USD / EUR / HKD / JPY，支持任意两币种换算；汇率维护仅超级管理员，本位币汇率固定为 1。
+- **前端体验**：顶栏组织切换器、组织与币种管理页、单据币种选择与本位币折算预览、列表原币 + 本位币双显示。
 
 ## 快速开始
 
 ### 环境要求
 
-| 依赖 | 要求 |
-| --- | --- |
-| Node.js | **20 LTS**（仓库提供 `.nvmrc`，后端声明 `engines.node: >=20 <21`） |
-| 包管理器 | npm |
-| 数据库 | 无需安装，默认 `server/data/erp.db` |
-| AI（可选） | 智谱开放平台 `GLM_API_KEY` |
-| 操作系统 | Windows / macOS / Linux；一键脚本仅适用于 Windows |
+| 依赖       | 要求                                                                                     |
+| ---------- | ---------------------------------------------------------------------------------------- |
+| Node.js    | **20 LTS 及以上**（仓库提供 `.nvmrc`，后端声明 `engines.node: >=20`，已在 Node 24 验证） |
+| 包管理器   | npm                                                                                      |
+| 数据库     | 无需安装，默认 `server/data/erp.db`                                                      |
+| AI（可选） | 智谱开放平台 `GLM_API_KEY`                                                               |
+| 操作系统   | Windows / macOS / Linux；一键脚本仅适用于 Windows                                        |
 
 ### 1. 获取代码并安装依赖
 
@@ -84,8 +153,8 @@ React 18 + Express 4 + SQLite，单进程部署，内置经营分析、BI 与可
 git clone https://github.com/kedamano/ERPPlus.git
 cd ERPPlus
 
-npm --prefix server install
-npm --prefix client install
+npm install                      # 根工作区：安装 server 与 services/shared 共享依赖
+npm --prefix client install      # 前端依赖
 ```
 
 ### 2. 配置环境变量
@@ -97,14 +166,14 @@ node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
 
 把生成的随机串写入 `JWT_SECRET`：
 
-| 变量 | 必需 | 说明 |
-| --- | --- | --- |
-| `JWT_SECRET` | **是** | 至少 32 字符，不满足时后端拒绝启动 |
-| `PORT` | 否 | API 端口，默认 `3001` |
-| `DB_PATH` | 否 | SQLite 路径，默认 `server/data/erp.db` |
-| `GLM_API_KEY` | AI 必需 | 仅影响 AI 助手 |
-| `LOG_LEVEL` | 否 | 例如 `info` / `debug` |
-| `NODE_ENV` | 否 | 设为 `production` 时不挂载 Swagger UI |
+| 变量          | 必需    | 说明                                                                 |
+| ------------- | ------- | -------------------------------------------------------------------- |
+| `JWT_SECRET`  | **是**  | 至少 32 字符，不满足时后端拒绝启动                                   |
+| `PORT`        | 否      | API 端口，默认 `3001`                                                |
+| `DB_PATH`     | 否      | SQLite 路径，默认 `server/data/erp.db`                               |
+| `GLM_API_KEY` | AI 必需 | 仅影响 AI 助手、AI 简报润色与单据 OCR                                |
+| `LOG_LEVEL`   | 否      | 例如 `info` / `debug`                                                |
+| `NODE_ENV`    | 否      | 设为 `production` 时不挂载 Swagger UI，并由 Express 托管前端构建产物 |
 
 > 只使用自己的 `.env`，不要提交任何真实密钥；`server/.env.example` 仅保存模板。
 
@@ -117,90 +186,89 @@ npm --prefix client run dev   # 终端二：前端
 
 打开 <http://localhost:5173>。Windows 也可在完成依赖安装与 `.env` 配置后双击 **`启动系统.bat`**。
 
-| 入口 | 地址 |
-| --- | --- |
-| Web 应用 | `http://localhost:5173` |
-| 健康检查 | `http://localhost:3001/health` |
-| Prometheus 指标 | `http://localhost:3001/metrics` |
-| Swagger | `http://localhost:3001/api-docs`（仅非生产环境） |
-| API | 规范路径 `/api/v1/*`，`/api/*` 作为兼容别名保留 |
+| 入口            | 地址                                             |
+| --------------- | ------------------------------------------------ |
+| Web 应用        | `http://localhost:5173`                          |
+| 健康检查        | `http://localhost:3001/health`                   |
+| Prometheus 指标 | `http://localhost:3001/metrics`                  |
+| Swagger         | `http://localhost:3001/api-docs`（仅非生产环境） |
+| API             | 规范路径 `/api/v1/*`，`/api/*` 作为兼容别名保留  |
 
-首次启动自动建表、执行幂等迁移并填充演示数据，重复启动不会重复写入。
+首次启动自动建表、执行幂等迁移并填充演示数据，重复启动不会重复写入。Docker / pm2 / systemd / Nginx / 备份恢复见 [docs/deployment.md](docs/deployment.md)。
 
 ### 演示账号
 
-| 账号 | 密码 | 角色 | 数据范围 |
-| --- | --- | --- | --- |
-| `admin` | `Admin@123` | 超级管理员 | 全部 |
-| `zhangwei` | `Admin@123` | 超级管理员 | 全部 |
-| `wangfang` | `Admin@123` | 财务经理 | 全部 |
-| `chenjun` | `Admin@123` | 销售经理 | 本部门及下级 |
-| `lihua` | `Admin@123` | 人事经理 | 本部门及下级 |
-| `zhaoming` | `Admin@123` | 普通员工 | 本人 |
+| 账号       | 密码        | 角色       | 数据范围                        |
+| ---------- | ----------- | ---------- | ------------------------------- |
+| `admin`    | `Admin@123` | 超级管理员 | 全部（可切换总部 / 华东分公司） |
+| `zhangwei` | `Admin@123` | 超级管理员 | 全部（可切换总部 / 华东分公司） |
+| `wangfang` | `Admin@123` | 财务经理   | 全部                            |
+| `chenjun`  | `Admin@123` | 销售经理   | 本部门及下级                    |
+| `lihua`    | `Admin@123` | 人事经理   | 本部门及下级                    |
+| `zhaoming` | `Admin@123` | 普通员工   | 本人                            |
 
 **部署到可访问环境前必须修改全部演示密码。** 需要空库时，先备份并移走数据库文件，再让初始化流程重新生成；不要在运行中直接删除 SQLite 文件。
 
+## 一次完整业务体验
+
+1. 用 `admin` 登录，查看工作台 KPI、AI 经营洞察（健康度、风险与机会）与快捷入口。
+2. 按 `⌘K / Ctrl+K` 打开命令面板，搜索「格力」直接跳转客户、线索、销售单、发票与项目；输入任意问题回车即可唤起 AI 副驾驶。
+3. 在「AI 经营洞察」查看六维健康度、健康度趋势、收支预测、应收账龄、项目风险雷达与智能补货建议；点击「提交审批」创建待审批行动，再到「AI 行动中心」批准执行（或直接「一键生成采购草稿」），最后点「生成 AI 经营简报」。
+4. 在洞察页顶部开启「洞察订阅与推送」，选择最低级别并点击「立即推送摘要」，到通知公告查看站内提醒；Webhook 订阅方可接收 `insights.alert` / `insights.digest` 事件。
+5. 在「自然语言取数」输入「哪些产品需要补货？」「逾期应收有多少？」等问题，查看摘要、表格与图表。
+6. 在 CRM 新建客户与线索，创建服务工单并指派负责人、推进状态。
+7. 在供应链创建采购订单，审批后确认收货，检查产品库存与库存流水。
+8. 在销售订单选客户与产品下单，点「发货」自动扣库存并写出库流水，再点「开票」生成应收；到财务做部分付款与付清，完成销售闭环。
+9. 在「商业智能」查看趋势与多维分析，按日期范围导出 CSV。
+10. 配置 `GLM_API_KEY` 后，AI 副驾驶与 AI 助手使用 GLM 流式对话；未配置时 AI 副驾驶自动降级为本地经营洞察简报，不影响其他功能。
+11. 换成 `wangfang`（财务经理）或 `chenjun`（销售经理）登录，验证菜单、数据范围、字段脱敏与洞察 / 搜索 / 行动 / 自然语言取数的权限裁剪差异。
+12. 配置 `GLM_API_KEY` 后，在财务「应收账款 / 应付账款」、供应链「采购订单」或销售订单页点击「AI 识别单据」，上传单据图片 → 核对识别结果 → 应用到表单 → 确认保存；未配置密钥时弹窗会提示不可用，仍可手动录入。
+13. 在顶栏组织切换器从「总部」切到「华东分公司」，观察 CRM / 供应链 / 销售 / 财务 / 项目 / 工作台 / BI / 搜索数据随组织隔离；到「系统管理 → 组织与币种」维护组织档案与汇率，在财务发票、销售订单、采购订单表单选择 USD 等外币，列表同时显示原币金额与本位币折算金额。
+
 ## 系统架构
 
-```text
-Browser / React SPA
-  React 18 · Vite · React Router 6 · Recharts · Axios
-                │
-                │ Bearer JWT · JSON / SSE · Idempotency-Key
-                ▼
-Express API :3001
-  Helmet · CORS · Rate Limit · Validation · Error Codes
-  Auth & RBAC（功能/菜单/数据范围/字段）· Audit · Pagination
-  CSV Export · Batch Import · Webhooks · Prometheus /metrics
-                │
-        ┌───────┴────────┬──────────────────┐
-        ▼                ▼                  ▼
-SQLite / WAL      Local uploads        GLM API（可选）
-better-sqlite3    AI images/files      streaming chat
+```mermaid
+flowchart TB
+    subgraph Client[React 18 SPA]
+      UI[页面与公共组件<br/>DataTable / Modal / Toast / StateView]
+      AIUI[命令面板 / AI 副驾驶 / 洞察面板 / OCR 弹窗]
+      I18N[i18next 中英文]
+    end
+
+    subgraph Server[Express 4 单体 API]
+      AUTH[认证与 RBAC<br/>多角色 / 数据范围 / 字段权限]
+      ORG[组织上下文<br/>X-Org-Id / 成员授权]
+      MOD[业务模块<br/>CRM / 供应链 / 销售 / 财务 / 项目 / HR]
+      AI[AI 能力<br/>洞察 / 行动 / 取数 / 订阅 / OCR / 搜索]
+      INFRA[基础设施<br/>幂等 / 审计 / 事件总线 / Webhook / 指标 / 缓存]
+    end
+
+    DB[(SQLite WAL<br/>better-sqlite3)]
+    GLM[智谱 GLM<br/>可选]
+
+    Client -->|REST /api/v1| Server
+    Server --> DB
+    AI -.->|配置密钥时| GLM
 ```
 
-| 层次 | 技术 |
-| --- | --- |
-| 前端 | React 18、Vite、React Router 6、Axios、Recharts、marked、DOMPurify |
-| 后端 | Node.js 20、Express 4、express-validator、Swagger JSDoc |
-| 数据 | SQLite、better-sqlite3、WAL、外键、复合索引与事务 |
-| 认证安全 | JWT、bcryptjs、Helmet、CORS 白名单、express-rate-limit |
-| 文件与日志 | Multer、Winston、Daily Rotate File |
-| 测试与 CI | Jest、Supertest、Vitest、Testing Library、Playwright、GitHub Actions |
+| 层        | 技术                                                                     |
+| --------- | ------------------------------------------------------------------------ |
+| 前端      | React 18、Vite、React Router、Recharts、i18next、Font Awesome            |
+| 后端      | Node.js 20+、Express 4、better-sqlite3、JWT、bcryptjs、multer、xlsx      |
+| 数据      | SQLite（WAL、外键、复合索引、事务）                                      |
+| AI        | 规则洞察引擎（内置）+ 智谱 GLM（可选，流式对话 / 简报润色 / GLM-4V OCR） |
+| 测试与 CI | Jest、Supertest、Vitest、Testing Library、Playwright、GitHub Actions     |
+| 部署      | 单进程 Node / Docker / docker-compose / pm2 / systemd / Nginx            |
 
-### 目录导航
+## 安全与权限
 
-```text
-ERPPlus/
-├── client/                      # 前端（Vite dev :5173）
-│   └── src/
-│       ├── pages/               # 工作台、CRM、财务、库存、销售、BI、AI…
-│       ├── components/ui/       # DataTable / Modal / StateView / Toast / FieldValue
-│       ├── hooks/               # useQueryState：URL 深链状态
-│       ├── utils/               # API、权限、常量、feedback、Markdown 安全渲染
-│       └── __tests__/           # Vitest + Testing Library
-├── server/                      # 后端（API :3001）
-│   └── src/
-│       ├── features/            # 按业务域拆分的 Express 路由
-│       ├── middleware/          # 认证、授权、审计、日志、分页、校验
-│       ├── database/            # 连接、建表、迁移、演示数据
-│       ├── utils/               # 日志、Swagger、CSV、事件总线、Webhook
-│       ├── app.js               # 应用组装，无监听副作用
-│       ├── bootstrap.js         # 数据库初始化
-│       └── index.js             # 进程入口
-├── services/                    # 实验性微服务；shared/ 为单体与微服务共用逻辑
-├── e2e/                         # Playwright 冒烟场景
-├── docs/                        # 部署、路线图、设计文档与展示图
-├── .github/workflows/ci.yml     # lint / test / audit / e2e / docker
-├── Dockerfile · docker-compose.yml
-└── 启动系统.bat
-```
-
-### 实验性微服务的边界
-
-`services/` 是参考 yudao-cloud 的重构尝试。认证、校验、分页、CSV 与日期清洗的**共享实现位于 `services/shared/`**，单体中的同名中间件仅转发到该目录，修改时请维护单一来源。
-
-微服务与单体仍存在路由命名、演示数据和枚举差异，前端也只对接单体 URL，因此不要把 `npm run start:gateway` 等命令当作生产启动方式，也不建议单体与微服务同时写同一数据库。
+- **认证**：JWT Access Token + 刷新机制；登录失败限流；登录日志与 API 日志可查。
+- **四层授权**：功能权限、菜单权限、数据范围（all / dept_and_child / dept / self）、字段权限（薪资、身份证等默认脱敏）。
+- **组织隔离**：`X-Org-Id` 上下文 + 成员授权；列表与按 ID 写操作同时校验，防跨组织 IDOR。
+- **写操作保护**：`Idempotency-Key` 幂等键覆盖发票创建 / 付款、凭证创建、采购下单 / 收货、销售下单 / 开票、AI 行动审批等；同键不同体返回 409。
+- **审计与事件**：关键写操作写审计日志（毫秒时间戳）；领域事件发布到 Webhook，支持 HMAC 签名。
+- **输入与文件**：参数校验、LIKE 通配符转义、上传文件魔数校验、导入实体白名单与行数上限。
+- **错误码**：统一业务错误码（yudao 风格分段编号），前端可按码精确处理。
 
 ## 工程质量与测试
 
@@ -215,121 +283,63 @@ npm --prefix client run build     # 前端生产构建
 
 CI（`.github/workflows/ci.yml`）在每次 push / PR 到 `main` 时执行：前后端 lint、后端覆盖率、前端测试与构建、依赖安全审计、Playwright E2E 冒烟、Docker 镜像构建验证。
 
-最近一次完整验证（2026-12-08，隔离 Linux 环境 / Node 22，Jest 30 / Vitest 1.6）：
+最近一次完整验证（2026-12-25，Node 24 / Jest 30 / Vitest 1.6）：
 
-| 范围 | 测试文件 | 结果 | 行覆盖率 |
-| --- | ---: | ---: | ---: |
-| 后端 | 23 | **327 passed + 3 todo** | **75.97%** |
-| 前端 | 26 | **178 passed** | **57.92%** |
+| 范围 | 测试文件 |                    结果 | 行覆盖率 |
+| ---- | -------: | ----------------------: | -------: |
+| 后端 |       30 | **436 passed + 3 todo** | **80%+** |
+| 前端 |       37 |          **230 passed** | **63%+** |
 
-覆盖重点：认证与四层授权、IDOR 防护、CSV 导出鉴权、财务借贷平衡与超额付款、库存超发与收货幂等、采购/销售状态机、批量导入校验、幂等键、错误码；前端公共组件的分页/排序/权限列/三态、深链状态与页面交互。
+覆盖重点：认证与四层授权、IDOR 防护、CSV 导出鉴权、财务借贷平衡与超额付款、库存超发与收货幂等、采购 / 销售状态机、批量导入校验、幂等键、错误码；AI 经营洞察（健康度、预测、补货、权限裁剪、幂等）、洞察历史与趋势、AI 行动中心（创建 / 批准 / 拒绝 / 通知 / 权限）、自然语言取数（12 个意图与权限）、全局搜索（通配符转义与权限过滤）、单据 OCR（校验 / 权限 / 解析 / 审计）；多组织与多币种（组织切换权限、跨组织隔离、汇率维护与换算、多币种单据与 base_total、财务统计本位币汇总、BI / 搜索 / 导出 / 导入组织隔离）；前端公共组件的分页 / 排序 / 权限列 / 三态、深链状态、命令面板、AI 副驾驶、洞察面板、行动中心、自然语言取数、组织切换器、组织与币种管理页及币种表单交互。
+
+> 测试数据库按 Jest worker 隔离（`test-<workerId>.db`），`npm --prefix server test` 可并行稳定运行。
 
 已完成的工程化阶段（详见 [docs/roadmap.md](docs/roadmap.md)）：
 
 - **P0 业务正确性**：补齐关键边界测试，修掉越权、借贷不平衡、发票删除保护、采购状态机等真实缺陷。
-- **P1 业务闭环与导入**：销售订单全链路；Excel/CSV 四类实体批量导入（预览→确认、去重、审计）。
+- **P1 业务闭环与导入**：销售订单全链路；Excel / CSV 四类实体批量导入（预览 → 确认、去重、审计）。
 - **P2 数据层性能**：分页反模式修正、复合索引补建、十万级数据压测。
-- **P3 前端工程质量**：公共组件与深链，四个核心业务页完成迁移，三态与错误提示统一。
+- **P3 前端工程质量**：公共组件与深链，核心业务页完成迁移，三态与错误提示统一。
+- **AI 原生升级**：洞察引擎、行动中心、自然语言取数、洞察订阅、单据 OCR。
+- **UI 彻底重构**：Linear × Vercel Geist × shadcn/ui 设计系统，暗色 / 移动端 / 可访问性。
+- **多组织与多币种**：组织隔离、成员授权、顶栏切换、币种汇率、多币种单据与本位币汇总。
 
-提交门禁：husky + lint-staged + commitlint。`pre-commit` 对暂存文件执行 `eslint --fix`，`commit-msg` 校验 Conventional Commits；根目录 `npm install` 会自动安装钩子。
+## 路线图
 
-## 权限、安全与审计
+| 方向                                  | 状态      | 说明                                        |
+| ------------------------------------- | --------- | ------------------------------------------- |
+| AI 经营洞察 / 行动中心 / 自然语言取数 | ✅ 已交付 | 六维健康度、审批执行、12 个白名单查询       |
+| 洞察历史 / 订阅推送                   | ✅ 已交付 | 每日快照、7 天对比、站内通知与 Webhook      |
+| 单据 OCR                              | ✅ 已交付 | GLM-4V 抽取字段并预填发票 / 采购单 / 销售单 |
+| 多组织与多币种                        | ✅ 已交付 | 组织隔离、成员授权、汇率维护、本位币汇总    |
+| OCR 扩展                              | 待排期    | PDF 单据、批量识别与更丰富的模板            |
+| AI 助手增强                           | 待排期    | 工具调用、会话持久化与更细的权限上下文      |
 
-### 授权模型（多角色 + 数据范围 + 字段权限）
+完整路线图与验收记录见 [docs/roadmap.md](docs/roadmap.md)。
 
-授权内核的唯一实现位于 `services/shared/src/middleware/authz.js`。
+## 文档
 
-**多角色**：用户与角色通过 `user_roles` 多对多关联。登录时聚合全部角色：功能权限与菜单取**并集**，数据范围取**最宽**，字段授权取并集；每次请求实时从数据库加载，改角色即时生效。
-
-| 层 | 载体 | 说明 |
-| --- | --- | --- |
-| 功能权限 | `roles.permissions` | 模块级，如 `finance`、`crm.*`、`*`；后端 `requirePermission` 校验 |
-| 菜单权限 | `roles.menus` | 控制导航与前端路由守卫；`*` 为全部 |
-| 数据权限 | `roles.data_scope` | `all` / `dept_and_child` / `dept` / `self`；部门树递归展开 |
-| 字段权限 | `roles.fields` | **默认保护**：薪资、身份证、出生日期未授权即脱敏为 `***`，聚合统计同样隐藏 |
-
-数据范围已落到客户/线索/工单、项目/任务、员工与绩效、凭证与发票；产品、供应商、科目等共享目录为公司级可见。列表与 CSV 导出使用同一过滤器。
-
-### 其他安全能力
-
-| 关注点 | 实现 |
-| --- | --- |
-| 身份认证 | bcrypt 哈希、24 小时 JWT；前端 401 串行刷新并排队重试 |
-| 导出保护 | `/api/export/*` 登录后按资源模块再次鉴权，未登记资源返回 404 |
-| 输入校验 | express-validator；金额、枚举、关联 ID 校验；SQL 全参数化 |
-| 写操作幂等 | `Idempotency-Key`（发票创建/付款、凭证、采购下单/收货）；同键同体重放，不同体 409；前端拦截器自动携带 |
-| 错误码 | 失败响应统一 `{ error, code }`，编码见 `services/shared/src/errors/`，前端按码分支而非文案匹配 |
-| 审计 | 登录日志、API 耗时/状态日志、关键操作审计；敏感请求字段脱敏 |
-| Web 安全 | Helmet、CORS 白名单、全局与登录限流 |
-| 文件上传 | 扩展名白名单、大小限制、文件名检查与魔数验证 |
-| AI 内容 | Markdown 经 DOMPurify 消毒并限制 URI 协议；AI 回复不能作为写操作授权 |
-
-## 安全与部署
-
-仓库提供 `Dockerfile`（多阶段构建）、`docker-compose.yml`（数据/上传/日志卷）与完整运维文档：[docs/deployment.md](docs/deployment.md)（Docker / pm2 / systemd / Nginx / 备份恢复 / 升级）。
-
-上线前至少完成：
-
-1. 设置独立强随机 `JWT_SECRET`，修改全部演示密码，按岗位配置角色与数据范围。
-2. 使用 HTTPS 与反向代理，把 CORS 来源改为真实前端域名，设置 `NODE_ENV=production`。
-3. 将 `server/data/`、`server/uploads/` 与日志目录放在持久化磁盘，建立定期备份、异地副本与恢复演练。
-4. 限制数据库、上传文件与日志的文件系统权限，不向公网暴露 SQLite 或管理日志。
-5. 配置进程守护、日志轮转、磁盘告警，并评估外部 AI 调用的数据发送策略。
-6. 用真实业务数据完成权限、财务、库存、并发与备份恢复验收。
-
-**SQLite + WAL 适合轻量部署，不等于水平扩展。** 多实例、高并发写入或数据库高可用场景，应先将数据层迁移到客户端/服务器数据库并完成兼容性验证。
-
-## 开发指南
-
-### 常用命令
-
-```bash
-npm --prefix server run dev      # 后端热重载
-npm --prefix client run dev      # 前端开发服务
-npm --prefix client run build    # 生产构建
-npm --prefix client run preview  # 预览构建产物
-```
-
-### 新增业务模块的顺序
-
-1. `server/src/database/schema.js` 增加表与索引；旧库使用幂等迁移。
-2. `server/src/features/<module>/` 建立路由，接入认证、模块权限、校验与分页。
-3. 在 `server/src/app.js` 注册路由并补充 Swagger 定义。
-4. 需要导出时在导出资源权限映射中登记，避免漏鉴权。
-5. `client/src/pages/` 创建页面，用 `DataTable`/`Modal`/`useQueryState` 组织列表与弹窗；在 `App.jsx` 注册权限路由、`Layout.jsx` 添加菜单。
-6. 补齐成功、校验失败、未登录与越权测试，更新 README 与文档。
-
-### 故障排查
-
-| 现象 | 处理 |
-| --- | --- |
-| 启动报 `JWT_SECRET` 错误 | 在 `server/.env` 设置至少 32 位随机密钥 |
-| better-sqlite3 ABI / `NODE_MODULE_VERSION` | 切换 Node 主版本后执行 `npm --prefix server rebuild better-sqlite3` |
-| 页面打不开或接口 404 | 确认 API 在 `3001`、前端在 `5173`，先启动后端 |
-| AI 提示未配置 | 仅影响 AI；设置有效 `GLM_API_KEY` 后重启后端 |
-| 演示数据不符合预期 | 先备份数据库，再用维护脚本清理/重建，勿直接改生产数据 |
-| 覆盖率命令报缺依赖 | 重新执行 `npm --prefix client install`（已声明 `@vitest/coverage-v8`） |
-
-相关文档：[部署与运维](docs/deployment.md) · [优化路线图](docs/roadmap.md) · [变更日志](CHANGELOG.md) · [贡献指南](CONTRIBUTING.md)
+- [AI 原生升级方案](docs/ai-native-erp.md) — 产品 / 项目 / 设计 / 前端 / 后端 / 测试六个视角的完整记录
+- [优化路线图](docs/roadmap.md) — 优先级、范围、验收标准与各轮交付结果
+- [部署指南](docs/deployment.md) — Docker / pm2 / systemd / Nginx / 备份恢复 / 升级 / 运维基线
+- [变更日志](CHANGELOG.md) — 版本变更记录
+- [贡献指南](CONTRIBUTING.md) — 开发流程、提交规范与测试要求
 
 ## 贡献
 
-欢迎围绕真实业务场景提交改进。建议先开 Issue 说明问题、影响范围与验收方式，再提交小而聚焦的 PR：
+欢迎 Issue 与 Pull Request。提交前请运行：
 
-- 保持模块边界，不在单体与实验性微服务之间引入第二套逻辑。
+```bash
+npm run lint
+npm --prefix server test
+npm --prefix client test
+npm --prefix client run build
+```
+
+- 提交信息遵循 Conventional Commits（`feat:` / `fix:` / `docs:` / `refactor:` / `test:`）。
 - 权限、财务、库存及关联数据变更必须补前后端测试。
-- 提交前运行后端测试、前端测试与生产构建。
-- 不提交 `.env`、真实密钥、数据库文件、上传文件、日志、覆盖率或构建产物。
+- 不要提交真实密钥、`.env` 或本地数据库文件。
 
-## 许可证
+## License
 
-本项目采用 **GNU Affero General Public License v3.0（AGPL-3.0）**，全文见 [LICENSE](LICENSE)。
-
-你可以自由使用、修改和分发，但分发修改版本时须以同一许可证开源；**若将修改后的版本作为网络服务提供给他人使用，也须向用户提供对应源码**。如需闭源商用，请联系版权所有者获取商业授权。
-
----
-
-<div align="center">
-<strong>ERPPlus · 让经营数据真正服务于决策</strong><br/>
-React · Express · SQLite · 可自托管
-</div>
+[AGPL-3.0](LICENSE) © 2026 ERPPlus

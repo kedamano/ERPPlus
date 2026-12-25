@@ -30,6 +30,12 @@ const EVENT_TYPES = [
   'crm.customer.created',
   'hr.employee.created',
   'projects.task.status_changed',
+  'ai.action.created',
+  'ai.action.executed',
+  'ai.action.rejected',
+  'insights.alert',
+  'insights.digest',
+  'ocr.extracted',
 ];
 
 /**
@@ -55,7 +61,7 @@ function publish(type, data = {}, meta = {}) {
         try {
           handler(event);
         } catch (e) {
-          // eslint-disable-next-line no-console
+           
           console.error(`[events] subscriber error for ${channel}:`, e.message);
         }
       }

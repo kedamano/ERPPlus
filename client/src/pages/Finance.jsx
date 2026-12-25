@@ -6,11 +6,17 @@ import Modal from '../components/ui/Modal'
 import { EmptyState } from '../components/ui/StateView'
 import { useQueryState } from '../hooks/useQueryState'
 import { notifyError, notifySuccess } from '../utils/feedback'
+import DocumentOcrModal from '../components/DocumentOcrModal'
+import { matchByName } from '../utils/ocrMatch'
+import { formatMoney, normalizeCurrencyList } from '../utils/currency'
 
 const ACCOUNT_TYPE = {
   asset: { label: '资产', cls: 'badge-primary' },
   liability: { label: '负债', cls: 'badge-warning' },
   income: { label: '收入', cls: 'badge-success' },
+  revenue: { label: '收入', cls: 'badge-success' },
+  cost: { label: '成本', cls: 'badge-danger' },
+  equity: { label: '权益', cls: 'badge-info' },
   expense: { label: '费用', cls: 'badge-danger' },
 }
 
@@ -24,7 +30,7 @@ const INVOICE_STATUS = {
 const TABS = [
   { id: 'dashboard', label: '财务概览', icon: 'fa-solid fa-coins' },
   { id: 'vouchers', label: '凭证管理', icon: 'fa-solid fa-file-invoice' },
-  { id: 'sales', label: '应收账款', icon: 'fa-solid fa-arrow-down-to-bracket' },
+  { id: 'sales', label: '应收账款', icon: 'fa-solid fa-file-invoice-dollar' },
   { id: 'purchase', label: '应付账款', icon: 'fa-solid fa-arrow-up-from-bracket' },
   { id: 'accounts', label: '会计科目', icon: 'fa-solid fa-book' },
 ]
@@ -57,18 +63,54 @@ export default function FinancePage() {
   const [payTarget, setPayTarget] = useState(null)
   const [payAmount, setPayAmount] = useState('')
   const [payError, setPayError] = useState('')
+  const [ocrOpen, setOcrOpen] = useState(false)
+  const [currencies, setCurrencies] = useState([])
 
   const refreshStats = () => api.get('/finance/stats').then(setStats).catch(() => {})
 
   useEffect(() => {
     refreshStats()
     api.get('/finance/accounts').then(setAccounts).catch(() => {})
+    api.get('/currencies').then(r => setCurrencies(normalizeCurrencyList(r))).catch(() => {})
   }, [])
 
   // 发票弹窗需要客户/供应商下拉，用于提交真实 ID 而非自由文本
-  const loadInvoiceParties = () => {
-    api.get('/crm/customers', { params: { limit: 100 } }).then(r => setCustomers(r.data || [])).catch(() => setCustomers([]))
-    api.get('/inventory/suppliers', { params: { limit: 100 } }).then(r => setSuppliers(r.data || [])).catch(() => setSuppliers([]))
+  const loadInvoiceParties = () => Promise.all([
+    api.get('/crm/customers', { params: { limit: 100 } })
+      .then(r => { const rows = r.data || []; setCustomers(rows); return rows })
+      .catch(() => { setCustomers([]); return [] }),
+    api.get('/inventory/suppliers', { params: { limit: 100 } })
+      .then(r => { const rows = r.data || []; setSuppliers(rows); return rows })
+      .catch(() => { setSuppliers([]); return [] }),
+  ])
+
+  const applyOcrInvoice = async (result) => {
+    const nextType = result.docType === 'purchase_order' ? 'purchase'
+      : result.docType === 'sales_order' ? 'sales'
+        : (tab === 'purchase' ? 'purchase' : 'sales')
+    const [customerList, supplierList] = await loadInvoiceParties()
+    const party = matchByName(nextType === 'sales' ? customerList : supplierList, result.counterparty)
+    const amount = Number(result.amount) || Number(result.total) || 0
+    const tax = Number(result.tax) || 0
+    const taxRate = amount > 0 && tax > 0 ? Math.round((tax / amount) * 100) / 100 : 0.13
+    setInvoiceType(nextType)
+    setForm({
+      customer_id: nextType === 'sales' ? (party?.id || '') : null,
+      supplier_id: nextType === 'purchase' ? (party?.id || '') : null,
+      amount,
+      tax_rate: taxRate,
+      currency: result.currency || 'CNY',
+      due_date: result.dueDate || result.date || '',
+      notes: [
+        result.documentNo ? `单据号 ${result.documentNo}` : '',
+        result.counterparty ? `对方 ${result.counterparty}` : '',
+        result.notes || '',
+      ].filter(Boolean).join(' · '),
+    })
+    setModalError('')
+    setModal('invoice')
+    notifySuccess('已填入识别结果，请核对后保存')
+    if (!party) notifyError(null, `未匹配到${nextType === 'sales' ? '客户' : '供应商'}，请手动选择`)
   }
 
   /**
@@ -133,6 +175,7 @@ export default function FinancePage() {
       type: invoiceType,
       amount,
       tax_rate: form.tax_rate ?? 0.13,
+      currency: form.currency || 'CNY',
       due_date: form.due_date,
       notes: form.notes,
       customer_id: invoiceType === 'sales' ? partyId : null,
@@ -195,9 +238,21 @@ export default function FinancePage() {
   const invoiceColumns = [
     { key: 'invoice_no', title: '发票号', sortable: true, render: inv => <span style={{ fontFamily: 'monospace', fontSize: 13 }}>{inv.invoice_no}</span> },
     { key: 'party', title: tab === 'sales' ? '客户' : '供应商', render: inv => <span style={{ fontWeight: 500 }}>{inv.customer_name || inv.supplier_name || '-'}</span> },
-    { key: 'amount', title: '金额', sortable: true, align: 'right', render: inv => `¥${Number(inv.amount || 0).toLocaleString()}` },
-    { key: 'tax', title: '税额', align: 'right', render: inv => <span style={{ color: 'var(--text-muted)' }}>¥{Number(inv.tax || 0).toFixed(2)}</span> },
-    { key: 'total', title: '合计', sortable: true, align: 'right', render: inv => <span style={{ fontWeight: 600, color: 'var(--primary)' }}>¥{Number(inv.total || 0).toLocaleString()}</span> },
+    { key: 'amount', title: '金额', sortable: true, align: 'right', render: inv => formatMoney(inv.amount, inv.currency) },
+    { key: 'tax', title: '税额', align: 'right', render: inv => <span style={{ color: 'var(--text-muted)' }}>{formatMoney(inv.tax, inv.currency)}</span> },
+    {
+      key: 'total', title: '合计', sortable: true, align: 'right',
+      render: inv => (
+        <span style={{ fontWeight: 600, color: 'var(--primary)' }}>
+          {formatMoney(inv.total, inv.currency)}
+          {inv.currency && inv.currency !== 'CNY' && (
+            <span style={{ display: 'block', fontSize: 11, fontWeight: 400, color: 'var(--text-muted)' }}>
+              ≈ {formatMoney(inv.base_total, 'CNY')}
+            </span>
+          )}
+        </span>
+      ),
+    },
     {
       key: 'due_date', title: '到期日',
       render: inv => {
@@ -205,7 +260,7 @@ export default function FinancePage() {
         return <span style={{ fontSize: 13, color: overdue ? 'var(--danger)' : 'var(--text-muted)' }}>{inv.due_date || '-'}</span>
       },
     },
-    { key: 'paid_amount', title: '已付金额', align: 'right', render: inv => `¥${Number(inv.paid_amount || 0).toLocaleString()}` },
+    { key: 'paid_amount', title: '已付金额', align: 'right', render: inv => formatMoney(inv.paid_amount, inv.currency) },
     {
       key: 'status', title: '状态',
       render: inv => {
@@ -218,11 +273,11 @@ export default function FinancePage() {
       render: inv => (
         <div style={{ display: 'flex', gap: 6 }}>
           {inv.status !== 'paid' && (
-            <button className="btn btn-sm" style={{ background: '#dcfce7', color: '#16a34a', border: 'none' }} onClick={() => openPay(inv)} aria-label={`付款 ${inv.invoice_no}`} title="付款">
+            <button className="btn btn-sm" style={{ background: 'var(--success-soft)', color: 'var(--success)', border: 'none' }} onClick={() => openPay(inv)} aria-label={`付款 ${inv.invoice_no}`} title="付款">
               <i className="fa-solid fa-credit-card" />
             </button>
           )}
-          <button className="btn btn-sm" style={{ background: '#fee2e2', color: '#ef4444', border: 'none' }} onClick={() => deleteInvoice(inv.id)} aria-label={`删除发票 ${inv.invoice_no}`} title="删除">
+          <button className="btn btn-sm" style={{ background: 'var(--danger-soft)', color: 'var(--danger)', border: 'none' }} onClick={() => deleteInvoice(inv.id)} aria-label={`删除发票 ${inv.invoice_no}`} title="删除">
             <i className="fa-solid fa-trash-can" />
           </button>
         </div>
@@ -257,12 +312,10 @@ export default function FinancePage() {
         <p>凭证管理、应收应付、账款分析、财务报表全面支持</p>
       </div>
 
-      <div role="tablist" style={{ display: 'flex', gap: 4, marginBottom: 20, borderBottom: '1px solid var(--border)' }}>
+      <div className="tabs" role="tablist">
         {TABS.map(t => (
           <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => switchTab(t.id)}
-            style={{ padding: '10px 16px', background: 'none', border: 'none', fontSize: 14, fontWeight: tab === t.id ? 600 : 400,
-              color: tab === t.id ? 'var(--primary)' : 'var(--text-muted)', borderBottom: tab === t.id ? '2px solid var(--primary)' : '2px solid transparent',
-              cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6 }}>
+            className={`tab ${tab === t.id ? 'active' : ''}`}>
             <i className={t.icon} />{t.label}
           </button>
         ))}
@@ -272,14 +325,14 @@ export default function FinancePage() {
         <div>
           <div className="stats-grid" style={{ gridTemplateColumns: 'repeat(4,1fr)' }}>
             <div className="stat-card">
-              <div className="stat-icon" style={{ background: '#dbeafe', color: '#2563eb' }}><i className="fa-solid fa-building-columns" /></div>
+              <div className="stat-icon" style={{ background: 'var(--primary-light)', color: 'var(--primary)' }}><i className="fa-solid fa-building-columns" /></div>
               <div className="stat-content">
                 <div className="stat-value">¥{((stats.bankBalance || 0) / 10000).toFixed(0)}万</div>
                 <div className="stat-label">银行余额</div>
               </div>
             </div>
             <div className="stat-card">
-              <div className="stat-icon" style={{ background: '#dbeafe', color: '#2563eb' }}><i className="fa-solid fa-arrow-down-to-bracket" /></div>
+              <div className="stat-icon" style={{ background: 'var(--primary-light)', color: 'var(--primary)' }}><i className="fa-solid fa-file-invoice-dollar" /></div>
               <div className="stat-content">
                 <div className="stat-value">¥{((stats.receivables || 0) / 10000).toFixed(0)}万</div>
                 <div className="stat-label">应收账款</div>
@@ -287,14 +340,14 @@ export default function FinancePage() {
               </div>
             </div>
             <div className="stat-card">
-              <div className="stat-icon" style={{ background: '#fee2e2', color: '#b91c1c' }}><i className="fa-solid fa-arrow-up-from-bracket" /></div>
+              <div className="stat-icon" style={{ background: 'var(--danger-soft)', color: 'var(--danger)' }}><i className="fa-solid fa-arrow-up-from-bracket" /></div>
               <div className="stat-content">
                 <div className="stat-value">¥{((stats.payables || 0) / 10000).toFixed(0)}万</div>
                 <div className="stat-label">应付账款</div>
               </div>
             </div>
             <div className="stat-card">
-              <div className="stat-icon" style={{ background: '#fef3c7', color: '#b45309' }}><i className="fa-solid fa-gem" /></div>
+              <div className="stat-icon" style={{ background: 'var(--warning-soft)', color: 'var(--warning)' }}><i className="fa-solid fa-gem" /></div>
               <div className="stat-content">
                 <div className="stat-value">¥{((stats.totalAssets || 0) / 10000).toFixed(0)}万</div>
                 <div className="stat-label">总资产</div>
@@ -317,7 +370,7 @@ export default function FinancePage() {
                         <YAxis tick={{ fontSize: 11, fill: 'var(--text-muted)' }} tickFormatter={v => `${(v / 10000).toFixed(0)}万`} />
                         <Tooltip formatter={v => [`¥${Number(v).toLocaleString()}`, '']} />
                         <Legend />
-                        <Bar dataKey="income" name="收入" fill="#2563eb" radius={[4, 4, 0, 0]} />
+                        <Bar dataKey="income" name="收入" fill="#4f46e5" radius={[4, 4, 0, 0]} />
                         <Bar dataKey="expense" name="支出" fill="#ef4444" radius={[4, 4, 0, 0]} />
                       </BarChart>
                     </ResponsiveContainer>
@@ -414,6 +467,9 @@ export default function FinancePage() {
               <option value="paid">已付清</option>
             </select>
             <div style={{ flex: 1 }} />
+            <button className="btn btn-secondary" onClick={() => setOcrOpen(true)}>
+              <i className="fa-solid fa-wand-magic-sparkles" /> AI 识别单据
+            </button>
             <button className="btn btn-primary" onClick={() => { setInvoiceType(tab); loadInvoiceParties(); openModal('invoice') }}>
               <i className="fa-solid fa-plus" style={{ marginRight: 6 }} />{`新增${tab === 'sales' ? '应收' : '应付'}发票`}
             </button>
@@ -537,6 +593,13 @@ export default function FinancePage() {
             )}
           </div>
           <div className="form-group"><label className="form-label" htmlFor="invoice-amount">发票金额 *</label><input id="invoice-amount" className="form-control" type="number" min="0" step="0.01" value={form.amount || ''} onChange={e => setForm(f => ({ ...f, amount: e.target.value }))} /></div>
+          <div className="form-group"><label className="form-label" htmlFor="invoice-currency">币种</label>
+            <select id="invoice-currency" className="form-control" value={form.currency || 'CNY'} onChange={e => setForm(f => ({ ...f, currency: e.target.value }))}>
+              {(currencies.length > 0 ? currencies : [{ code: 'CNY', name: '人民币' }]).map(c => (
+                <option key={c.code} value={c.code}>{c.code} · {c.name}</option>
+              ))}
+            </select>
+          </div>
           <div className="form-group"><label className="form-label" htmlFor="invoice-tax-rate">税率</label>
             <select id="invoice-tax-rate" className="form-control" value={form.tax_rate ?? 0.13} onChange={e => setForm(f => ({ ...f, tax_rate: Number(e.target.value) }))}>
               <option value={0.13}>13%</option><option value={0.09}>9%</option><option value={0.06}>6%</option><option value={0.03}>3%</option><option value={0}>0%</option>
@@ -544,12 +607,30 @@ export default function FinancePage() {
           </div>
           <div className="form-group"><label className="form-label" htmlFor="invoice-due-date">到期日</label><input id="invoice-due-date" className="form-control" type="date" value={form.due_date || ''} onChange={e => setForm(f => ({ ...f, due_date: e.target.value }))} /></div>
         </div>
-        {Number(form.amount) > 0 && (
-          <div style={{ padding: '12px', background: 'var(--bg)', borderRadius: 8, fontSize: 14 }}>
-            税额：¥{(Number(form.amount) * (form.tax_rate ?? 0.13)).toFixed(2)} &nbsp; 含税合计：¥{(Number(form.amount) * (1 + (form.tax_rate ?? 0.13))).toFixed(2)}
-          </div>
-        )}
+        {Number(form.amount) > 0 && (() => {
+          const cur = form.currency || 'CNY'
+          const rate = Number(currencies.find(c => c.code === cur)?.rate_to_base) || 1
+          const tax = Number(form.amount) * (form.tax_rate ?? 0.13)
+          const total = Number(form.amount) * (1 + (form.tax_rate ?? 0.13))
+          return (
+            <div style={{ padding: '12px', background: 'var(--bg)', borderRadius: 8, fontSize: 14 }}>
+              税额：{formatMoney(tax, cur)} &nbsp; 含税合计：{formatMoney(total, cur)}
+              {cur !== 'CNY' && (
+                <div style={{ marginTop: 4, fontSize: 12.5, color: 'var(--text-muted)' }}>
+                  按汇率 {rate} 折算本位币：{formatMoney(total * rate, 'CNY')}
+                </div>
+              )}
+            </div>
+          )
+        })()}
       </Modal>
+
+      <DocumentOcrModal
+        open={ocrOpen}
+        onClose={() => setOcrOpen(false)}
+        defaultDocType="invoice"
+        onApply={applyOcrInvoice}
+      />
 
       {/* 付款弹窗 */}
       <Modal
@@ -568,8 +649,8 @@ export default function FinancePage() {
           <>
             {payError && <div role="alert" style={{ color: 'var(--danger)', marginBottom: 10 }}>{payError}</div>}
             <div style={{ marginBottom: 12, fontSize: 14, color: 'var(--text-muted)' }}>
-              发票合计 ¥{Number(payTarget.total || 0).toLocaleString()}，已付 ¥{Number(payTarget.paid_amount || 0).toLocaleString()}，
-              未付 <strong style={{ color: 'var(--text)' }}>¥{(Number(payTarget.total || 0) - Number(payTarget.paid_amount || 0)).toLocaleString()}</strong>
+              发票合计 {formatMoney(payTarget.total, payTarget.currency)}，已付 {formatMoney(payTarget.paid_amount, payTarget.currency)}，
+              未付 <strong style={{ color: 'var(--text)' }}>{formatMoney(Number(payTarget.total || 0) - Number(payTarget.paid_amount || 0), payTarget.currency)}</strong>
             </div>
             <div className="form-group">
               <label className="form-label" htmlFor="pay-amount">本次付款金额（留空表示全部付清）</label>

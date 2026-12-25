@@ -8,9 +8,12 @@ const { v4: uuidv4 } = require('uuid');
 const { parsePagination, paginate } = require('../../middleware/pagination');
 const { paginationValidation, productValidation, supplierValidation } = require('../../middleware/validation');
 const { auditLog } = require('../../middleware/audit');
+const { orgContext } = require('../../middleware/org');
+const { orgFilter, currentOrgId } = require('../../utils/org');
+const { resolveCurrency, round2 } = require('../../utils/currency');
 
 const router = express.Router();
-router.use(authenticate, requirePermission('inventory'));
+router.use(authenticate, requirePermission('inventory'), orgContext);
 
 // 写操作幂等保护（收货会改库存，重放会造成库存翻倍）
 const idem = idempotency({ getDb });
@@ -23,6 +26,7 @@ router.get('/suppliers', paginationValidation, (req, res) => {
   let where = 'WHERE 1=1';
   const params = [];
   if (search) { where += ' AND (name LIKE ? OR contact_person LIKE ?)'; params.push(`%${search}%`, `%${search}%`); }
+  where += ' AND org_id = ?'; params.push(currentOrgId(req));
 
   const total = db.prepare(`SELECT COUNT(*) as cnt FROM suppliers ${where}`).get(...params).cnt;
   const suppliers = db.prepare(`SELECT * FROM suppliers ${where} ORDER BY credit_rating, name LIMIT ? OFFSET ?`).all(...params, limit, offset);
@@ -34,8 +38,8 @@ router.post('/suppliers', supplierValidation.create, (req, res) => {
   const d = req.body;
   const id = uuidv4();
   try {
-    db.prepare(`INSERT INTO suppliers (id, name, contact_person, contact_phone, contact_email, address, category, credit_rating, payment_terms, notes, status)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(id, d.name, d.contact_person, d.contact_phone, d.contact_email, d.address, d.category, d.credit_rating || 'B', d.payment_terms || 'net30', d.notes, d.status || 'active');
+    db.prepare(`INSERT INTO suppliers (id, name, contact_person, contact_phone, contact_email, address, category, credit_rating, payment_terms, notes, status, org_id)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(id, d.name, d.contact_person, d.contact_phone, d.contact_email, d.address, d.category, d.credit_rating || 'B', d.payment_terms || 'net30', d.notes, d.status || 'active', currentOrgId(req));
     res.json({ id, message: '供应商创建成功' });
   } catch (e) { res.status(400).json({ error: e.message }); }
 });
@@ -45,8 +49,9 @@ router.put('/suppliers/:id', supplierValidation.update, (req, res) => {
   const db = getDb();
   const d = req.body;
   try {
-    db.prepare(`UPDATE suppliers SET name=?, contact_person=?, contact_phone=?, contact_email=?, address=?, category=?, credit_rating=?, payment_terms=?, notes=?, status=?, updated_at=datetime('now') WHERE id=?`
-    ).run(d.name, d.contact_person, d.contact_phone, d.contact_email, d.address, d.category, d.credit_rating, d.payment_terms, d.notes, d.status, req.params.id);
+    const info = db.prepare(`UPDATE suppliers SET name=?, contact_person=?, contact_phone=?, contact_email=?, address=?, category=?, credit_rating=?, payment_terms=?, notes=?, status=?, updated_at=datetime('now') WHERE id=? AND org_id=?`
+    ).run(d.name, d.contact_person, d.contact_phone, d.contact_email, d.address, d.category, d.credit_rating, d.payment_terms, d.notes, d.status, req.params.id, currentOrgId(req));
+    if (!info.changes) return res.status(404).json({ error: '供应商不存在' });
     res.json({ message: '更新成功' });
   } catch (e) { res.status(400).json({ error: e.message }); }
 });
@@ -55,7 +60,8 @@ router.put('/suppliers/:id', supplierValidation.update, (req, res) => {
 router.delete('/suppliers/:id', auditLog('inventory', 'delete_supplier', { getTargetId: (req) => req.params.id }), (req, res) => {
   const db = getDb();
   try {
-    db.prepare('DELETE FROM suppliers WHERE id = ?').run(req.params.id);
+    const info = db.prepare('DELETE FROM suppliers WHERE id = ? AND org_id = ?').run(req.params.id, currentOrgId(req));
+    if (!info.changes) return res.status(404).json({ error: '供应商不存在' });
     res.json({ message: '删除成功' });
   } catch { res.status(400).json({ error: '删除失败，该供应商可能有关联数据' }); }
 });
@@ -70,6 +76,8 @@ router.get('/products', paginationValidation, (req, res) => {
   if (search) { where += ' AND (p.name LIKE ? OR p.code LIKE ?)'; params.push(`%${search}%`, `%${search}%`); }
   if (category) { where += ' AND p.category = ?'; params.push(category); }
   if (low_stock === '1') { where += ' AND p.stock_qty <= p.min_stock'; }
+  const org = orgFilter(req, 'p');
+  where += org.sql; params.push(...org.params);
 
   const total = db.prepare(`SELECT COUNT(*) as cnt FROM products p ${where}`).get(...params).cnt;
   const products = db.prepare(`
@@ -85,8 +93,8 @@ router.post('/products', productValidation.create, (req, res) => {
   const d = req.body;
   const id = uuidv4();
   try {
-    db.prepare(`INSERT INTO products (id, code, name, category, unit, cost_price, sale_price, stock_qty, min_stock, max_stock, supplier_id, description)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(id, d.code, d.name, d.category, d.unit || '件', d.cost_price || 0, d.sale_price || 0, d.stock_qty || 0, d.min_stock || 10, d.max_stock || 1000, d.supplier_id, d.description);
+    db.prepare(`INSERT INTO products (id, code, name, category, unit, cost_price, sale_price, stock_qty, min_stock, max_stock, supplier_id, description, org_id)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(id, d.code, d.name, d.category, d.unit || '件', d.cost_price || 0, d.sale_price || 0, d.stock_qty || 0, d.min_stock || 10, d.max_stock || 1000, d.supplier_id, d.description, currentOrgId(req));
     res.json({ id, message: '产品创建成功' });
   } catch (e) { res.status(400).json({ error: e.message }); }
 });
@@ -94,8 +102,9 @@ router.post('/products', productValidation.create, (req, res) => {
 router.put('/products/:id', productValidation.update, (req, res) => {
   const db = getDb();
   const d = req.body;
-  db.prepare(`UPDATE products SET name=?, category=?, unit=?, cost_price=?, sale_price=?, min_stock=?, max_stock=?, status=?, updated_at=datetime('now') WHERE id=?`
-  ).run(d.name, d.category, d.unit, d.cost_price, d.sale_price, d.min_stock, d.max_stock, d.status, req.params.id);
+  const info = db.prepare(`UPDATE products SET name=?, category=?, unit=?, cost_price=?, sale_price=?, min_stock=?, max_stock=?, status=?, updated_at=datetime('now') WHERE id=? AND org_id=?`
+  ).run(d.name, d.category, d.unit, d.cost_price, d.sale_price, d.min_stock, d.max_stock, d.status, req.params.id, currentOrgId(req));
+  if (!info.changes) return res.status(404).json({ error: '产品不存在' });
   res.json({ message: '更新成功' });
 });
 
@@ -107,6 +116,8 @@ router.get('/purchase-orders', paginationValidation, (req, res) => {
   let where = 'WHERE 1=1';
   const params = [];
   if (status) { where += ' AND po.status = ?'; params.push(status); }
+  const org = orgFilter(req, 'po');
+  where += org.sql; params.push(...org.params);
 
   const total = db.prepare(`SELECT COUNT(*) as cnt FROM purchase_orders po ${where}`).get(...params).cnt;
   
@@ -170,17 +181,22 @@ router.post('/purchase-orders', idem, (req, res) => {
   const id = uuidv4();
   const orderNo = 'PO' + new Date().toISOString().slice(0, 10).replace(/-/g, '') + String(Date.now()).slice(-3);
   const totalAmount = items.reduce((s, i) => s + Number(i.quantity) * Number(i.unit_price), 0);
+  const { currency, exchangeRate, error: currencyError } = resolveCurrency(d.currency, db);
+  if (currencyError) {
+    return res.status(COMMON.INVALID_PARAM.status).json({ error: currencyError, code: COMMON.INVALID_PARAM.code });
+  }
+  const baseTotal = round2(totalAmount * exchangeRate);
 
   const insertOrder = db.transaction(() => {
-    db.prepare(`INSERT INTO purchase_orders (id, order_no, supplier_id, total_amount, status, order_date, expected_date, created_by, notes)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(id, orderNo, d.supplier_id, totalAmount, 'draft', d.order_date || new Date().toISOString().slice(0, 10), d.expected_date, req.user.id, d.notes);
+    db.prepare(`INSERT INTO purchase_orders (id, order_no, supplier_id, total_amount, status, order_date, expected_date, created_by, notes, org_id, currency, exchange_rate, base_total)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(id, orderNo, d.supplier_id, totalAmount, 'draft', d.order_date || new Date().toISOString().slice(0, 10), d.expected_date, req.user.id, d.notes, currentOrgId(req), currency, exchangeRate, baseTotal);
     for (const item of items) {
       db.prepare(`INSERT INTO purchase_order_items (id, order_id, product_id, quantity, unit_price, amount) VALUES (?, ?, ?, ?, ?, ?)`
       ).run(uuidv4(), id, item.product_id, Number(item.quantity), Number(item.unit_price), Number(item.quantity) * Number(item.unit_price));
     }
   });
   insertOrder();
-  res.json({ id, order_no: orderNo, message: '采购订单创建成功' });
+  res.json({ id, order_no: orderNo, currency, exchange_rate: exchangeRate, base_total: baseTotal, message: '采购订单创建成功' });
 });
 
 // 采购订单状态机：只允许单向推进，避免"已收货"退回后被再次收货造成库存重复增加。
@@ -199,7 +215,7 @@ const PO_TRANSITIONS = {
 router.put('/purchase-orders/:id/status', idem, (req, res) => {
   const db = getDb();
   const { status } = req.body;
-  const order = db.prepare('SELECT id, order_no, status FROM purchase_orders WHERE id = ?').get(req.params.id);
+  const order = db.prepare('SELECT id, order_no, status FROM purchase_orders WHERE id = ? AND org_id = ?').get(req.params.id, currentOrgId(req));
   if (!order) return res.status(INVENTORY.PURCHASE_ORDER_NOT_EXISTS.status).json(INVENTORY.PURCHASE_ORDER_NOT_EXISTS.toJSON());
 
   // 幂等重放：同一目标状态重复提交视为成功但不重复生效
@@ -250,19 +266,22 @@ router.put('/purchase-orders/:id/status', idem, (req, res) => {
 });
 
 // 库存统计
-router.get('/inventory/stats', (req, res) => {
+// 兼容旧路径 /api/inventory/inventory/stats（历史调用方与测试），规范路径为 /api/inventory/stats
+router.get(['/stats', '/inventory/stats'], (req, res) => {
   try {
     const db = getDb();
-    const totalProducts = db.prepare('SELECT COUNT(*) as cnt FROM products WHERE status=\'active\'').get().cnt;
-    const lowStock = db.prepare('SELECT COUNT(*) as cnt FROM products WHERE stock_qty <= min_stock AND status=\'active\'').get().cnt;
-    const totalValue = db.prepare('SELECT SUM(stock_qty * cost_price) as val FROM products WHERE status=\'active\'').get().val || 0;
-    const categoryStats = db.prepare('SELECT category, COUNT(*) as count, SUM(stock_qty) as total_qty FROM products WHERE status=\'active\' GROUP BY category').all();
+    const orgId = currentOrgId(req);
+    const totalProducts = db.prepare("SELECT COUNT(*) as cnt FROM products WHERE status='active' AND org_id = ?").get(orgId).cnt;
+    const lowStock = db.prepare("SELECT COUNT(*) as cnt FROM products WHERE stock_qty <= min_stock AND status='active' AND org_id = ?").get(orgId).cnt;
+    const totalValue = db.prepare("SELECT SUM(stock_qty * cost_price) as val FROM products WHERE status='active' AND org_id = ?").get(orgId).val || 0;
+    const totalSuppliers = db.prepare("SELECT COUNT(*) as cnt FROM suppliers WHERE status='active' AND org_id = ?").get(orgId).cnt;
+    const categoryStats = db.prepare("SELECT category, COUNT(*) as count, SUM(stock_qty) as total_qty FROM products WHERE status='active' AND org_id = ? GROUP BY category").all(orgId);
     const recentTx = db.prepare(`
       SELECT it.*, p.name as product_name, u.full_name as operator_name
       FROM inventory_transactions it JOIN products p ON it.product_id = p.id
-      LEFT JOIN users u ON it.operator_id = u.id ORDER BY it.created_at DESC LIMIT 20
-    `).all();
-    res.json({ totalProducts, lowStock, totalValue: Math.round(totalValue), categoryStats, recentTx });
+      LEFT JOIN users u ON it.operator_id = u.id WHERE p.org_id = ? ORDER BY it.created_at DESC LIMIT 20
+    `).all(orgId);
+    res.json({ totalProducts, lowStock, totalValue: Math.round(totalValue), totalSuppliers, categoryStats, recentTx });
   } catch (e) { res.status(500).json({ error: '获取库存统计失败: ' + e.message }); }
 });
 

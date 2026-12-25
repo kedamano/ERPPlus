@@ -1,6 +1,7 @@
 import { useState, useEffect, useContext } from 'react'
 import { AuthContext } from '../App'
 import api from '../utils/api'
+import { notifyError, notifySuccess } from '../utils/feedback'
 import './SharedPages.css'
 
 export default function SystemConfigs() {
@@ -24,22 +25,24 @@ export default function SystemConfigs() {
 
   const handleSubmit = async (e) => {
     e.preventDefault()
-    if (!form.config_key.trim()) return alert('配置键不能为空')
+    if (!form.config_key.trim()) return notifyError(null, '配置键不能为空')
     try {
       await api.post('/system/configs', form)
       setShowForm(false)
       setEditing(null)
       setForm({ config_key: '', config_value: '', config_type: 'text', description: '', is_public: false })
+      notifySuccess(editing ? '配置已更新' : '配置已创建')
       fetchConfigs()
-    } catch (e) { alert('保存失败: ' + (e.error || '未知错误')) }
+    } catch (e) { notifyError(e, '保存失败') }
   }
 
   const handleDelete = async (key) => {
     if (!confirm('确定删除这个配置项？')) return
     try {
       await api.delete('/system/configs/' + key)
+      notifySuccess('配置已删除')
       fetchConfigs()
-    } catch (e) { alert('删除失败: ' + (e.error || '')) }
+    } catch (e) { notifyError(e, '删除失败') }
   }
 
   const handleEdit = (item) => {
@@ -56,7 +59,7 @@ export default function SystemConfigs() {
 
   return (
     <div>
-      <div className="page-header">
+      <div className="page-header page-header-row">
         <div>
           <h2><i className="fa-solid fa-sliders" style={{ marginRight: 8 }} />字典管理</h2>
           <p className="page-subtitle">管理系统配置项（键值对），支持文本、数字、布尔、JSON 等类型</p>
@@ -150,15 +153,17 @@ export default function SystemConfigs() {
                   </td></tr>
                 ) : filtered.map(c => (
                   <tr key={c.id || c.config_key}>
-                    <td><code style={{ background: '#f1f5f9', padding: '2px 6px', borderRadius: 4, fontSize: 13 }}>{c.config_key}</code></td>
+                    <td><code className="code-chip">{c.config_key}</code></td>
                     <td style={{ maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontFamily: 'monospace', fontSize: 13 }}>{c.config_value || '-'}</td>
                     <td><span className="badge badge-secondary">{typeLabels[c.config_type] || c.config_type}</span></td>
                     <td>{c.is_public ? <span className="badge badge-success">公开</span> : <span className="badge badge-secondary">私有</span>}</td>
-                    <td style={{ color: '#64748b', fontSize: 13 }}>{c.description || '-'}</td>
+                    <td className="cell-muted">{c.description || '-'}</td>
                     {isAdmin && (
                       <td>
-                        <button className="btn btn-sm btn-secondary" onClick={() => handleEdit(c)} title="编辑"><i className="fa-solid fa-pen" /></button>
-                        <button className="btn btn-sm btn-danger" style={{ marginLeft: 4 }} onClick={() => handleDelete(c.config_key)} title="删除"><i className="fa-solid fa-trash" /></button>
+                        <div className="table-actions">
+                          <button className="btn btn-sm btn-secondary" onClick={() => handleEdit(c)} title="编辑" aria-label="编辑配置"><i className="fa-solid fa-pen" /></button>
+                          <button className="btn btn-sm btn-danger-ghost" onClick={() => handleDelete(c.config_key)} title="删除" aria-label="删除配置"><i className="fa-solid fa-trash" /></button>
+                        </div>
                       </td>
                     )}
                   </tr>

@@ -96,7 +96,7 @@ export default function ImportWizard({ entity, label, onClose, onDone }) {
 
         <div className="modal-body">
           {error && (
-            <div style={{ padding: '10px 14px', marginBottom: 16, borderRadius: 8, background: '#fef2f2', color: '#b91c1c', fontSize: 13 }}>
+            <div style={{ padding: '10px 14px', marginBottom: 16, borderRadius: 8, background: 'var(--danger-soft)', color: 'var(--danger)', fontSize: 13 }}>
               <i className="fa-solid fa-circle-exclamation" style={{ marginRight: 6 }} />{error}
             </div>
           )}
@@ -111,10 +111,10 @@ export default function ImportWizard({ entity, label, onClose, onDone }) {
 
               <div style={{ display: 'flex', gap: 8, marginBottom: 20, flexWrap: 'wrap' }}>
                 <button className="btn btn-secondary btn-sm" onClick={() => downloadTemplate('xlsx')}>
-                  <i className="fa-solid fa-file-excel" style={{ marginRight: 6, color: '#15803d' }} />下载 Excel 模板
+                  <i className="fa-solid fa-file-excel" style={{ marginRight: 6, color: 'var(--success)' }} />下载 Excel 模板
                 </button>
                 <button className="btn btn-secondary btn-sm" onClick={() => downloadTemplate('csv')}>
-                  <i className="fa-solid fa-file-csv" style={{ marginRight: 6, color: '#2563eb' }} />下载 CSV 模板
+                  <i className="fa-solid fa-file-csv" style={{ marginRight: 6, color: 'var(--primary)' }} />下载 CSV 模板
                 </button>
               </div>
 
@@ -163,7 +163,7 @@ export default function ImportWizard({ entity, label, onClose, onDone }) {
               </div>
 
               {summary.invalid > 0 && (
-                <div style={{ padding: '10px 14px', marginBottom: 12, borderRadius: 8, background: '#fffbeb', color: '#b45309', fontSize: 13 }}>
+                <div style={{ padding: '10px 14px', marginBottom: 12, borderRadius: 8, background: 'var(--warning-soft)', color: 'var(--warning)', fontSize: 13 }}>
                   <i className="fa-solid fa-triangle-exclamation" style={{ marginRight: 6 }} />
                   有 {summary.invalid} 行未通过校验，这些行不会被写入。请在文件中修正后重新上传。
                 </div>
@@ -194,12 +194,12 @@ export default function ImportWizard({ entity, label, onClose, onDone }) {
                       const bad = row.errors.length > 0
                       const [badgeText, badgeClass] = bad ? ['错误', 'badge-danger'] : ACTION_BADGE[row.action] || ['—', 'badge-secondary']
                       return (
-                        <tr key={row.rowNo} style={bad ? { background: '#fef2f2' } : undefined}>
+                        <tr key={row.rowNo} style={bad ? { background: 'var(--danger-soft)' } : undefined}>
                           <td style={{ fontFamily: 'monospace', color: bad ? '#b91c1c' : 'var(--text-muted)' }}>{row.rowNo}</td>
                           <td>
                             <span className={`badge ${badgeClass}`}>{badgeText}</span>
                             {bad && (
-                              <div style={{ fontSize: 12, color: '#b91c1c', marginTop: 4 }}>
+                              <div style={{ fontSize: 12, color: 'var(--danger)', marginTop: 4 }}>
                                 {row.errors.map((msg, i) => <div key={i}>· {msg}</div>)}
                               </div>
                             )}

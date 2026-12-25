@@ -170,17 +170,15 @@ export default function UsersPage() {
       </div>
 
       <div className="stats-grid" style={{ gridTemplateColumns: 'repeat(3,1fr)' }}>
-        <div className="stat-card"><div className="stat-icon" style={{ background: '#dbeafe', color:'#2563eb' }}><i className="fa-solid fa-user"/></div><div className="stat-content"><div className="stat-value">{users.length}</div><div className="stat-label">系统用户</div></div></div>
-        <div className="stat-card"><div className="stat-icon" style={{ background: '#dbeafe', color:'#2563eb' }}><i className="fa-solid fa-lock"/></div><div className="stat-content"><div className="stat-value">{roles.length}</div><div className="stat-label">角色数量</div></div></div>
-        <div className="stat-card"><div className="stat-icon" style={{ background: '#fef3c7', color:'#b45309' }}><i className="fa-solid fa-building"/></div><div className="stat-content"><div className="stat-value">{depts.length}</div><div className="stat-label">部门数量</div></div></div>
+        <div className="stat-card"><div className="stat-icon" style={{ background: 'var(--primary-light)', color: 'var(--primary)' }}><i className="fa-solid fa-user"/></div><div className="stat-content"><div className="stat-value">{users.length}</div><div className="stat-label">系统用户</div></div></div>
+        <div className="stat-card"><div className="stat-icon" style={{ background: 'var(--primary-light)', color: 'var(--primary)' }}><i className="fa-solid fa-lock"/></div><div className="stat-content"><div className="stat-value">{roles.length}</div><div className="stat-label">角色数量</div></div></div>
+        <div className="stat-card"><div className="stat-icon" style={{ background: 'var(--warning-soft)', color: 'var(--warning)' }}><i className="fa-solid fa-building"/></div><div className="stat-content"><div className="stat-value">{depts.length}</div><div className="stat-label">部门数量</div></div></div>
       </div>
 
-      <div style={{ display: 'flex', gap: 4, marginBottom: 20, borderBottom: '1px solid var(--border)' }}>
+      <div className="tabs" role="tablist">
         {tabs.map(t => (
-          <button key={t.id} onClick={() => setTab(t.id)}
-            style={{ padding: '10px 16px', background: 'none', border: 'none', fontSize: 14, fontWeight: tab === t.id ? 600 : 400,
-              color: tab === t.id ? 'var(--primary)' : 'var(--text-muted)', borderBottom: tab === t.id ? '2px solid var(--primary)' : '2px solid transparent',
-              cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6 }}>
+          <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}
+            className={`tab ${tab === t.id ? 'active' : ''}`}>
             <i className={t.icon}/>{t.label}
           </button>
         ))}
@@ -287,7 +285,7 @@ export default function UsersPage() {
                       <button className="btn btn-secondary btn-sm" onClick={() => openRoleEditor(r)}>
                         <i className="fa-solid fa-sliders" />配置授权
                       </button>
-                      <button className="btn btn-sm" style={{ background: '#fee2e2', color: '#ef4444', border: 'none' }} onClick={() => deleteRole(r)}>
+                      <button className="btn btn-sm" style={{ background: 'var(--danger-soft)', color: 'var(--danger)', border: 'none' }} onClick={() => deleteRole(r)}>
                         <i className="fa-solid fa-trash-can" />
                       </button>
                     </div>

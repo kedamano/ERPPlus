@@ -479,6 +479,103 @@ function initDatabase() {
       created_at TEXT DEFAULT (datetime('now')),
       updated_at TEXT DEFAULT (datetime('now'))
     );
+
+    -- AI 经营洞察每日快照（按用户隔离，用于健康度趋势与风险关闭率）
+    CREATE TABLE IF NOT EXISTS insight_snapshots (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      snapshot_date TEXT NOT NULL,
+      health_score INTEGER NOT NULL,
+      grade TEXT,
+      dimensions TEXT DEFAULT '[]',
+      counts TEXT DEFAULT '{}',
+      insight_ids TEXT DEFAULT '[]',
+      created_at TEXT DEFAULT (datetime('now')),
+      UNIQUE (user_id, snapshot_date)
+    );
+    CREATE INDEX IF NOT EXISTS idx_insight_snapshots_user_date ON insight_snapshots(user_id, snapshot_date);
+
+    -- AI 行动提案与审批（补货、催收、订单跟进等）
+    CREATE TABLE IF NOT EXISTS ai_actions (
+      id TEXT PRIMARY KEY,
+      type TEXT NOT NULL,
+      module TEXT NOT NULL,
+      title TEXT NOT NULL,
+      summary TEXT,
+      payload TEXT DEFAULT '{}',
+      status TEXT DEFAULT 'pending',
+      requested_by TEXT REFERENCES users(id),
+      decided_by TEXT REFERENCES users(id),
+      decided_at TEXT,
+      decision_note TEXT,
+      result TEXT,
+      created_at TEXT DEFAULT (datetime('now')),
+      updated_at TEXT DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_ai_actions_status ON ai_actions(status);
+    CREATE INDEX IF NOT EXISTS idx_ai_actions_created ON ai_actions(created_at);
+
+    -- 洞察订阅：用户可订阅经营洞察提醒（站内通知 + Webhook 事件）
+    CREATE TABLE IF NOT EXISTS insight_subscriptions (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL UNIQUE REFERENCES users(id),
+      enabled INTEGER DEFAULT 0,
+      min_severity TEXT DEFAULT 'warning',
+      channels TEXT DEFAULT '["in_app"]',
+      last_insight_ids TEXT,
+      last_notified_at TEXT,
+      created_at TEXT DEFAULT (datetime('now')),
+      updated_at TEXT DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_insight_subscriptions_enabled ON insight_subscriptions(enabled);
+
+    -- 多组织：集团/分公司，业务数据按 org_id 隔离
+    CREATE TABLE IF NOT EXISTS organizations (
+      id TEXT PRIMARY KEY,
+      code TEXT NOT NULL UNIQUE,
+      name TEXT NOT NULL,
+      short_name TEXT,
+      tax_no TEXT,
+      address TEXT,
+      phone TEXT,
+      base_currency TEXT DEFAULT 'CNY',
+      status TEXT DEFAULT 'active',
+      created_at TEXT DEFAULT (datetime('now')),
+      updated_at TEXT DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS user_organizations (
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      org_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+      is_default INTEGER DEFAULT 0,
+      created_at TEXT DEFAULT (datetime('now')),
+      PRIMARY KEY (user_id, org_id)
+    );
+    CREATE INDEX IF NOT EXISTS idx_user_organizations_org ON user_organizations(org_id);
+
+    -- 多币种：rate_to_base 为 1 单位该币种折算为本位币（组织 base_currency）的金额
+    CREATE TABLE IF NOT EXISTS currencies (
+      code TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      symbol TEXT DEFAULT '¥',
+      rate_to_base REAL NOT NULL DEFAULT 1,
+      is_base INTEGER DEFAULT 0,
+      updated_at TEXT DEFAULT (datetime('now'))
+    );
+  `);
+
+  // 默认组织与币种（幂等，兼容已有库）
+  db.exec(`
+    INSERT OR IGNORE INTO organizations (id, code, name, short_name, tax_no, address, phone, base_currency)
+    VALUES ('org-hq', 'HQ', 'ERPPlus 科技有限公司', '总部', '91310000MA1FL0001X', '上海市浦东新区张江高科技园区', '021-58880001', 'CNY');
+    INSERT OR IGNORE INTO organizations (id, code, name, short_name, tax_no, address, phone, base_currency)
+    VALUES ('org-east', 'EAST', 'ERPPlus 华东分公司', '华东分公司', '91320100MA1FL0002Y', '江苏省南京市建邺区江东中路', '025-86660002', 'CNY');
+    INSERT OR IGNORE INTO currencies (code, name, symbol, rate_to_base, is_base) VALUES
+      ('CNY', '人民币', '¥', 1, 1),
+      ('USD', '美元', '$', 7.20, 0),
+      ('EUR', '欧元', '€', 7.80, 0),
+      ('HKD', '港币', 'HK$', 0.92, 0),
+      ('JPY', '日元', '¥', 0.048, 0);
   `);
 
   // 添加高频查询索引（IF NOT EXISTS 保证幂等）
@@ -583,6 +680,47 @@ function initDatabase() {
   addColIfMissing('suppliers', 'updated_at');
   addColIfMissing('job_postings', 'updated_at');
   addColIfMissing('invoices', 'updated_at');
+
+  // 多组织 / 多币种迁移：新增列均带默认值，兼容旧库与测试直接插入
+  const addColumn = (table, col, ddl) => {
+    if (!/^[a-z_][a-z0-9_]*$/i.test(table) || !/^[a-z_][a-z0-9_]*$/i.test(col)) return;
+    if (!tableInfo(table).includes(col)) {
+      db.prepare(`ALTER TABLE "${table}" ADD COLUMN "${col}" ${ddl}`).run();
+      console.log(`  迁移: ${table} 添加 ${col} 列`);
+    }
+  };
+  const orgTables = ['users', 'customers', 'suppliers', 'products', 'sales_orders', 'purchase_orders',
+    'invoices', 'vouchers', 'projects', 'sales_leads', 'service_requests'];
+  for (const table of orgTables) addColumn(table, 'org_id', "TEXT DEFAULT 'org-hq'");
+  for (const table of ['invoices', 'sales_orders', 'purchase_orders']) {
+    addColumn(table, 'currency', "TEXT DEFAULT 'CNY'");
+    addColumn(table, 'exchange_rate', 'REAL DEFAULT 1');
+    addColumn(table, 'base_total', 'REAL DEFAULT 0');
+  }
+  db.prepare("UPDATE invoices SET base_total = total WHERE base_total IS NULL OR base_total = 0").run();
+  db.prepare("UPDATE sales_orders SET base_total = total_amount WHERE base_total IS NULL OR base_total = 0").run();
+  db.prepare("UPDATE purchase_orders SET base_total = total_amount WHERE base_total IS NULL OR base_total = 0").run();
+
+  // 为已有用户补默认组织成员关系；管理员与张伟同时具备华东分公司权限
+  db.prepare(`INSERT OR IGNORE INTO user_organizations (user_id, org_id, is_default)
+    SELECT id, COALESCE(org_id, 'org-hq'), 1 FROM users`).run();
+  db.prepare(`INSERT OR IGNORE INTO user_organizations (user_id, org_id, is_default)
+    SELECT id, 'org-east', 0 FROM users WHERE username IN ('admin', 'zhangwei')`).run();
+
+  db.exec(`
+    -- 客户/供应商/产品表不建单独 org_id 索引：小表全表扫描足够快，
+    -- 且避免 SQLite 对无 ORDER BY 的 LIMIT 1 查询走 org_id 索引时优先返回非默认组织数据
+    DROP INDEX IF EXISTS idx_customers_org;
+    DROP INDEX IF EXISTS idx_suppliers_org;
+    DROP INDEX IF EXISTS idx_products_org;
+    CREATE INDEX IF NOT EXISTS idx_sales_orders_org ON sales_orders(org_id);
+    CREATE INDEX IF NOT EXISTS idx_purchase_orders_org ON purchase_orders(org_id);
+    CREATE INDEX IF NOT EXISTS idx_invoices_org ON invoices(org_id);
+    CREATE INDEX IF NOT EXISTS idx_vouchers_org ON vouchers(org_id);
+    CREATE INDEX IF NOT EXISTS idx_projects_org ON projects(org_id);
+    CREATE INDEX IF NOT EXISTS idx_sales_leads_org ON sales_leads(org_id);
+    CREATE INDEX IF NOT EXISTS idx_service_requests_org ON service_requests(org_id);
+  `);
 
   console.log('数据库初始化完成');
 }

@@ -19,10 +19,13 @@ const { scopeFilter, guardRow } = require('../../utils/scope');
 const { v4: uuidv4 } = require('uuid');
 const { parsePagination, paginate } = require('../../middleware/pagination');
 const { auditLog } = require('../../middleware/audit');
+const { orgContext } = require('../../middleware/org');
+const { orgFilter, currentOrgId } = require('../../utils/org');
+const { resolveCurrency, round2 } = require('../../utils/currency');
 
 const router = express.Router();
 // 销售订单属于销售侧业务，挂在 crm 权限下（销售经理默认拥有该权限）
-router.use(authenticate, requirePermission('crm'));
+router.use(authenticate, requirePermission('crm'), orgContext);
 
 const idem = idempotency({ getDb });
 
@@ -44,7 +47,7 @@ function nextOrderNo(prefix = 'SO') {
 }
 
 /** 校验明细：数量与单价必须为正，产品必须存在 */
-function validateItems(db, items) {
+function validateItems(db, items, orgId) {
   if (!Array.isArray(items) || items.length === 0) {
     return { error: INVENTORY.SALES_ORDER_EMPTY_ITEMS.toJSON() };
   }
@@ -57,7 +60,7 @@ function validateItems(db, items) {
     if (!Number.isFinite(qty) || qty <= 0 || !Number.isFinite(price) || price < 0) {
       return { error: INVENTORY.SALES_ORDER_INVALID_ITEM.toJSON() };
     }
-    if (!db.prepare('SELECT id FROM products WHERE id = ?').get(item.product_id)) {
+    if (!db.prepare('SELECT id FROM products WHERE id = ? AND org_id = ?').get(item.product_id, orgId)) {
       return { error: { error: '明细中的产品不存在，请重新选择', code: COMMON.INVALID_PARAM.code } };
     }
   }
@@ -75,6 +78,8 @@ router.get('/sales-orders', (req, res) => {
     if (status) { where += ' AND so.status = ?'; params.push(status); }
     if (customer_id) { where += ' AND so.customer_id = ?'; params.push(customer_id); }
     if (search) { where += ' AND (so.order_no LIKE ? OR c.name LIKE ?)'; params.push(`%${search}%`, `%${search}%`); }
+    const org = orgFilter(req, 'so');
+    where += org.sql; params.push(...org.params);
 
     const scope = scopeFilter(req, { ownerColumns: 'so.created_by' });
     const total = db.prepare(`SELECT COUNT(*) as cnt FROM sales_orders so LEFT JOIN customers c ON so.customer_id = c.id ${where}${scope.sql}`)
@@ -119,7 +124,7 @@ router.get('/sales-orders', (req, res) => {
 // 单个销售订单详情
 router.get('/sales-orders/:id', (req, res) => {
   const db = getDb();
-  const scope = scopeFilter(req, { ownerColumns: 'so.created_by' });
+  const scope = scopeFilter(req, { ownerColumns: 'so.created_by', orgColumn: 'so.org_id' });
   const order = db.prepare(`
     SELECT so.*, c.name as customer_name, u.full_name as creator_name
     FROM sales_orders so
@@ -143,24 +148,31 @@ router.post('/sales-orders', idem, auditLog('inventory', 'create_sales_order'), 
   if (!d.customer_id) {
     return res.status(INVENTORY.SALES_ORDER_MISSING_CUSTOMER.status).json(INVENTORY.SALES_ORDER_MISSING_CUSTOMER.toJSON());
   }
-  if (!db.prepare('SELECT id FROM customers WHERE id = ?').get(d.customer_id)) {
+  const orgId = currentOrgId(req);
+  if (!db.prepare('SELECT id FROM customers WHERE id = ? AND org_id = ?').get(d.customer_id, orgId)) {
     return res.status(COMMON.INVALID_PARAM.status).json({ error: '所选客户不存在，请重新选择', code: COMMON.INVALID_PARAM.code });
   }
-  const { items, error } = validateItems(db, d.items);
+  const { items, error } = validateItems(db, d.items, orgId);
   if (error) {
     const status = error.status || COMMON.INVALID_PARAM.status;
     return res.status(status).json(error);
+  }
+  const { currency, exchangeRate, error: currencyError } = resolveCurrency(d.currency, db);
+  if (currencyError) {
+    return res.status(COMMON.INVALID_PARAM.status).json({ error: currencyError, code: COMMON.INVALID_PARAM.code });
   }
 
   const id = uuidv4();
   const orderNo = nextOrderNo();
   const totalAmount = items.reduce((s, i) => s + Number(i.quantity) * Number(i.unit_price), 0);
+  const baseTotal = round2(totalAmount * exchangeRate);
 
   const create = db.transaction(() => {
-    db.prepare(`INSERT INTO sales_orders (id, order_no, customer_id, total_amount, status, order_date, expected_date, created_by, notes)
-      VALUES (?, ?, ?, ?, 'draft', ?, ?, ?, ?)`).run(
+    db.prepare(`INSERT INTO sales_orders (id, order_no, customer_id, total_amount, status, order_date, expected_date, created_by, notes, org_id, currency, exchange_rate, base_total)
+      VALUES (?, ?, ?, ?, 'draft', ?, ?, ?, ?, ?, ?, ?, ?)`).run(
       id, orderNo, d.customer_id, totalAmount,
-      d.order_date || new Date().toISOString().slice(0, 10), d.expected_date || null, req.user.id, d.notes || null
+      d.order_date || new Date().toISOString().slice(0, 10), d.expected_date || null, req.user.id, d.notes || null,
+      orgId, currency, exchangeRate, baseTotal
     );
     const insItem = db.prepare('INSERT INTO sales_order_items (id, order_id, product_id, quantity, unit_price, amount) VALUES (?, ?, ?, ?, ?, ?)');
     for (const item of items) {
@@ -169,8 +181,8 @@ router.post('/sales-orders', idem, auditLog('inventory', 'create_sales_order'), 
   });
   create();
 
-  publish('sales.order.created', { id, order_no: orderNo, customer_id: d.customer_id, total_amount: totalAmount }, { actorId: req.user?.id });
-  res.json({ id, order_no: orderNo, total_amount: totalAmount, message: '销售订单创建成功' });
+  publish('sales.order.created', { id, order_no: orderNo, customer_id: d.customer_id, total_amount: totalAmount, currency, base_total: baseTotal }, { actorId: req.user?.id });
+  res.json({ id, order_no: orderNo, total_amount: totalAmount, currency, exchange_rate: exchangeRate, base_total: baseTotal, message: '销售订单创建成功' });
 });
 
 // 更新销售订单状态（shipped 会出库扣减库存）
@@ -185,6 +197,7 @@ router.put('/sales-orders/:id/status', idem, (req, res) => {
     id: req.params.id,
     columns: 'id, order_no, status, customer_id',
     ownerColumns: 'created_by',
+    orgColumn: 's.org_id',
   });
   if (!order) return;
 
@@ -268,7 +281,7 @@ router.post('/sales-orders/:id/invoice', idem, auditLog('finance', 'invoice_sale
   const db = getDb();
 
   // 开票会产生真实应收账款，同样需要行级授权，不能只靠列表过滤
-  const order = guardRow(req, res, { table: 'sales_orders', id: req.params.id, ownerColumns: 'created_by' });
+  const order = guardRow(req, res, { table: 'sales_orders', id: req.params.id, ownerColumns: 'created_by', orgColumn: 's.org_id' });
   if (!order) return;
 
   // 只有已发货的订单才开票（未发货就开票会导致"票货不符"）
@@ -303,17 +316,21 @@ router.post('/sales-orders/:id/invoice', idem, auditLog('finance', 'invoice_sale
   }
   const tax = Math.round(amount * taxRate * 100) / 100;
   const total = Math.round((amount + tax) * 100) / 100;
+  const currency = order.currency || 'CNY';
+  const exchangeRate = Number(order.exchange_rate) || 1;
+  const baseTotal = round2(total * exchangeRate);
   const id = uuidv4();
   const invNo = 'AR' + new Date().toISOString().slice(0, 10).replace(/-/g, '') + String(Date.now()).slice(-4);
 
-  db.prepare(`INSERT INTO invoices (id, invoice_no, type, customer_id, amount, tax, total, due_date, status, notes, created_by, order_ref_id)
-    VALUES (?, ?, 'sales', ?, ?, ?, ?, ?, 'unpaid', ?, ?, ?)`).run(
+  db.prepare(`INSERT INTO invoices (id, invoice_no, type, customer_id, amount, tax, total, due_date, status, notes, created_by, order_ref_id, org_id, currency, exchange_rate, base_total)
+    VALUES (?, ?, 'sales', ?, ?, ?, ?, ?, 'unpaid', ?, ?, ?, ?, ?, ?, ?)`).run(
     id, invNo, order.customer_id, amount, tax, total,
-    req.body.due_date || null, `销售订单 ${order.order_no} 开票`, req.user?.id || null, order.id
+    req.body.due_date || null, `销售订单 ${order.order_no} 开票`, req.user?.id || null, order.id,
+    currentOrgId(req), currency, exchangeRate, baseTotal
   );
 
-  publish('finance.invoice.created', { id, invoice_no: invNo, type: 'sales', amount, total, order_id: order.id }, { actorId: req.user?.id });
-  res.json({ id, invoice_no: invNo, total, message: '开票成功' });
+  publish('finance.invoice.created', { id, invoice_no: invNo, type: 'sales', amount, total, currency, base_total: baseTotal, order_id: order.id }, { actorId: req.user?.id });
+  res.json({ id, invoice_no: invNo, total, currency, exchange_rate: exchangeRate, base_total: baseTotal, message: '开票成功' });
 });
 
 module.exports = router;

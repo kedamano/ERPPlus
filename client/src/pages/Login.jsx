@@ -55,10 +55,15 @@ export default function LoginPage() {
         {/* Logo */}
         <div className="login-logo">
           <div className="login-logo-icon">
-            <i className="fa-solid fa-leaf" />
+            <i className="fa-solid fa-wand-magic-sparkles" />
           </div>
           <h1>ERPPlus</h1>
-          <p>企业资源规划管理系统</p>
+          <p>AI 原生企业资源规划平台</p>
+          <div className="login-features">
+            <span><i className="fa-solid fa-brain" /> AI 经营洞察</span>
+            <span><i className="fa-solid fa-magnifying-glass" /> 全局智能搜索</span>
+            <span><i className="fa-solid fa-robot" /> AI 副驾驶</span>
+          </div>
         </div>
 
         {/* 登录卡片 */}
@@ -131,6 +136,25 @@ export default function LoginPage() {
           <div className="login-demo-info">
             <i className="fa-solid fa-circle-info" />
             <span><strong>{t('login.demoHint')}</strong>admin / Admin@123</span>
+          </div>
+          <div className="login-demo-roles">
+            <span className="login-demo-roles-label">快速体验角色</span>
+            {[
+              ['admin', '超级管理员'],
+              ['wangfang', '财务经理'],
+              ['chenjun', '销售经理'],
+              ['lihua', '人事经理'],
+              ['zhaoming', '普通员工'],
+            ].map(([username, label]) => (
+              <button
+                key={username}
+                type="button"
+                className="login-role-chip"
+                onClick={() => setForm({ username, password: 'Admin@123' })}
+              >
+                {label}
+              </button>
+            ))}
           </div>
         </div>
 

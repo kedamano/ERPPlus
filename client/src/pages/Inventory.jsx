@@ -6,8 +6,11 @@ import Modal from '../components/ui/Modal'
 import ImportWizard from '../components/ImportWizard'
 import { useQueryState } from '../hooks/useQueryState'
 import { notifyError, notifySuccess } from '../utils/feedback'
+import DocumentOcrModal from '../components/DocumentOcrModal'
+import { matchByName, matchOcrItems } from '../utils/ocrMatch'
+import { formatMoney, normalizeCurrencyList } from '../utils/currency'
 
-const COLORS = ['#2563eb','#3b82f6','#0ea5e9','#f59e0b','#ef4444','#8b5cf6']
+const COLORS = ['#4f46e5','#6366f1','#0ea5e9','#f59e0b','#ef4444','#8b5cf6']
 
 const STATUS_COLORS = { draft:'badge-secondary', pending:'badge-warning', approved:'badge-primary', received:'badge-success', cancelled:'badge-danger' }
 const STATUS_LABELS = { draft:'草稿', pending:'待审批', approved:'已审批', received:'已收货', cancelled:'已取消' }
@@ -42,8 +45,13 @@ export default function InventoryPage() {
   // 弹窗下拉数据（不分页）
   const [allProducts, setAllProducts] = useState([])
   const [allSuppliers, setAllSuppliers] = useState([])
+  const [ocrOpen, setOcrOpen] = useState(false)
+  const [currencies, setCurrencies] = useState([])
 
-  useEffect(() => { api.get('/inventory/stats').then(setStats).catch(() => {}) }, [])
+  useEffect(() => {
+    api.get('/inventory/stats').then(setStats).catch(() => {})
+    api.get('/currencies').then(r => setCurrencies(normalizeCurrencyList(r))).catch(() => {})
+  }, [])
   // URL 中的 q 变化（刷新、前进后退）时同步回输入框
   useEffect(() => { setSearchInput(search) }, [search])
 
@@ -116,7 +124,7 @@ export default function InventoryPage() {
     const valid = orderItems.filter(i => i.product_id)
     if (valid.length === 0) { notifyError(null, '请至少添加一条采购明细'); return }
     try {
-      await api.post('/inventory/purchase-orders', { ...form, items: valid })
+      await api.post('/inventory/purchase-orders', { ...form, currency: form.currency || 'CNY', items: valid })
       notifySuccess('采购订单已创建')
       closeModal()
       loadTab('orders', page)
@@ -133,9 +141,30 @@ export default function InventoryPage() {
     } catch (e) { notifyError(e, '操作失败') }
   }
 
-  const loadDropdowns = () => {
-    api.get('/inventory/products', { params: { limit: 999 } }).then(r => setAllProducts(r.data || [])).catch(() => {})
-    api.get('/inventory/suppliers', { params: { limit: 999 } }).then(r => setAllSuppliers(r.data || [])).catch(() => {})
+  const loadDropdowns = () => Promise.all([
+    api.get('/inventory/products', { params: { limit: 100 } })
+      .then(r => { const rows = r.data || []; setAllProducts(rows); return rows })
+      .catch(() => { setAllProducts([]); return [] }),
+    api.get('/inventory/suppliers', { params: { limit: 100 } })
+      .then(r => { const rows = r.data || []; setAllSuppliers(rows); return rows })
+      .catch(() => { setAllSuppliers([]); return [] }),
+  ])
+
+  const applyOcrOrder = async (result) => {
+    const [productList, supplierList] = await loadDropdowns()
+    const supplier = matchByName(supplierList, result.counterparty)
+    const matchedItems = matchOcrItems(productList, result.items || [], 'cost_price')
+    setForm({
+      supplier_id: supplier?.id || '',
+      expected_date: result.dueDate || result.date || '',
+      currency: result.currency || 'CNY',
+    })
+    setOrderItems(matchedItems.length ? matchedItems : [{ product_id: '', quantity: 1, unit_price: 0 }])
+    setModal('order')
+    notifySuccess(matchedItems.length
+      ? `已填入识别结果并匹配 ${matchedItems.length} 条采购明细，请核对后提交`
+      : '已填入识别结果；未匹配到产品明细，请手动选择产品')
+    if (!supplier) notifyError(null, '未匹配到供应商，请手动选择')
   }
 
   // ======== 列定义 ========
@@ -174,7 +203,7 @@ export default function InventoryPage() {
       key: 'name', title: '供应商名称',
       render: s => (
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <div style={{ width: 32, height: 32, borderRadius: 8, background: '#dbeafe', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, color: 'var(--primary)', fontSize: 14 }}>
+          <div style={{ width: 32, height: 32, borderRadius: 8, background: 'var(--primary-light)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, color: 'var(--primary)', fontSize: 14 }}>
             {(s.name || '?')[0]}
           </div>
           <div style={{ fontWeight: 500 }}>{s.name}</div>
@@ -199,7 +228,7 @@ export default function InventoryPage() {
       render: s => (
         <div style={{ display: 'flex', gap: 6 }}>
           <button className="btn btn-secondary btn-sm" onClick={() => openModal('supplier', s)}>编辑</button>
-          <button className="btn btn-sm" style={{ background: '#fee2e2', color: '#ef4444', border: 'none' }} onClick={() => deleteSupplier(s.id)} aria-label="删除供应商">
+          <button className="btn btn-sm" style={{ background: 'var(--danger-soft)', color: 'var(--danger)', border: 'none' }} onClick={() => deleteSupplier(s.id)} aria-label="删除供应商">
             <i className="fa-solid fa-trash-can" />
           </button>
         </div>
@@ -212,7 +241,16 @@ export default function InventoryPage() {
     { key: 'supplier_name', title: '供应商', render: o => <span style={{ fontWeight: 500 }}>{o.supplier_name || '-'}</span> },
     {
       key: 'total_amount', title: '订单金额', sortable: true, align: 'right',
-      render: o => <span style={{ fontWeight: 600, color: 'var(--primary)' }}>¥{Number(o.total_amount || 0).toLocaleString()}</span>,
+      render: o => (
+        <span style={{ fontWeight: 600, color: 'var(--primary)' }}>
+          {formatMoney(o.total_amount, o.currency)}
+          {o.currency && o.currency !== 'CNY' && (
+            <span style={{ display: 'block', fontSize: 11, fontWeight: 400, color: 'var(--text-muted)' }}>
+              ≈ {formatMoney(o.base_total, 'CNY')}
+            </span>
+          )}
+        </span>
+      ),
     },
     { key: 'order_date', title: '下单日期', sortable: true, render: o => <span style={{ fontSize: 13 }}>{o.order_date}</span> },
     { key: 'expected_date', title: '预计到货', render: o => <span style={{ fontSize: 13 }}>{o.expected_date || '-'}</span> },
@@ -244,18 +282,16 @@ export default function InventoryPage() {
       </div>
 
       <div className="stats-grid" style={{ gridTemplateColumns: 'repeat(4,1fr)' }}>
-        <div className="stat-card"><div className="stat-icon" style={{ background: '#dbeafe', color: '#2563eb' }}><i className="fa-solid fa-boxes-stacked" /></div><div className="stat-content"><div className="stat-value">{stats.totalProducts ?? '-'}</div><div className="stat-label">产品总数</div></div></div>
-        <div className="stat-card"><div className="stat-icon" style={{ background: '#fee2e2', color: '#b91c1c' }}><i className="fa-solid fa-triangle-exclamation" /></div><div className="stat-content"><div className="stat-value" style={{ color: stats.lowStock > 0 ? 'var(--danger)' : 'inherit' }}>{stats.lowStock ?? '-'}</div><div className="stat-label">库存预警</div></div></div>
-        <div className="stat-card"><div className="stat-icon" style={{ background: '#dbeafe', color: '#2563eb' }}><i className="fa-solid fa-coins" /></div><div className="stat-content"><div className="stat-value">¥{stats.totalValue ? (stats.totalValue / 10000).toFixed(0) + '万' : '0'}</div><div className="stat-label">库存总值</div></div></div>
-        <div className="stat-card"><div className="stat-icon" style={{ background: '#fef3c7', color: '#b45309' }}><i className="fa-solid fa-industry" /></div><div className="stat-content"><div className="stat-value">{suppliers.length || '-'}</div><div className="stat-label">供应商数</div></div></div>
+        <div className="stat-card"><div className="stat-icon" style={{ background: 'var(--primary-light)', color: 'var(--primary)' }}><i className="fa-solid fa-boxes-stacked" /></div><div className="stat-content"><div className="stat-value">{stats.totalProducts ?? '-'}</div><div className="stat-label">产品总数</div></div></div>
+        <div className="stat-card"><div className="stat-icon" style={{ background: 'var(--danger-soft)', color: 'var(--danger)' }}><i className="fa-solid fa-triangle-exclamation" /></div><div className="stat-content"><div className="stat-value" style={{ color: stats.lowStock > 0 ? 'var(--danger)' : 'inherit' }}>{stats.lowStock ?? '-'}</div><div className="stat-label">库存预警</div></div></div>
+        <div className="stat-card"><div className="stat-icon" style={{ background: 'var(--primary-light)', color: 'var(--primary)' }}><i className="fa-solid fa-coins" /></div><div className="stat-content"><div className="stat-value">¥{stats.totalValue ? (stats.totalValue / 10000).toFixed(0) + '万' : '0'}</div><div className="stat-label">库存总值</div></div></div>
+        <div className="stat-card"><div className="stat-icon" style={{ background: 'var(--warning-soft)', color: 'var(--warning)' }}><i className="fa-solid fa-industry" /></div><div className="stat-content"><div className="stat-value">{stats.totalSuppliers ?? '-'}</div><div className="stat-label">供应商数</div></div></div>
       </div>
 
-      <div role="tablist" style={{ display: 'flex', gap: 4, marginBottom: 20, borderBottom: '1px solid var(--border)' }}>
+      <div className="tabs" role="tablist">
         {TABS.map(t => (
           <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => switchTab(t.id)}
-            style={{ padding: '10px 16px', background: 'none', border: 'none', fontSize: 14, fontWeight: tab === t.id ? 600 : 400,
-              color: tab === t.id ? 'var(--primary)' : 'var(--text-muted)', borderBottom: tab === t.id ? '2px solid var(--primary)' : '2px solid transparent',
-              cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6 }}>
+            className={`tab ${tab === t.id ? 'active' : ''}`}>
             <i className={t.icon} />{t.label}
           </button>
         ))}
@@ -269,6 +305,7 @@ export default function InventoryPage() {
             aria-label="搜索" />
           {tab === 'products' && <button className="btn btn-primary" onClick={() => openModal('product')}><i className="fa-solid fa-plus" />新增产品</button>}
           {tab === 'suppliers' && <button className="btn btn-primary" onClick={() => openModal('supplier')}><i className="fa-solid fa-plus" />新增供应商</button>}
+          {tab === 'orders' && <button className="btn btn-secondary" onClick={() => setOcrOpen(true)}><i className="fa-solid fa-wand-magic-sparkles" />AI 识别单据</button>}
           {tab === 'orders' && <button className="btn btn-primary" onClick={() => { loadDropdowns(); openModal('order') }}><i className="fa-solid fa-plus" />新建采购单</button>}
           {tab === 'products' && <button className="btn btn-secondary" onClick={() => setImportEntity({ entity: 'products', label: '产品' })}><i className="fa-solid fa-file-import" />批量导入</button>}
           {tab === 'suppliers' && <button className="btn btn-secondary" onClick={() => setImportEntity({ entity: 'suppliers', label: '供应商' })}><i className="fa-solid fa-file-import" />批量导入</button>}
@@ -334,7 +371,7 @@ export default function InventoryPage() {
                     <XAxis dataKey="category" tick={{ fontSize: 12 }} />
                     <YAxis tick={{ fontSize: 12 }} />
                     <Tooltip />
-                    <Bar dataKey="total_qty" fill="#2563eb" radius={[4, 4, 0, 0]} name="库存数量" />
+                    <Bar dataKey="total_qty" fill="#4f46e5" radius={[4, 4, 0, 0]} name="库存数量" />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -438,6 +475,13 @@ export default function InventoryPage() {
             </select>
           </div>
           <div className="form-group"><label className="form-label">预计到货</label><input className="form-control" type="date" value={form.expected_date || ''} onChange={e => setForm(f => ({ ...f, expected_date: e.target.value }))} /></div>
+          <div className="form-group"><label className="form-label" htmlFor="po-currency">币种</label>
+            <select id="po-currency" className="form-control" value={form.currency || 'CNY'} onChange={e => setForm(f => ({ ...f, currency: e.target.value }))}>
+              {(currencies.length > 0 ? currencies : [{ code: 'CNY', name: '人民币' }]).map(c => (
+                <option key={c.code} value={c.code}>{c.code} · {c.name}</option>
+              ))}
+            </select>
+          </div>
         </div>
         <div style={{ marginBottom: 12 }}>
           <label className="form-label">采购明细</label>
@@ -454,7 +498,7 @@ export default function InventoryPage() {
                 onChange={e => { const ni = [...orderItems]; ni[i] = { ...ni[i], quantity: Number(e.target.value) }; setOrderItems(ni) }} />
               <input className="form-control" type="number" placeholder="单价" style={{ width: 100 }} value={item.unit_price}
                 onChange={e => { const ni = [...orderItems]; ni[i] = { ...ni[i], unit_price: Number(e.target.value) }; setOrderItems(ni) }} />
-              <button className="btn btn-danger btn-sm" onClick={() => setOrderItems(items => items.filter((_, j) => j !== i))} aria-label="删除明细">
+              <button className="btn btn-danger-ghost btn-sm" onClick={() => setOrderItems(items => items.filter((_, j) => j !== i))} aria-label="删除明细">
                 <i className="fa-solid fa-xmark" />
               </button>
             </div>
@@ -465,6 +509,13 @@ export default function InventoryPage() {
           合计金额：¥{orderItems.reduce((s, i) => s + (Number(i.quantity) || 0) * (Number(i.unit_price) || 0), 0).toLocaleString()}
         </div>
       </Modal>
+
+      <DocumentOcrModal
+        open={ocrOpen}
+        onClose={() => setOcrOpen(false)}
+        defaultDocType="purchase_order"
+        onApply={applyOcrOrder}
+      />
 
       {importEntity && (
         <ImportWizard

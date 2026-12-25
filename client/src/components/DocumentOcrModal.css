@@ -1,0 +1,75 @@
+/* AI 单据识别弹窗 */
+.ocr-alert { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 12px; }
+.ocr-alert i { margin-top: 2px; }
+
+.ocr-type-row { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+.ocr-type {
+  display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px;
+  border: 1px solid var(--border); border-radius: var(--radius); background: var(--card);
+  color: var(--text-secondary); font-size: 12.5px; font-weight: 500; cursor: pointer;
+  transition: background .15s, border-color .15s, color .15s;
+}
+.ocr-type i { font-size: 11px; color: var(--text-muted); }
+.ocr-type:hover { border-color: var(--border-strong); color: var(--text); }
+.ocr-type.active { background: var(--primary-light); border-color: rgba(79, 70, 229, .35); color: var(--primary-dark); }
+.ocr-type.active i { color: var(--primary); }
+
+.ocr-dropzone {
+  border: 1px dashed var(--border-strong); border-radius: var(--radius-lg);
+  background: var(--bg-subtle); cursor: pointer; transition: border-color .15s, background .15s;
+  position: relative; overflow: hidden;
+}
+.ocr-dropzone:hover, .ocr-dropzone.dragging { border-color: var(--primary); background: var(--primary-soft); }
+.ocr-dropzone:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.ocr-file-input { display: none; }
+.ocr-dropzone-empty { padding: 28px 20px; text-align: center; }
+.ocr-dropzone-icon {
+  width: 40px; height: 40px; border-radius: 10px; margin: 0 auto 10px;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--card); border: 1px solid var(--border); color: var(--primary); font-size: 16px;
+}
+.ocr-dropzone-title { font-size: 13px; font-weight: 500; color: var(--text); }
+.ocr-dropzone-hint { font-size: 11.5px; color: var(--text-muted); margin-top: 4px; }
+
+.ocr-preview-wrap { display: flex; align-items: center; gap: 14px; padding: 12px; }
+.ocr-preview-img {
+  max-width: 180px; max-height: 130px; border-radius: var(--radius); border: 1px solid var(--border);
+  object-fit: contain; background: var(--card);
+}
+.ocr-file-meta { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.ocr-file-name { font-size: 12.5px; font-weight: 500; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ocr-file-name i { color: var(--text-muted); margin-right: 4px; }
+.ocr-file-size { font-size: 11.5px; color: var(--text-muted); }
+
+.ocr-loading {
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  padding: 20px; margin-top: 12px; border-radius: var(--radius);
+  background: var(--bg-subtle); color: var(--text-muted); font-size: 12.5px;
+}
+
+.ocr-result { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border); }
+.ocr-result-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.ocr-result-title { font-size: 13.5px; font-weight: 600; color: var(--text); display: flex; align-items: center; gap: 6px; }
+.ocr-result-title i { color: var(--success); }
+.ocr-result-sub { font-size: 11.5px; color: var(--text-muted); margin-top: 2px; }
+.ocr-confidence {
+  font-size: 11.5px; font-weight: 600; padding: 3px 8px; border-radius: 6px; white-space: nowrap;
+}
+.ocr-confidence.high { color: #047857; background: var(--success-soft); }
+.ocr-confidence.mid { color: #b45309; background: var(--warning-soft); }
+.ocr-confidence.low { color: #b91c1c; background: var(--danger-soft); }
+[data-theme="dark"] .ocr-confidence.high { color: #6ee7b7; }
+[data-theme="dark"] .ocr-confidence.mid { color: #fcd34d; }
+[data-theme="dark"] .ocr-confidence.low { color: #fca5a5; }
+
+.ocr-items { margin-top: 4px; }
+.ocr-items-title { font-size: 12.5px; font-weight: 600; color: var(--text-secondary); margin-bottom: 8px; }
+.ocr-items .table-wrap { border: 1px solid var(--border); border-radius: var(--radius); }
+.ocr-items th, .ocr-items td { padding: 7px 8px; }
+.ocr-items .form-control { height: 32px; font-size: 12.5px; }
+.ocr-item-amount { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+@media (max-width: 640px) {
+  .ocr-preview-wrap { flex-direction: column; align-items: flex-start; }
+  .ocr-preview-img { max-width: 100%; }
+}

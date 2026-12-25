@@ -1,10 +1,13 @@
-import { useContext, useState, useEffect } from 'react'
+import { useCallback, useContext, useState, useEffect, useMemo, useRef } from 'react'
 import { NavLink, useLocation, Navigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { AuthContext, ThemeContext } from '../App'
 import api from '../utils/api'
 import { hasMenuAccess, parsePermissions } from '../utils/permissions'
 import { SUPPORTED_LANGS, changeLanguage } from '../i18n'
+import { CopilotContext } from '../context/CopilotContext'
+import CommandPalette from './CommandPalette'
+import CopilotDrawer from './CopilotDrawer'
 import './Layout.css'
 
 // menu 为菜单权限键（角色 menus 聚合），perm 为模块权限键（旧令牌回退用）
@@ -22,18 +25,23 @@ const NAV = [
     { path: '/projects', icon: 'fa-solid fa-diagram-project', labelKey: 'nav.projects', menu: 'projects', perm: 'projects' },
   ]},
   { groupKey: 'nav.groupTools', items: [
+    { path: '/insights', icon: 'fa-solid fa-brain', labelKey: 'nav.insights', menu: 'analytics', perm: 'dashboard' },
     { path: '/analytics', icon: 'fa-solid fa-chart-pie', labelKey: 'nav.analytics', menu: 'analytics', perm: 'dashboard' },
     { path: '/ai', icon: 'fa-solid fa-robot', labelKey: 'nav.ai', menu: 'ai', perm: 'ai' },
     { path: '/announcements', icon: 'fa-solid fa-bullhorn', labelKey: 'nav.announcements', menu: 'announcements', perm: 'dashboard' },
   ]},
   { groupKey: 'nav.groupSystem', items: [
     { path: '/users', icon: 'fa-solid fa-shield-halved', labelKey: 'nav.users', menu: 'users', perm: 'users' },
+    { path: '/system/orgs', icon: 'fa-solid fa-building-columns', labelKey: 'nav.orgs', menu: 'system', perm: 'system' },
     { path: '/system/configs', icon: 'fa-solid fa-sliders', labelKey: 'nav.systemConfigs', menu: 'system', perm: 'system' },
     { path: '/system/logs', icon: 'fa-solid fa-clipboard-list', labelKey: 'nav.systemLogs', menu: 'system', perm: 'system' },
   ]},
 ]
 
-// 权限检查函数已从 utils/permissions 导入
+// 不在主导航中的页面，仍需要正确的面包屑标题
+const EXTRA_LABELS = {
+  '/profile': '个人中心',
+}
 
 export default function Layout({ children }) {
   const { user, logout } = useContext(AuthContext)
@@ -42,6 +50,15 @@ export default function Layout({ children }) {
   const [sidebarOpen, setSidebarOpen] = useState(false)   // 移动端抽屉
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)  // 桌面端迷你模式
   const [unreadCount, setUnreadCount] = useState(0)
+  const [paletteOpen, setPaletteOpen] = useState(false)
+  const [copilotOpen, setCopilotOpen] = useState(false)
+  const [copilotPrompt, setCopilotPrompt] = useState('')
+  const [userMenuOpen, setUserMenuOpen] = useState(false)
+  const userMenuRef = useRef(null)
+  const [orgs, setOrgs] = useState([])
+  const [currentOrgId, setCurrentOrgId] = useState(() => localStorage.getItem('erp_org_id') || '')
+  const [orgMenuOpen, setOrgMenuOpen] = useState(false)
+  const orgMenuRef = useRef(null)
   const location = useLocation()
 
   useEffect(() => {
@@ -50,10 +67,120 @@ export default function Layout({ children }) {
     }).catch(() => {})
   }, [location.pathname])
 
-  const currentLabel = t(NAV.flatMap(g => g.items).find(i => {
-    if (i.path === '/') return location.pathname === '/'
-    return location.pathname.startsWith(i.path)
-  })?.labelKey || 'nav.dashboard')
+  // 可访问组织列表：用于顶栏组织切换器
+  useEffect(() => {
+    let cancelled = false
+    api.get('/organizations').then(res => {
+      if (cancelled) return
+      const list = Array.isArray(res) ? res : (res?.data || [])
+      setOrgs(list)
+      if (list.length === 0) return
+      const stored = localStorage.getItem('erp_org_id')
+      const valid = stored && list.some(o => o.id === stored)
+      if (!valid) {
+        const fallback = list.find(o => o.is_default) || list[0]
+        localStorage.setItem('erp_org_id', fallback.id)
+        setCurrentOrgId(fallback.id)
+      } else {
+        setCurrentOrgId(stored)
+      }
+    }).catch(() => {})
+    return () => { cancelled = true }
+  }, [])
+
+  // 点击外部 / Esc 关闭组织切换菜单
+  useEffect(() => {
+    if (!orgMenuOpen) return undefined
+    const onPointerDown = (e) => {
+      if (orgMenuRef.current && !orgMenuRef.current.contains(e.target)) setOrgMenuOpen(false)
+    }
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setOrgMenuOpen(false)
+    }
+    document.addEventListener('mousedown', onPointerDown)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown)
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [orgMenuOpen])
+
+  const currentOrg = orgs.find(o => o.id === currentOrgId) || orgs[0] || null
+
+  const switchOrg = (id) => {
+    if (!id || id === currentOrgId) { setOrgMenuOpen(false); return }
+    localStorage.setItem('erp_org_id', id)
+    setCurrentOrgId(id)
+    setOrgMenuOpen(false)
+    window.location.reload()
+  }
+
+  // 路由切换时关闭用户菜单与移动端抽屉
+  useEffect(() => {
+    setUserMenuOpen(false)
+    setSidebarOpen(false)
+  }, [location.pathname])
+
+  // 点击外部 / Esc 关闭用户菜单
+  useEffect(() => {
+    if (!userMenuOpen) return undefined
+    const onPointerDown = (e) => {
+      if (userMenuRef.current && !userMenuRef.current.contains(e.target)) setUserMenuOpen(false)
+    }
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setUserMenuOpen(false)
+    }
+    document.addEventListener('mousedown', onPointerDown)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown)
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [userMenuOpen])
+
+  // 全局快捷键：⌘K / Ctrl+K 打开命令面板
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        setPaletteOpen(prev => !prev)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
+
+  const openCopilot = useCallback((prompt = '') => {
+    setCopilotPrompt(prompt)
+    setCopilotOpen(true)
+  }, [])
+
+  const askAI = useCallback((prompt = '') => {
+    setCopilotPrompt(prompt)
+    setCopilotOpen(true)
+  }, [])
+
+  const closeCopilot = useCallback(() => {
+    setCopilotOpen(false)
+    setCopilotPrompt('')
+  }, [])
+
+  const copilotValue = useMemo(() => ({
+    open: copilotOpen,
+    openCopilot,
+    closeCopilot,
+    ask: askAI,
+  }), [copilotOpen, openCopilot, closeCopilot, askAI])
+
+  const currentLabel = useMemo(() => {
+    const extra = Object.entries(EXTRA_LABELS).find(([path]) => location.pathname.startsWith(path))
+    if (extra) return extra[1]
+    const item = NAV.flatMap(g => g.items).find(i => {
+      if (i.path === '/') return location.pathname === '/'
+      return location.pathname.startsWith(i.path)
+    })
+    return t(item?.labelKey || 'nav.dashboard')
+  }, [location.pathname, t])
 
   // 根据菜单权限过滤导航（旧令牌无 menus 时回退到模块权限）
   const userPerms = parsePermissions(user?.permissions)
@@ -63,6 +190,15 @@ export default function Layout({ children }) {
     items: group.items.filter(item => hasMenuAccess(userMenus, item.menu, userPerms, item.perm))
   })).filter(group => group.items.length > 0)
 
+  const paletteNavItems = useMemo(
+    () => filteredNav.flatMap(g => g.items.map(item => ({
+      path: item.path,
+      icon: item.icon,
+      label: t(item.labelKey),
+    }))),
+    [filteredNav, t]
+  )
+
   // 如果当前页面不在用户权限范围内，重定向到首页
   const currentPath = location.pathname === '/' ? '/' : '/' + location.pathname.split('/')[1]
   const accessiblePaths = filteredNav.flatMap(g => g.items.map(i => i.path))
@@ -71,14 +207,14 @@ export default function Layout({ children }) {
     return <Navigate to="/" replace />
   }
 
+  const closeUserMenu = () => setUserMenuOpen(false)
+
   return (
+    <CopilotContext.Provider value={copilotValue}>
     <div className={sidebarCollapsed ? 'layout-collapsed' : ''}>
       {/* 遮罩（移动端） */}
       {sidebarOpen && (
-        <div
-          style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.4)', zIndex: 99 }}
-          onClick={() => setSidebarOpen(false)}
-        />
+        <div className="sidebar-overlay" onClick={() => setSidebarOpen(false)} aria-hidden="true" />
       )}
 
       {/* 侧边栏 */}
@@ -87,10 +223,11 @@ export default function Layout({ children }) {
           <h1>
             <i className="fa-solid fa-layer-group" />
             <span className="sidebar-brand-text">ERPPlus</span>
+            {!sidebarCollapsed && <span className="sidebar-brand-badge">AI</span>}
           </h1>
           {!sidebarCollapsed && <p className="sidebar-brand-sub">{t('common.appTagline')}</p>}
         </div>
-        <nav className="sidebar-nav">
+        <nav className="sidebar-nav" aria-label="主导航">
           {filteredNav.map(group => (
             <div className="nav-group" key={group.groupKey}>
               <div className="nav-group-title">{t(group.groupKey)}</div>
@@ -113,7 +250,7 @@ export default function Layout({ children }) {
           ))}
         </nav>
         <div className="sidebar-footer">
-          <div className="user-info">
+          <NavLink to="/profile" className="user-info" title="个人中心">
             <div className="user-avatar">
               {user?.full_name?.[0] || 'U'}
             </div>
@@ -123,7 +260,7 @@ export default function Layout({ children }) {
                 <div className="role">{user?.role_name || '管理员'}</div>
               </div>
             )}
-          </div>
+          </NavLink>
         </div>
 
         {/* 收起/展开按钮 */}
@@ -131,6 +268,7 @@ export default function Layout({ children }) {
           className="sidebar-collapse-btn"
           onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
           title={sidebarCollapsed ? '展开菜单' : '收起菜单'}
+          aria-label={sidebarCollapsed ? '展开菜单' : '收起菜单'}
         >
           <i className={`fa-solid ${sidebarCollapsed ? 'fa-chevron-right' : 'fa-chevron-left'}`} />
           {!sidebarCollapsed && <span>收起</span>}
@@ -139,39 +277,97 @@ export default function Layout({ children }) {
 
       {/* 顶部栏 */}
       <header className="header">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+        <div className="header-left">
           <button
             className="header-icon-btn"
             onClick={() => setSidebarOpen(!sidebarOpen)}
             id="menu-btn"
-            style={{ display: 'none' }}
+            aria-label="打开菜单"
           >
             <i className="fa-solid fa-bars" />
           </button>
           <button
-            className="header-icon-btn"
+            className="header-icon-btn header-collapse-btn"
             onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
             title={sidebarCollapsed ? '展开菜单' : '收起菜单'}
+            aria-label={sidebarCollapsed ? '展开菜单' : '收起菜单'}
           >
             <i className={`fa-solid ${sidebarCollapsed ? 'fa-bars' : 'fa-outdent'}`} />
           </button>
-          <div className="breadcrumb">
-            <span style={{ color: 'var(--text-muted)' }}>
-              <i className="fa-solid fa-leaf" style={{ marginRight: 4, color: 'var(--primary)' }} />
+          <nav className="breadcrumb" aria-label="面包屑">
+            <span className="breadcrumb-root">
+              <i className="fa-solid fa-layer-group" />
               ERPPlus
             </span>
-            <span className="breadcrumb-sep">›</span>
-            <span style={{ fontWeight: 600 }}>{currentLabel}</span>
-          </div>
+            <span className="breadcrumb-sep">/</span>
+            <span className="breadcrumb-current">{currentLabel}</span>
+          </nav>
+          {orgs.length > 0 && (
+            <div className="org-switcher-wrap" ref={orgMenuRef}>
+              <button
+                type="button"
+                className="org-switcher"
+                onClick={() => setOrgMenuOpen(v => !v)}
+                aria-haspopup="menu"
+                aria-expanded={orgMenuOpen}
+                aria-label="切换组织"
+                title={currentOrg?.name || '切换组织'}
+              >
+                <i className="fa-solid fa-building-columns" />
+                <span className="org-switcher-name">{currentOrg?.short_name || currentOrg?.name || '组织'}</span>
+                <i className="fa-solid fa-chevron-down org-switcher-caret" aria-hidden="true" />
+              </button>
+              {orgMenuOpen && (
+                <div className="org-menu" role="menu">
+                  <div className="org-menu-title">切换组织</div>
+                  {orgs.map(o => (
+                    <button
+                      key={o.id}
+                      type="button"
+                      role="menuitem"
+                      className={`org-menu-item ${o.id === currentOrgId ? 'active' : ''}`}
+                      onClick={() => switchOrg(o.id)}
+                    >
+                      <span className="org-menu-item-main">
+                        <span className="org-menu-item-name">{o.name}</span>
+                        <span className="org-menu-item-code">{o.code} · {o.base_currency || 'CNY'}</span>
+                      </span>
+                      {o.id === currentOrgId && <i className="fa-solid fa-check" aria-hidden="true" />}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
         </div>
         <div className="header-actions">
+          {/* 全局搜索 / 命令面板 */}
+          <button
+            type="button"
+            className="header-search-trigger"
+            onClick={() => setPaletteOpen(true)}
+            aria-label="全局搜索与命令"
+          >
+            <i className="fa-solid fa-magnifying-glass" />
+            <span className="header-search-text">搜索客户、订单、产品…</span>
+            <kbd className="header-search-kbd">⌘K</kbd>
+          </button>
+          {/* AI 副驾驶 */}
+          <button
+            type="button"
+            className="header-ai-btn"
+            onClick={() => openCopilot('')}
+            title="打开 AI 副驾驶"
+          >
+            <i className="fa-solid fa-wand-magic-sparkles" />
+            <span className="header-ai-text">AI 副驾驶</span>
+          </button>
           {/* 语言切换 */}
           <select
             className="header-lang-select"
             aria-label="Language"
             value={i18n.language}
             onChange={e => changeLanguage(e.target.value)}
-            style={{ border: '1px solid var(--border)', borderRadius: 6, padding: '4px 6px', background: 'var(--card)', color: 'var(--text)', fontSize: 12, cursor: 'pointer' }}
           >
             {SUPPORTED_LANGS.map(l => <option key={l.code} value={l.code}>{l.label}</option>)}
           </select>
@@ -179,21 +375,22 @@ export default function Layout({ children }) {
             className="header-icon-btn"
             onClick={toggleTheme}
             title={theme === 'light' ? t('nav.toggleThemeLight') : t('nav.toggleThemeDark')}
+            aria-label={theme === 'light' ? t('nav.toggleThemeLight') : t('nav.toggleThemeDark')}
           >
             <i className={theme === 'light' ? 'fa-solid fa-moon' : 'fa-solid fa-sun'} />
           </button>
-          <NavLink to="/announcements" className="header-icon-btn" title="通知公告" style={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center', textDecoration: 'none', color: 'inherit' }}>
+          <NavLink to="/announcements" className="header-icon-btn" title="通知公告" aria-label="通知公告">
             <i className="fa-solid fa-bell" />
             {unreadCount > 0 && <span className="notif-badge">{unreadCount > 99 ? '99+' : unreadCount}</span>}
           </NavLink>
           {/* 用户菜单 */}
-          <div style={{ position: 'relative' }}>
+          <div className="user-menu-wrap" ref={userMenuRef}>
             <button
+              type="button"
               className="user-dropdown-trigger"
-              onClick={() => {
-                const menu = document.getElementById('user-dropdown-menu')
-                if (menu) menu.classList.toggle('show')
-              }}
+              onClick={() => setUserMenuOpen(v => !v)}
+              aria-haspopup="menu"
+              aria-expanded={userMenuOpen}
             >
               <div className="user-menu-avatar">
                 {user?.full_name?.[0] || user?.username?.[0] || 'U'}
@@ -201,15 +398,28 @@ export default function Layout({ children }) {
               <span className="user-menu-name">
                 {user?.full_name || user?.username}
               </span>
-              <i className="fa-solid fa-chevron-down" style={{ fontSize: 10, color: 'var(--text-muted)' }} />
+              <i className="fa-solid fa-chevron-down user-menu-caret" aria-hidden="true" />
             </button>
-            <div id="user-dropdown-menu" className="user-dropdown-menu">
-              <NavLink to="/profile" className="dropdown-item" onClick={() => { const m = document.getElementById('user-dropdown-menu'); if (m) m.classList.remove('show') }}>
-                <i className="fa-solid fa-circle-user" style={{ color: '#2563eb' }} />
+            <div id="user-dropdown-menu" className={`user-dropdown-menu ${userMenuOpen ? 'show' : ''}`}>
+              <div className="dropdown-header">
+                <div className="dropdown-header-name">{user?.full_name || user?.username}</div>
+                <div className="dropdown-header-role">{user?.role_name || '管理员'}</div>
+              </div>
+              <div className="dropdown-divider" />
+              <NavLink to="/profile" className="dropdown-item" onClick={closeUserMenu}>
+                <i className="fa-solid fa-circle-user" />
                 个人中心
               </NavLink>
-              <div style={{ height: 1, background: 'var(--border)', margin: '0 8px' }} />
-              <button className="dropdown-item" style={{ color: '#ef4444' }} onClick={() => { logout(); const m = document.getElementById('user-dropdown-menu'); if (m) m.classList.remove('show') }}>
+              <NavLink to="/insights" className="dropdown-item" onClick={closeUserMenu}>
+                <i className="fa-solid fa-brain" />
+                经营洞察
+              </NavLink>
+              <div className="dropdown-divider" />
+              <button
+                type="button"
+                className="dropdown-item dropdown-item-danger"
+                onClick={() => { logout(); closeUserMenu() }}
+              >
                 <i className="fa-solid fa-right-from-bracket" />
                 退出登录
               </button>
@@ -220,8 +430,22 @@ export default function Layout({ children }) {
 
       {/* 主内容 */}
       <main className="main-content">
-        <div className="page-content">{children}</div>
+        <div className={`page-content ${location.pathname.startsWith('/ai') ? 'page-content-full' : ''}`}>{children}</div>
       </main>
+
+      <CommandPalette
+        open={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+        onAskAI={(prompt) => openCopilot(prompt)}
+        navItems={paletteNavItems}
+      />
+      <CopilotDrawer
+        open={copilotOpen}
+        onClose={closeCopilot}
+        initialPrompt={copilotPrompt}
+        contextLabel={currentLabel}
+      />
     </div>
+    </CopilotContext.Provider>
   )
 }

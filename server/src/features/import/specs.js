@@ -39,6 +39,7 @@ const PRODUCT = {
   permission: 'inventory',
   table: 'products',
   dedupeKey: 'code',
+  orgScoped: true,
   columns: [
     { key: 'code', label: '产品编码', required: true, width: 18, example: 'P-1001' },
     { key: 'name', label: '产品名称', required: true, width: 24, example: '工业传感器 X1' },
@@ -52,7 +53,7 @@ const PRODUCT = {
     { key: 'supplier_name', label: '供应商名称', width: 20, example: '（可留空）' },
     { key: 'description', label: '备注', width: 24, example: '' },
   ],
-  validate(db, row) {
+  validate(db, row, orgId) {
     const errors = [];
     if (!str(row.code)) errors.push('产品编码不能为空');
     else if (str(row.code).length < 2 || str(row.code).length > 50) errors.push('产品编码长度必须在 2-50 字符之间');
@@ -71,14 +72,14 @@ const PRODUCT = {
     // 供应商按名称关联：填了就必须能对上，否则该行落库后 supplier_id 为空，容易埋脏数据
     const supplierName = str(row.supplier_name);
     if (supplierName) {
-      const supplier = db.prepare('SELECT id FROM suppliers WHERE name = ?').get(supplierName);
+      const supplier = db.prepare('SELECT id FROM suppliers WHERE name = ? AND org_id = ?').get(supplierName, orgId || 'org-hq');
       if (!supplier) errors.push(`供应商「${supplierName}」不存在`);
     }
     return errors;
   },
-  normalize(db, row) {
+  normalize(db, row, orgId) {
     const supplierName = str(row.supplier_name);
-    const supplier = supplierName ? db.prepare('SELECT id FROM suppliers WHERE name = ?').get(supplierName) : null;
+    const supplier = supplierName ? db.prepare('SELECT id FROM suppliers WHERE name = ? AND org_id = ?').get(supplierName, orgId || 'org-hq') : null;
     return {
       code: str(row.code),
       name: str(row.name),
@@ -93,18 +94,18 @@ const PRODUCT = {
       description: str(row.description) || null,
     };
   },
-  insert(db, id, d) {
-    db.prepare(`INSERT INTO products (id, code, name, category, unit, cost_price, sale_price, stock_qty, min_stock, max_stock, supplier_id, description)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+  insert(db, id, d, actor, orgId) {
+    db.prepare(`INSERT INTO products (id, code, name, category, unit, cost_price, sale_price, stock_qty, min_stock, max_stock, supplier_id, description, org_id)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
       id, d.code, d.name, d.category, d.unit, d.cost_price, d.sale_price,
-      d.stock_qty, d.min_stock, d.max_stock, d.supplier_id, d.description,
+      d.stock_qty, d.min_stock, d.max_stock, d.supplier_id, d.description, orgId || 'org-hq',
     );
   },
-  update(db, id, d) {
+  update(db, id, d, orgId) {
     db.prepare(`UPDATE products SET name=?, category=?, unit=?, cost_price=?, sale_price=?, stock_qty=?, min_stock=?, max_stock=?, supplier_id=?, description=?, updated_at=datetime('now')
-      WHERE id=?`).run(
+      WHERE id=? AND org_id=?`).run(
       d.name, d.category, d.unit, d.cost_price, d.sale_price, d.stock_qty,
-      d.min_stock, d.max_stock, d.supplier_id, d.description, id,
+      d.min_stock, d.max_stock, d.supplier_id, d.description, id, orgId || 'org-hq',
     );
   },
 };
@@ -115,6 +116,7 @@ const SUPPLIER = {
   permission: 'inventory',
   table: 'suppliers',
   dedupeKey: 'name',
+  orgScoped: true,
   columns: [
     { key: 'name', label: '供应商名称', required: true, width: 26, example: '苏州精密制造' },
     { key: 'contact_person', label: '联系人', width: 14, example: '张伟' },
@@ -151,18 +153,18 @@ const SUPPLIER = {
       notes: str(row.notes) || null,
     };
   },
-  insert(db, id, d) {
-    db.prepare(`INSERT INTO suppliers (id, name, contact_person, contact_phone, contact_email, category, credit_rating, payment_terms, address, notes)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+  insert(db, id, d, actor, orgId) {
+    db.prepare(`INSERT INTO suppliers (id, name, contact_person, contact_phone, contact_email, category, credit_rating, payment_terms, address, notes, org_id)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
       id, d.name, d.contact_person, d.contact_phone, d.contact_email,
-      d.category, d.credit_rating, d.payment_terms, d.address, d.notes,
+      d.category, d.credit_rating, d.payment_terms, d.address, d.notes, orgId || 'org-hq',
     );
   },
-  update(db, id, d) {
+  update(db, id, d, orgId) {
     db.prepare(`UPDATE suppliers SET contact_person=?, contact_phone=?, contact_email=?, category=?, credit_rating=?, payment_terms=?, address=?, notes=?, updated_at=datetime('now')
-      WHERE id=?`).run(
+      WHERE id=? AND org_id=?`).run(
       d.contact_person, d.contact_phone, d.contact_email, d.category,
-      d.credit_rating, d.payment_terms, d.address, d.notes, id,
+      d.credit_rating, d.payment_terms, d.address, d.notes, id, orgId || 'org-hq',
     );
   },
 };
@@ -173,6 +175,7 @@ const CUSTOMER = {
   permission: 'crm',
   table: 'customers',
   dedupeKey: 'name',
+  orgScoped: true,
   columns: [
     { key: 'name', label: '客户名称', required: true, width: 26, example: '杭州云启科技' },
     { key: 'type', label: '客户类型', width: 12, example: 'enterprise' },
@@ -218,21 +221,21 @@ const CUSTOMER = {
       notes: str(row.notes) || null,
     };
   },
-  insert(db, id, d, actor) {
+  insert(db, id, d, actor, orgId) {
     // owner_id 归到操作人名下：客户列表按 owner_id 做数据范围过滤，
     // 归属留空会让"仅本人"角色的用户导入完自己都看不到
-    db.prepare(`INSERT INTO customers (id, name, type, industry, contact_person, contact_phone, contact_email, city, province, address, credit_level, annual_value, owner_id, notes)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+    db.prepare(`INSERT INTO customers (id, name, type, industry, contact_person, contact_phone, contact_email, city, province, address, credit_level, annual_value, owner_id, notes, org_id)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
       id, d.name, d.type, d.industry, d.contact_person, d.contact_phone,
       d.contact_email, d.city, d.province, d.address, d.credit_level,
-      d.annual_value, actor?.id || null, d.notes,
+      d.annual_value, actor?.id || null, d.notes, orgId || 'org-hq',
     );
   },
-  update(db, id, d) {
+  update(db, id, d, orgId) {
     db.prepare(`UPDATE customers SET type=?, industry=?, contact_person=?, contact_phone=?, contact_email=?, city=?, province=?, address=?, credit_level=?, annual_value=?, notes=?, updated_at=datetime('now')
-      WHERE id=?`).run(
+      WHERE id=? AND org_id=?`).run(
       d.type, d.industry, d.contact_person, d.contact_phone, d.contact_email,
-      d.city, d.province, d.address, d.credit_level, d.annual_value, d.notes, id,
+      d.city, d.province, d.address, d.credit_level, d.annual_value, d.notes, id, orgId || 'org-hq',
     );
   },
 };

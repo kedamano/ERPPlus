@@ -33,7 +33,7 @@ export default class ErrorBoundary extends Component {
           flexDirection: 'column',
           alignItems: 'center',
           justifyContent: 'center',
-          background: '#f8fafc',
+          background: 'var(--bg-subtle)',
           padding: 40,
           fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
         }}>
@@ -50,31 +50,31 @@ export default class ErrorBoundary extends Component {
               width: 64,
               height: 64,
               borderRadius: '50%',
-              background: '#fef2f2',
+              background: 'var(--danger-soft)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               margin: '0 auto 20px'
             }}>
-              <i className="fa-solid fa-triangle-exclamation" style={{ fontSize: 28, color: '#ef4444' }} />
+              <i className="fa-solid fa-triangle-exclamation" style={{ fontSize: 28, color: 'var(--danger)' }} />
             </div>
-            <h2 style={{ fontSize: 20, fontWeight: 700, color: '#1e293b', marginBottom: 8 }}>
+            <h2 style={{ fontSize: 20, fontWeight: 700, color: 'var(--text)', marginBottom: 8 }}>
               页面出现了一些问题
             </h2>
-            <p style={{ fontSize: 14, color: '#64748b', marginBottom: 24, lineHeight: 1.6 }}>
+            <p style={{ fontSize: 14, color: 'var(--text-muted)', marginBottom: 24, lineHeight: 1.6 }}>
               抱歉，页面发生了意外错误。您可以尝试刷新页面或返回首页。
             </p>
 
             {import.meta.env.DEV && this.state.error && (
               <details style={{
                 textAlign: 'left',
-                background: '#f1f5f9',
+                background: 'var(--bg-subtle)',
                 borderRadius: 8,
                 padding: 12,
                 marginBottom: 20,
                 fontSize: 12,
                 fontFamily: 'monospace',
-                color: '#475569'
+                color: 'var(--text-secondary)'
               }}>
                 <summary style={{ cursor: 'pointer', fontWeight: 600, marginBottom: 8 }}>
                   开发模式：查看错误详情

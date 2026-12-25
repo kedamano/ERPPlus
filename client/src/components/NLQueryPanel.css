@@ -1,0 +1,120 @@
+/* 自然语言取数面板 */
+.nlq-panel {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 20px;
+  box-shadow: var(--shadow);
+  margin-top: 18px;
+}
+
+.nlq-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.nlq-head h3 { font-size: 15px; font-weight: 700; color: var(--text); display: flex; align-items: center; gap: 8px; }
+.nlq-head h3 i { color: var(--primary); }
+.nlq-head p { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
+
+.nlq-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #047857;
+  background: rgba(16, 185, 129, .1);
+  border: 1px solid rgba(16, 185, 129, .22);
+  border-radius: 999px;
+  padding: 3px 9px;
+  white-space: nowrap;
+}
+[data-theme="dark"] .nlq-badge { color: #6ee7b7; }
+
+.nlq-form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 6px 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg);
+  transition: border-color .15s, box-shadow .15s;
+}
+.nlq-form:focus-within { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(79, 70, 229, .12); }
+.nlq-form-icon { color: var(--primary); font-size: 13px; }
+.nlq-input {
+  flex: 1;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--text);
+  font-size: 13.5px;
+  padding: 6px 0;
+}
+.nlq-input:focus-visible { outline: none; }
+
+.nlq-quick { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.nlq-chip {
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text-muted);
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 11.5px;
+  transition: all .15s;
+}
+.nlq-chip:hover:not(:disabled) { border-color: var(--primary); color: var(--primary); background: var(--primary-soft); }
+.nlq-chip:disabled { opacity: .5; cursor: not-allowed; }
+
+.nlq-error {
+  margin-top: 12px;
+  font-size: 12.5px;
+  color: var(--danger);
+  background: rgba(239, 68, 68, .08);
+  border: 1px solid rgba(239, 68, 68, .2);
+  border-radius: 10px;
+  padding: 9px 12px;
+}
+
+.nlq-unmatched {
+  display: flex;
+  gap: 10px;
+  margin-top: 14px;
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--bg);
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+.nlq-unmatched > i { color: #f59e0b; font-size: 16px; margin-top: 2px; }
+.nlq-unmatched strong { color: var(--text); font-size: 13px; }
+.nlq-unmatched p { margin-top: 4px; }
+
+.nlq-result {
+  margin-top: 16px;
+  border-top: 1px dashed var(--border);
+  padding-top: 14px;
+}
+.nlq-result-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.nlq-result-title { font-size: 13.5px; font-weight: 700; color: var(--text); display: inline-flex; align-items: center; gap: 6px; }
+.nlq-result-title i { color: var(--primary); }
+.nlq-result-count { font-size: 11px; color: var(--text-muted); }
+.nlq-summary { font-size: 13px; color: var(--text); line-height: 1.65; margin: 8px 0 4px; }
+
+.nlq-chart { margin: 10px 0 6px; }
+
+.nlq-table-wrap { margin-top: 8px; border: 1px solid var(--border); border-radius: 10px; }
+.nlq-table-wrap table { width: 100%; border-collapse: collapse; }
+.nlq-table-wrap th, .nlq-table-wrap td { padding: 9px 12px; font-size: 12.5px; text-align: left; border-bottom: 1px solid var(--border); }
+.nlq-table-wrap th { background: var(--bg); color: var(--text-muted); font-weight: 600; font-size: 11.5px; }
+.nlq-table-wrap tr:last-child td { border-bottom: none; }
+.nlq-money { font-weight: 600; color: var(--text); }
+
+@media (max-width: 640px) {
+  .nlq-head { flex-direction: column; }
+  .nlq-form { flex-wrap: wrap; }
+}

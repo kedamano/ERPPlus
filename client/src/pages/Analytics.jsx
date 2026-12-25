@@ -8,8 +8,8 @@ import {
 } from 'recharts'
 import './Analytics.css'
 
-const COLORS = ['#2563eb', '#3b82f6', '#0ea5e9', '#f59e0b', '#ef4444', '#8b5cf6', '#10b981', '#ec4899', '#06b6d4', '#f97316']
-const COLORS20 = ['#2563eb','#3b82f6','#0ea5e9','#06b6d4','#14b8a6','#10b981','#22c55e','#84cc16','#eab308','#f59e0b','#f97316','#ef4444','#ec4899','#d946ef','#a855f7','#8b5cf6','#6366f1','#4f46e5','#4338ca','#3730a3']
+const COLORS = ['#4f46e5', '#6366f1', '#0ea5e9', '#f59e0b', '#ef4444', '#8b5cf6', '#10b981', '#ec4899', '#06b6d4', '#f97316']
+const COLORS20 = ['#4f46e5','#6366f1','#0ea5e9','#06b6d4','#14b8a6','#10b981','#22c55e','#84cc16','#eab308','#f59e0b','#f97316','#ef4444','#ec4899','#d946ef','#a855f7','#8b5cf6','#6366f1','#4f46e5','#4338ca','#3730a3']
 
 const fmt = n => {
   if (n == null || isNaN(n)) return '0'
@@ -102,7 +102,7 @@ function OverviewTab() {
       {/* CRM */}
       <SectionTitle title="客户关系" desc="客户与销售漏斗" />
       <div className="bi-kpi-grid">
-        <KpiCard icon="fa-solid fa-building" label="活跃客户" value={crm.totalCustomers} color="#2563eb" />
+        <KpiCard icon="fa-solid fa-building" label="活跃客户" value={crm.totalCustomers} color="#4f46e5" />
         <KpiCard icon="fa-solid fa-trophy" label="赢单金额" value={crm.wonDealAmount} color="#10b981" prefix="¥" />
         <KpiCard icon="fa-solid fa-funnel-dollar" label="进行中线索" value={crm.openLeads} color="#f59e0b" />
         <KpiCard icon="fa-solid fa-headset" label="待处理工单" value={crm.openTickets} color="#ef4444" />
@@ -113,14 +113,14 @@ function OverviewTab() {
       <div className="bi-kpi-grid">
         <KpiCard icon="fa-solid fa-box" label="产品总数" value={inventory.totalProducts} color="#0ea5e9" />
         <KpiCard icon="fa-solid fa-triangle-exclamation" label="低库存预警" value={inventory.lowStock} color="#ef4444" />
-        <KpiCard icon="fa-solid fa-warehouse" label="库存总值" value={inventory.inventoryValue} color="#2563eb" prefix="¥" />
+        <KpiCard icon="fa-solid fa-warehouse" label="库存总值" value={inventory.inventoryValue} color="#4f46e5" prefix="¥" />
         <KpiCard icon="fa-solid fa-file-invoice" label="待处理采购单" value={inventory.pendingOrders} color="#f59e0b" />
       </div>
 
       {/* 财务 */}
       <SectionTitle title="财务管理" desc="核心财务指标" />
       <div className="bi-kpi-grid">
-        <KpiCard icon="fa-solid fa-building-columns" label="银行余额" value={finance.bankBalance} color="#2563eb" prefix="¥" />
+        <KpiCard icon="fa-solid fa-building-columns" label="银行余额" value={finance.bankBalance} color="#4f46e5" prefix="¥" />
         <KpiCard icon="fa-solid fa-arrow-down" label="应收账款" value={finance.receivables} color="#f59e0b" prefix="¥" />
         <KpiCard icon="fa-solid fa-arrow-up" label="应付账款" value={finance.payables} color="#ef4444" prefix="¥" />
         <KpiCard icon="fa-solid fa-chart-line" label="本月收入" value={finance.monthRevenue} color="#10b981" prefix="¥" />
@@ -178,7 +178,7 @@ function DimensionTab() {
                   <XAxis type="number" tick={{ fontSize: 11, fill: 'var(--text-muted)' }} />
                   <YAxis type="category" dataKey="name" width={80} tick={{ fontSize: 12, fill: 'var(--text-muted)' }} />
                   <Tooltip />
-                  <Bar dataKey="count" name="客户数" fill="#2563eb" radius={[0, 4, 4, 0]} />
+                  <Bar dataKey="count" name="客户数" fill="#4f46e5" radius={[0, 4, 4, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             ) : <EmptyChart />}
@@ -218,7 +218,7 @@ function DimensionTab() {
                   <Tooltip formatter={(v, n) => n === '成本总值' ? moneyFmt(v) : [v, n]} />
                   <Legend />
                   <Bar dataKey="totalStock" name="总库存量" fill="#10b981" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="totalCost" name="成本总值" fill="#2563eb" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="totalCost" name="成本总值" fill="#4f46e5" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             ) : <EmptyChart />}
@@ -254,7 +254,7 @@ function DimensionTab() {
                   <YAxis tick={{ fontSize: 11, fill: 'var(--text-muted)' }} />
                   <Tooltip />
                   <Legend />
-                  <Bar dataKey="count" name="总数" fill="#2563eb" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="count" name="总数" fill="#4f46e5" radius={[4, 4, 0, 0]} />
                   <Bar dataKey="done" name="已完成" fill="#10b981" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
@@ -324,7 +324,7 @@ function DimensionTab() {
                   <Tooltip formatter={(v, n) => n === 'wonAmount' ? moneyFmt(v) : [v, n]} />
                   <Legend />
                   <Area type="monotone" dataKey="wonAmount" name="赢单金额" stroke="#10b981" fill="#10b98130" strokeWidth={2} />
-                  <Area type="monotone" dataKey="totalCount" name="线索总数" stroke="#2563eb" fill="#2563eb20" strokeWidth={2} />
+                  <Area type="monotone" dataKey="totalCount" name="线索总数" stroke="#4f46e5" fill="#4f46e520" strokeWidth={2} />
                 </AreaChart>
               </ResponsiveContainer>
             ) : <EmptyChart />}
@@ -537,7 +537,8 @@ function ForecastTab() {
     if (dateRange.start_date) params.set('start_date', dateRange.start_date)
     if (dateRange.end_date) params.set('end_date', dateRange.end_date)
     if (groupBy) params.set('group_by', groupBy)
-    window.open(`${api.defaults.baseURL}/bi/export/${reportType}?${params}&token=${token}`, '_blank')
+    const orgId = localStorage.getItem('erp_org_id') || ''
+    window.open(`${api.defaults.baseURL}/bi/export/${reportType}?${params}&token=${token}${orgId ? `&org_id=${encodeURIComponent(orgId)}` : ''}`, '_blank')
   }
 
   if (loading) return <div className="loading"><div className="spinner" /></div>
@@ -765,7 +766,7 @@ function ForecastTab() {
                       <YAxis tick={{ fontSize: 11, fill: 'var(--text-muted)' }} tickFormatter={v => `${(v/10000).toFixed(0)}万`} />
                       <Tooltip formatter={(v, n) => n === 'totalAmount' ? moneyFmt(v) : [v, n]} />
                       <Legend formatter={v => ({ totalAmount: '总金额', avgAmount: '平均金额', count: '数量' }[v] || v)} />
-                      <Bar dataKey="totalAmount" name="totalAmount" fill="#2563eb" radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="totalAmount" name="totalAmount" fill="#4f46e5" radius={[4, 4, 0, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
@@ -783,7 +784,7 @@ function ForecastTab() {
                       <YAxis tick={{ fontSize: 11, fill: 'var(--text-muted)' }} tickFormatter={v => `${(v/10000).toFixed(0)}万`} />
                       <Tooltip formatter={(v, n) => [moneyFmt(v), n]} />
                       <Legend />
-                      <Bar dataKey="totalAmount" name="金额" fill="#2563eb" radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="totalAmount" name="金额" fill="#4f46e5" radius={[4, 4, 0, 0]} />
                       <Bar dataKey="totalPaid" name="已付" fill="#10b981" radius={[4, 4, 0, 0]} />
                     </ComposedChart>
                   </ResponsiveContainer>
@@ -957,14 +958,17 @@ export default function Analytics() {
       </div>
 
       {/* Tab 导航 */}
-      <div className="bi-tabs">
+      <div className="tabs" role="tablist">
         {TABS.map(tab => (
           <button
             key={tab.key}
-            className={`bi-tab ${activeTab === tab.key ? 'active' : ''}`}
+            type="button"
+            role="tab"
+            aria-selected={activeTab === tab.key}
+            className={`tab ${activeTab === tab.key ? 'active' : ''}`}
             onClick={() => setActiveTab(tab.key)}
           >
-            <i className={tab.icon} style={{ marginRight: 6 }} />
+            <i className={tab.icon} />
             {tab.label}
           </button>
         ))}

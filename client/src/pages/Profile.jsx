@@ -1,6 +1,7 @@
 import { useState, useContext, useEffect } from 'react'
 import { AuthContext } from '../App'
 import api from '../utils/api'
+import { notifyError, notifySuccess } from '../utils/feedback'
 import './SharedPages.css'
 
 export default function Profile() {
@@ -28,9 +29,9 @@ export default function Profile() {
         phone: userInfo.phone,
       })
       login({ ...user, full_name: userInfo.full_name, email: userInfo.email, phone: userInfo.phone }, localStorage.getItem('erp_token'))
-      alert('个人资料更新成功')
+      notifySuccess('个人资料更新成功')
     } catch (e) {
-      alert('更新失败：' + (e.error || '未知错误'))
+      notifyError(e, '更新失败')
     } finally {
       setSaving(false)
     }
@@ -67,16 +68,17 @@ export default function Profile() {
   return (
     <div>
       <div className="page-header">
-        <h2><i className="fa-solid fa-circle-user" style={{ marginRight: 8 }} />个人中心</h2>
+        <h2><i className="fa-solid fa-circle-user" />个人中心</h2>
         <p className="page-subtitle">管理您的个人信息、密码和登录安全</p>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '220px 1fr', gap: 20 }}>
+      <div className="profile-layout">
         {/* 左侧导航 */}
         <div className="card side-nav-card">
           {sections.map(s => (
             <button
               key={s.key}
+              type="button"
               className={`side-nav-item ${activeSection === s.key ? 'active' : ''}`}
               onClick={() => setActiveSection(s.key)}
             >
@@ -87,54 +89,52 @@ export default function Profile() {
         </div>
 
         {/* 右侧内容 */}
-        <div className="card" style={{ padding: 28 }}>
+        <div className="card profile-card">
           {activeSection === 'profile' && userInfo && (
             <>
-              <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 20, color: '#1e293b' }}>
+              <h3 className="profile-section-title">
                 <i className="fa-solid fa-id-card title-icon" />基本资料
               </h3>
-              {/* 头像区 */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: 20, marginBottom: 24, paddingBottom: 24, borderBottom: '1px solid #f1f5f9' }}>
+              <div className="profile-identity">
                 <div className="avatar-circle">
                   {userInfo.full_name?.[0] || '?'}
                 </div>
                 <div>
-                  <div style={{ fontWeight: 700, fontSize: 16, color: '#1e293b' }}>{userInfo.full_name}</div>
-                  <div style={{ color: '#64748b', fontSize: 13, marginTop: 2 }}>
-                    @{userInfo.username} {userInfo.role_name && <span className="badge badge-primary" style={{ marginLeft: 8 }}>{userInfo.role_name}</span>}
+                  <div className="profile-name">{userInfo.full_name}</div>
+                  <div className="profile-account">
+                    @{userInfo.username} {userInfo.role_name && <span className="badge badge-primary">{userInfo.role_name}</span>}
                   </div>
                   {userInfo.dept_name && (
-                    <div style={{ color: '#94a3b8', fontSize: 12, marginTop: 4 }}>
-                      <i className="fa-solid fa-building" style={{ marginRight: 4 }} />{userInfo.dept_name}
+                    <div className="profile-dept">
+                      <i className="fa-solid fa-building" />{userInfo.dept_name}
                     </div>
                   )}
                 </div>
               </div>
-              {/* 表单 */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+              <div className="form-row">
                 <div className="form-group">
-                  <label className="form-label">姓名</label>
-                  <input className="form-control" value={userInfo.full_name || ''}
+                  <label className="form-label" htmlFor="profile-name">姓名</label>
+                  <input id="profile-name" className="form-control" value={userInfo.full_name || ''}
                     onChange={e => setUserInfo(u => ({ ...u, full_name: e.target.value }))} />
                 </div>
                 <div className="form-group">
-                  <label className="form-label">邮箱</label>
-                  <input className="form-control" type="email" value={userInfo.email || ''}
+                  <label className="form-label" htmlFor="profile-email">邮箱</label>
+                  <input id="profile-email" className="form-control" type="email" value={userInfo.email || ''}
                     onChange={e => setUserInfo(u => ({ ...u, email: e.target.value }))} />
                 </div>
                 <div className="form-group">
-                  <label className="form-label">手机号</label>
-                  <input className="form-control" value={userInfo.phone || ''}
+                  <label className="form-label" htmlFor="profile-phone">手机号</label>
+                  <input id="profile-phone" className="form-control" value={userInfo.phone || ''}
                     onChange={e => setUserInfo(u => ({ ...u, phone: e.target.value }))} />
                 </div>
                 <div className="form-group">
-                  <label className="form-label">最后登录</label>
-                  <input className="form-control" value={userInfo.last_login || '-'} disabled style={{ background: '#f8fafc' }} />
+                  <label className="form-label" htmlFor="profile-last-login">最后登录</label>
+                  <input id="profile-last-login" className="form-control" value={userInfo.last_login || '-'} disabled />
                 </div>
               </div>
-              <div style={{ marginTop: 20 }}>
+              <div style={{ marginTop: 8 }}>
                 <button className="btn btn-primary" onClick={handleSaveProfile} disabled={saving}>
-                  {saving ? <><i className="fa-solid fa-spinner fa-spin" style={{ marginRight: 6 }} />保存中...</> : <><i className="fa-solid fa-check" style={{ marginRight: 6 }} />保存修改</>}
+                  {saving ? <><i className="fa-solid fa-spinner fa-spin" />保存中...</> : <><i className="fa-solid fa-check" />保存修改</>}
                 </button>
               </div>
             </>
@@ -142,10 +142,10 @@ export default function Profile() {
 
           {activeSection === 'security' && (
             <>
-              <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 20, color: '#1e293b' }}>
+              <h3 className="profile-section-title">
                 <i className="fa-solid fa-shield-halved title-icon" />修改密码
               </h3>
-              <p style={{ fontSize: 13, color: '#64748b', marginBottom: 20 }}>
+              <p className="profile-hint">
                 定期更换密码可以提高账户安全性。修改后请重新登录。
               </p>
               {pwdMsg && (
@@ -156,25 +156,25 @@ export default function Profile() {
               )}
               <form onSubmit={handleChangePassword} style={{ maxWidth: 360 }}>
                 <div className="form-group">
-                  <label className="form-label">原密码</label>
-                  <input className="form-control" type="password" required
+                  <label className="form-label" htmlFor="pwd-old">原密码</label>
+                  <input id="pwd-old" className="form-control" type="password" required
                     value={pwdForm.oldPassword}
                     onChange={e => setPwdForm(f => ({ ...f, oldPassword: e.target.value }))} />
                 </div>
                 <div className="form-group">
-                  <label className="form-label">新密码</label>
-                  <input className="form-control" type="password" required placeholder="至少6位"
+                  <label className="form-label" htmlFor="pwd-new">新密码</label>
+                  <input id="pwd-new" className="form-control" type="password" required placeholder="至少6位"
                     value={pwdForm.newPassword}
                     onChange={e => setPwdForm(f => ({ ...f, newPassword: e.target.value }))} />
                 </div>
                 <div className="form-group">
-                  <label className="form-label">确认新密码</label>
-                  <input className="form-control" type="password" required
+                  <label className="form-label" htmlFor="pwd-confirm">确认新密码</label>
+                  <input id="pwd-confirm" className="form-control" type="password" required
                     value={pwdForm.confirmPassword}
                     onChange={e => setPwdForm(f => ({ ...f, confirmPassword: e.target.value }))} />
                 </div>
                 <button type="submit" className="btn btn-primary">
-                  <i className="fa-solid fa-lock" style={{ marginRight: 6 }} />确认修改
+                  <i className="fa-solid fa-lock" />确认修改
                 </button>
               </form>
             </>
@@ -182,10 +182,10 @@ export default function Profile() {
 
           {activeSection === 'sessions' && userInfo && (
             <>
-              <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 20, color: '#1e293b' }}>
-                <i className="fa-solid fa-clock-rotate-left" style={{ marginRight: 8, color: '#2563eb' }} />登录信息
+              <h3 className="profile-section-title">
+                <i className="fa-solid fa-clock-rotate-left title-icon" />登录信息
               </h3>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+              <div className="form-row">
                 <div className="info-card">
                   <div className="info-card-label">当前账号</div>
                   <div className="info-card-value">@{userInfo.username}</div>
@@ -211,7 +211,7 @@ export default function Profile() {
                     window.location.href = '/login'
                   }
                 }}>
-                  <i className="fa-solid fa-right-from-bracket" style={{ marginRight: 6 }} />退出登录
+                  <i className="fa-solid fa-right-from-bracket" />退出登录
                 </button>
               </div>
             </>

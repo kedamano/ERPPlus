@@ -32,8 +32,8 @@
     "prettier": "^3.0.0"
   },
   "lint-staged": {
-    "server/src/**/*.js": "eslint --fix",
-    "client/src/**/*.{js,jsx}": "eslint --fix",
+    "server/src/**/*.js": "eslint --fix --config server/eslint.config.js",
+    "client/src/**/*.{js,jsx}": "eslint --fix --config client/eslint.config.js",
     "*.{json,md}": "prettier --write"
   }
 }
