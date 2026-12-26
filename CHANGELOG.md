@@ -6,6 +6,13 @@
 
 ### Added
 
+- **生产级加固**：
+  - **请求追踪与日志脱敏**：新增 `requestContext` 中间件，响应携带 `X-Request-Id` 并写入 `api_logs` / `audit_logs` / `login_logs`；新增 `utils/redact.js` 递归脱敏密码、token、密钥、证件号与银行卡，URL 查询串 token 同样脱敏；生产控制台输出 JSON。
+  - **健康检查与优雅关闭**：新增 `/health/live`、`/health/ready`（校验数据库与 schema），保留 `/health`；SIGTERM/SIGINT 优雅关闭 HTTP、Webhook worker 与数据库；限制请求/头部/keep-alive 超时；支持 `TRUST_PROXY` 与 `METRICS_TOKEN`。
+  - **账户安全**：连续登录失败锁定（默认 5 次 / 15 分钟，可配置），登录日志记录锁定原因；修改密码要求至少 8 位且包含字母与数字并写审计；登录/刷新/改密错误不再泄露内部异常；用户、角色、部门变更接入审计日志。
+  - **Webhook 可靠性**：投递记录先落库（outbox），失败指数退避最多 3 次，超限进入 `dead_letter`；新增 `POST /api/webhooks/:id/deliveries/:deliveryId/replay` 人工重放与投递状态筛选；生产默认禁止内网/本机/云元数据地址且不跟随重定向。
+  - **数据库与备份**：SQLite 增加 `busy_timeout=5s`、`synchronous=NORMAL`；新增 `utils/backup.js` 与 `npm run backup` / `npm run restore`，在线备份后执行 `PRAGMA integrity_check`，恢复前自动生成 pre-restore 安全备份。
+  - **测试与文档**：新增 `production-hardening.test.js`、`auth-lockout.test.js`、`webhook-reliability.test.js`、`backup.test.js`；更新 `docs/deployment.md` 与 README 生产基线。
 - **统一前端控件体系**：新增 `client/src/components/ui/FormControls.jsx` 与 `controls.css`，提供 `FormField`、`TextInput`、`NumberInput`、`TextArea`、`SelectInput`、`SearchInput`、`MasterDataSelect`、`AttachmentPanel`、`Toolbar`；全站 41 个页面 / 组件中的 522 个原生输入、下拉与文本域迁移到统一组件，统一高度、圆角、焦点环、禁用态、暗色 token 与移动端单列布局。
   - **搜索框**：接入 CRM、库存、销售、HR、项目、系统配置、操作日志、用户与三大云列表，支持搜索图标、清空、回车确认与 Esc。
   - **基础资料选择**：`MasterDataSelect` 接入应付供应商、应收客户、合同员工、入职部门、组织上级与负责人，支持搜索、键盘上下 / 回车 / Esc、清空、空态与加载态。
@@ -81,6 +88,7 @@
 
 ### Changed
 
+- **生产运行基线**：API 响应默认 `Cache-Control: no-store`；错误响应携带 `requestId` 且生产环境隐藏内部 `detail`；API 日志跳过健康检查/指标/静态资源；Webhook 投递改为 outbox + 重试 worker；SQLite 连接启用写锁等待与 WAL 安全同步级别。
 - **前端表单与筛选排版**：财务云、核心人力云、组织发展云及 CRM / 销售 / 库存 / 财务 / HR / 项目 / 用户 / 组织 / 公告 / 字典 / 分析等页面统一使用 `ui-field`、`ui-form-grid`、`ui-toolbar`、`ui-search` 布局；弹窗表单在移动端自动单列且无横向溢出。
 - **三大云工作区**：财务云 / 组织发展云 / 核心人力云从单页卡片堆叠升级为 `CloudWorkspace` 分组模块导航；侧边栏二级菜单与云工作区三级导航联动；模块级权限与前端过滤、旧入口隔离、事务化写操作与分片键落库同步上线
 - **财务云**：新增会计科目 1405 库存商品、1601 固定资产、1602 累计折旧、5001 实收资本、4103 本年利润、6602 管理费用、6603 财务费用；前端新增 `/finance-suite` 路由与「财务云」二级菜单，10 个模块在云工作区左侧分组导航中切换并支持暗色/移动端

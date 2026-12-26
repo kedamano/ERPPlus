@@ -59,12 +59,26 @@ function getDb() {
     db = new Database(DB_PATH);
     db.pragma('journal_mode = WAL');
     db.pragma('foreign_keys = ON');
+    // 生产基线：写锁等待 5s，避免并发写入直接 SQLITE_BUSY；WAL 下 NORMAL 足够安全且更快
+    db.pragma(`busy_timeout = ${Number(process.env.SQLITE_BUSY_TIMEOUT_MS) || 5000}`);
+    db.pragma('synchronous = NORMAL');
     const originalPrepare = db.prepare.bind(db);
     db.prepare = function (sql, ...rest) {
       return instrumentStatement(originalPrepare(sql, ...rest), sql);
     };
   }
   return db;
+}
+
+function checkDbHealth() {
+  try {
+    const db = getDb();
+    const row = db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='users'").get();
+    if (!row) return false;
+    return db.prepare('SELECT 1 AS ok').get()?.ok === 1;
+  } catch {
+    return false;
+  }
 }
 
 function getDatabasePath() {
@@ -78,4 +92,4 @@ function closeDb() {
   }
 }
 
-module.exports = { getDb, getDatabasePath, closeDb };
+module.exports = { getDb, getDatabasePath, closeDb, checkDbHealth };

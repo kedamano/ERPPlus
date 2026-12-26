@@ -11,6 +11,8 @@
     "dev": "node --watch src/index.js",
     "init-db": "node src/database/init.js",
     "seed": "node src/database/seed.js",
+    "backup": "node scripts/backup.js",
+    "restore": "node scripts/restore.js",
     "test": "jest --coverage",
     "test:watch": "jest --watch",
     "perf": "node scripts/perf-test.js",

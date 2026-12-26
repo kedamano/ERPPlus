@@ -6,6 +6,7 @@ const { invalidateDeptCache } = require('../../utils/scope');
 const { v4: uuidv4 } = require('uuid');
 const bcrypt = require('bcryptjs');
 const { paginationValidation, userValidation } = require('../../middleware/validation');
+const { auditLog } = require('../../middleware/audit');
 
 const router = express.Router();
 router.use(authenticate);
@@ -61,7 +62,7 @@ router.get('/', requirePermission('users'), paginationValidation, (req, res) => 
 });
 
 // 创建用户
-router.post('/', requirePermission('users'), userValidation.create, (req, res) => {
+router.post('/', requirePermission('users'), auditLog('users', 'create_user'), userValidation.create, (req, res) => {
   const db = getDb();
   const { username, email, full_name, phone, password = 'Admin@123', role_id, department_id, role_ids } = req.body;
   const id = uuidv4();
@@ -84,7 +85,7 @@ router.post('/', requirePermission('users'), userValidation.create, (req, res) =
 });
 
 // 更新用户
-router.put('/:id', requirePermission('users'), userValidation.update, (req, res) => {
+router.put('/:id', requirePermission('users'), auditLog('users', 'update_user'), userValidation.update, (req, res) => {
   const db = getDb();
   const { full_name, phone, email, role_id, department_id, status } = req.body;
   db.prepare(`
@@ -95,7 +96,7 @@ router.put('/:id', requirePermission('users'), userValidation.update, (req, res)
 });
 
 // 设置用户角色（多角色，整体覆盖）
-router.put('/:id/roles', requirePermission('users'), (req, res) => {
+router.put('/:id/roles', requirePermission('users'), auditLog('users', 'assign_roles'), (req, res) => {
   const db = getDb();
   const { role_ids } = req.body;
   if (!Array.isArray(role_ids)) return res.status(400).json({ error: 'role_ids 必须是数组' });
@@ -138,7 +139,7 @@ router.get('/roles/list', requirePermission('users'), (req, res) => {
 });
 
 // 创建角色
-router.post('/roles', requirePermission('users'), (req, res) => {
+router.post('/roles', requirePermission('users'), auditLog('users', 'create_role'), (req, res) => {
   const db = getDb();
   const { name, description, permissions = [], menus = [], data_scope = 'self', fields = {} } = req.body;
   if (!name || !String(name).trim()) return res.status(400).json({ error: '角色名称不能为空' });
@@ -159,7 +160,7 @@ router.post('/roles', requirePermission('users'), (req, res) => {
 });
 
 // 更新角色授权配置
-router.put('/roles/:id', requirePermission('users'), (req, res) => {
+router.put('/roles/:id', requirePermission('users'), auditLog('users', 'update_role'), (req, res) => {
   const db = getDb();
   const role = db.prepare('SELECT * FROM roles WHERE id = ?').get(req.params.id);
   if (!role) return res.status(404).json({ error: '角色不存在' });
@@ -190,7 +191,7 @@ router.put('/roles/:id', requirePermission('users'), (req, res) => {
 });
 
 // 删除角色
-router.delete('/roles/:id', requirePermission('users'), (req, res) => {
+router.delete('/roles/:id', requirePermission('users'), auditLog('users', 'delete_role'), (req, res) => {
   const db = getDb();
   const role = db.prepare('SELECT * FROM roles WHERE id = ?').get(req.params.id);
   if (!role) return res.status(404).json({ error: '角色不存在' });
@@ -216,7 +217,7 @@ router.get('/departments/list', (req, res) => {
 });
 
 // 部门创建/删除后失效数据范围缓存
-router.post('/departments', requirePermission('users'), (req, res) => {
+router.post('/departments', requirePermission('users'), auditLog('users', 'create_department'), (req, res) => {
   const db = getDb();
   const { name, parent_id, description } = req.body;
   if (!name || !String(name).trim()) return res.status(400).json({ error: '部门名称不能为空' });
@@ -227,7 +228,7 @@ router.post('/departments', requirePermission('users'), (req, res) => {
   res.json({ id, message: '部门创建成功' });
 });
 
-router.delete('/departments/:id', requirePermission('users'), (req, res) => {
+router.delete('/departments/:id', requirePermission('users'), auditLog('users', 'delete_department'), (req, res) => {
   const db = getDb();
   const members = db.prepare('SELECT COUNT(*) as cnt FROM users WHERE department_id = ?').get(req.params.id).cnt;
   if (members > 0) return res.status(400).json({ error: `该部门仍有 ${members} 个用户，无法删除` });

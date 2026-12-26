@@ -6,6 +6,7 @@ const rateLimit = require('express-rate-limit');
 const path = require('path');
 
 const { logger, requestLogger, errorLogger } = require('./utils/logger');
+const { requestContext } = require('./middleware/requestContext');
 const { apiLogger } = require('./middleware/apiLogger');
 const { swaggerUi, specs } = require('./utils/swagger');
 require('./utils/swagger-docs');
@@ -46,6 +47,16 @@ const { metricsMiddleware, metricsEndpoint } = require('./middleware/metrics');
 
 const app = express();
 
+// 反向代理场景（Nginx / 网关）下正确识别客户端 IP，供限流与审计使用
+const trustProxyEnv = process.env.TRUST_PROXY;
+if (trustProxyEnv) {
+  if (trustProxyEnv === 'true') app.set('trust proxy', true);
+  else if (trustProxyEnv === 'false') app.set('trust proxy', false);
+  else if (Number.isFinite(Number(trustProxyEnv))) app.set('trust proxy', Number(trustProxyEnv));
+  else app.set('trust proxy', trustProxyEnv);
+}
+app.disable('x-powered-by');
+
 app.use(helmet({ crossOriginEmbedderPolicy: false }));
 
 // CORS 来源：生产环境通过 CORS_ORIGINS 环境变量配置（逗号分隔），开发环境保留 localhost 默认值
@@ -55,8 +66,13 @@ const corsOrigins = process.env.CORS_ORIGINS
 app.use(cors({
   origin: corsOrigins,
   credentials: true,
+  exposedHeaders: ['X-Request-Id'],
 }));
 const { COMMON } = require('../../services/shared/src/errors');
+
+// 请求追踪与访问日志放在限流之前，确保 429 响应也带 X-Request-Id 并可追踪
+app.use(requestContext);
+app.use(requestLogger);
 
 // 全局 API 速率限制：每 IP 每分钟最多 N 次请求（可经 RATE_LIMIT_MAX 覆盖，便于压测/网关前置限流）
 // 测试环境默认放开（压测需要大量请求），生产环境保持严格的默认值
@@ -81,11 +97,15 @@ if (process.env.NODE_ENV !== 'test') {
   app.use('/api/auth/login', loginLimiter);
   app.use('/api/v1/auth/login', loginLimiter);
 }
-app.use(requestLogger);
 app.use(metricsMiddleware);
 app.use(apiLogger());
-app.use(express.json({ limit: '10mb' }));
-app.use(express.urlencoded({ extended: true }));
+app.use(express.json({ limit: process.env.JSON_BODY_LIMIT || '10mb' }));
+app.use(express.urlencoded({ extended: true, limit: process.env.JSON_BODY_LIMIT || '10mb' }));
+// API 响应默认不缓存，避免代理/浏览器缓存敏感业务数据
+app.use((req, res, next) => {
+  if (req.path === '/api' || req.path.startsWith('/api/')) res.setHeader('Cache-Control', 'no-store');
+  next();
+});
 app.use('/uploads', express.static(path.join(__dirname, '../uploads')));
 
 // 生产模式托管前端静态文件（Docker 单容器部署前提）
@@ -94,9 +114,36 @@ if (process.env.NODE_ENV === 'production') {
   app.use(express.static(clientDist));
 }
 
-app.get('/health', (req, res) => res.json({ status: 'ok', time: new Date().toISOString() }));
-// Prometheus 指标（无需认证，部署时应在反向代理层限制访问）
-app.get('/metrics', metricsEndpoint);
+const healthPayload = () => ({
+  status: 'ok',
+  time: new Date().toISOString(),
+  uptime: Math.round(process.uptime()),
+  version: process.env.npm_package_version || '1.0.0',
+});
+app.get('/health', (req, res) => res.json(healthPayload()));
+app.get('/health/live', (req, res) => res.json(healthPayload()));
+app.get('/health/ready', (req, res) => {
+  const { checkDbHealth } = require('./database/db');
+  const dbOk = checkDbHealth();
+  res.status(dbOk ? 200 : 503).json({
+    status: dbOk ? 'ready' : 'not_ready',
+    db: dbOk ? 'ok' : 'error',
+    time: new Date().toISOString(),
+    uptime: Math.round(process.uptime()),
+  });
+});
+// Prometheus 指标（可通过 METRICS_TOKEN 限制访问；部署时也应在反向代理层限制）
+app.get('/metrics', (req, res, next) => {
+  const token = process.env.METRICS_TOKEN;
+  if (token) {
+    const auth = req.headers.authorization || '';
+    const provided = auth.startsWith('Bearer ') ? auth.slice(7) : req.query.token;
+    if (provided !== token) {
+      return res.status(401).json({ error: '未授权访问指标', code: COMMON.UNAUTHORIZED.code });
+    }
+  }
+  return metricsEndpoint(req, res, next);
+});
 
 // 启动 Webhook 分发器（订阅事件总线）
 startWebhookDispatcher();
@@ -164,23 +211,30 @@ if (process.env.NODE_ENV === 'production') {
 
 app.use(errorLogger);
 // 全局错误处理：AppError 携带业务错误码原样输出；其余错误统一为 SERVER_ERROR
+// 生产环境不返回内部错误 detail，避免泄露 SQL/堆栈；响应携带 requestId 便于排障
 app.use((err, req, res, next) => {
-  logger.error('Unhandled error', { error: err.message, stack: err.stack });
+  const requestId = req.id;
   if (err && err.code && err.status) {
-    return res.status(err.status).json({ error: err.message, code: err.code });
+    return res.status(err.status).json({ error: err.message, code: err.code, requestId });
   }
   if (err?.type === 'entity.parse.failed') {
-    return res.status(400).json({ error: '请求体不是合法 JSON', code: COMMON.INVALID_PARAM.code });
+    return res.status(400).json({ error: '请求体不是合法 JSON', code: COMMON.INVALID_PARAM.code, requestId });
   }
-  res.status(err.status || 500).json({
-    error: err.status === 400 ? '请求格式错误' : COMMON.SERVER_ERROR.message,
-    code: err.status === 400 ? COMMON.INVALID_PARAM.code : COMMON.SERVER_ERROR.code,
-    detail: err.message,
-  });
+  if (err?.type === 'entity.too.large') {
+    return res.status(413).json({ error: '请求体过大', code: COMMON.INVALID_PARAM.code, requestId });
+  }
+  const status = err.status || 500;
+  const body = {
+    error: status === 400 ? '请求格式错误' : COMMON.SERVER_ERROR.message,
+    code: status === 400 ? COMMON.INVALID_PARAM.code : COMMON.SERVER_ERROR.code,
+    requestId,
+  };
+  if (process.env.NODE_ENV !== 'production' && err.message) body.detail = err.message;
+  res.status(status).json(body);
 });
 app.use((req, res) => {
-  logger.warn('Route not found', { method: req.method, url: req.originalUrl });
-  res.status(404).json({ error: '接口不存在', code: COMMON.NOT_FOUND.code });
+  logger.warn('Route not found', { method: req.method, url: req.originalUrl, requestId: req.id });
+  res.status(404).json({ error: '接口不存在', code: COMMON.NOT_FOUND.code, requestId: req.id });
 });
 
 module.exports = app;

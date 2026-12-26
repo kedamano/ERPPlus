@@ -11,6 +11,8 @@ const { getDb } = require('../../database/db');
 const { authenticate } = require('../../middleware/auth');
 const { parsePagination, paginate } = require('../../middleware/pagination');
 const { EVENT_TYPES } = require('../../utils/events');
+const { validateWebhookUrl } = require('../../utils/webhookUrl');
+const { replayDelivery } = require('../../utils/webhookDispatcher');
 
 function createWebhookRouter() {
   const router = express.Router();
@@ -42,26 +44,36 @@ function createWebhookRouter() {
   });
 
   // 创建订阅：secret 仅本次返回
-  router.post('/', (req, res) => {
-    const db = getDb();
-    const { url, events = [], description = '' } = req.body;
-    if (!url || !/^https?:\/\//.test(url)) {
-      return res.status(400).json({ error: 'Webhook URL 必须为 http(s) 地址', code: 10010000001 });
+  router.post('/', async (req, res) => {
+    try {
+      const db = getDb();
+      const { url, events = [], description = '' } = req.body;
+      if (!url || typeof url !== 'string') {
+        return res.status(400).json({ error: 'Webhook URL 必须为 http(s) 地址', code: 10010000001 });
+      }
+      if (!Array.isArray(events) || events.length === 0) {
+        return res.status(400).json({ error: '至少订阅一个事件', code: 10010000001 });
+      }
+      const unknown = events.filter(e => e !== '*' && !EVENT_TYPES.includes(e));
+      if (unknown.length) {
+        return res.status(400).json({ error: `未知事件类型: ${unknown.join(', ')}`, code: 10010000001 });
+      }
+      let normalizedUrl;
+      try {
+        normalizedUrl = await validateWebhookUrl(url);
+      } catch (e) {
+        return res.status(400).json({ error: e.message, code: 10010000001 });
+      }
+      const id = uuidv4();
+      const secret = 'whsec_' + crypto.randomBytes(24).toString('hex');
+      db.prepare(`
+        INSERT INTO webhook_subscriptions (id, url, secret, events, active, description, created_by)
+        VALUES (?, ?, ?, ?, 1, ?, ?)
+      `).run(id, normalizedUrl, secret, JSON.stringify(events), description, req.user?.id || null);
+      res.json({ id, secret, message: '订阅创建成功，secret 仅展示一次，请妥善保存' });
+    } catch {
+      res.status(500).json({ error: '创建订阅失败', code: 10010000005 });
     }
-    if (!Array.isArray(events) || events.length === 0) {
-      return res.status(400).json({ error: '至少订阅一个事件', code: 10010000001 });
-    }
-    const unknown = events.filter(e => e !== '*' && !EVENT_TYPES.includes(e));
-    if (unknown.length) {
-      return res.status(400).json({ error: `未知事件类型: ${unknown.join(', ')}`, code: 10010000001 });
-    }
-    const id = uuidv4();
-    const secret = 'whsec_' + crypto.randomBytes(24).toString('hex');
-    db.prepare(`
-      INSERT INTO webhook_subscriptions (id, url, secret, events, active, description, created_by)
-      VALUES (?, ?, ?, ?, 1, ?, ?)
-    `).run(id, url, secret, JSON.stringify(events), description, req.user?.id || null);
-    res.json({ id, secret, message: '订阅创建成功，secret 仅展示一次，请妥善保存' });
   });
 
   // 启用/停用
@@ -72,6 +84,8 @@ function createWebhookRouter() {
     const { active, description, events } = req.body;
     if (events !== undefined) {
       if (!Array.isArray(events) || events.length === 0) return res.status(400).json({ error: '至少订阅一个事件', code: 10010000001 });
+      const unknown = events.filter(e => e !== '*' && !EVENT_TYPES.includes(e));
+      if (unknown.length) return res.status(400).json({ error: `未知事件类型: ${unknown.join(', ')}`, code: 10010000001 });
     }
     db.prepare(`
       UPDATE webhook_subscriptions
@@ -103,16 +117,37 @@ function createWebhookRouter() {
     res.json({ message: '订阅删除成功' });
   });
 
-  // 投递记录
+  // 投递记录（支持按状态筛选）
   router.get('/:id/deliveries', (req, res) => {
     const db = getDb();
     const { page, limit, offset } = parsePagination(req.query);
-    const total = db.prepare('SELECT COUNT(*) as cnt FROM webhook_deliveries WHERE subscription_id = ?').get(req.params.id).cnt;
+    const { status = '' } = req.query;
+    let where = 'WHERE subscription_id = ?';
+    const params = [req.params.id];
+    if (status) {
+      where += ' AND status = ?';
+      params.push(status);
+    }
+    const total = db.prepare(`SELECT COUNT(*) as cnt FROM webhook_deliveries ${where}`).get(...params).cnt;
     const rows = db.prepare(`
-      SELECT id, event_type, status, http_status, attempts, response, created_at, delivered_at
-      FROM webhook_deliveries WHERE subscription_id = ? ORDER BY created_at DESC LIMIT ? OFFSET ?
-    `).all(req.params.id, limit, offset);
+      SELECT id, event_type, status, http_status, attempts, response, last_error, next_retry_at, created_at, delivered_at
+      FROM webhook_deliveries ${where} ORDER BY created_at DESC LIMIT ? OFFSET ?
+    `).all(...params, limit, offset);
     res.json(paginate(rows, total, page, limit));
+  });
+
+  // 人工重放投递（失败 / dead_letter 场景）
+  router.post('/:id/deliveries/:deliveryId/replay', async (req, res) => {
+    try {
+      const db = getDb();
+      const delivery = db.prepare('SELECT id FROM webhook_deliveries WHERE id = ? AND subscription_id = ?')
+        .get(req.params.deliveryId, req.params.id);
+      if (!delivery) return res.status(404).json({ error: '投递记录不存在', code: 10010000004 });
+      const result = await replayDelivery(req.params.deliveryId);
+      res.json({ message: '已重新投递', result });
+    } catch {
+      res.status(500).json({ error: '重放投递失败', code: 10010000005 });
+    }
   });
 
   return router;

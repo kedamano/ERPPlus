@@ -40,7 +40,8 @@ const userValidation = {
       .isEmail().withMessage('邮箱格式不正确')
       .normalizeEmail(),
     body('phone').optional().trim().matches(/^1[3-9]\d{9}$/).withMessage('手机号格式不正确'),
-    body('password').optional().isLength({ min: 6 }).withMessage('密码长度至少6位'),
+    body('password').optional().isLength({ min: 8 }).withMessage('密码长度至少8位')
+      .matches(/^(?=.*[A-Za-z])(?=.*\d).+$/).withMessage('密码需同时包含字母和数字'),
     body('role_id').optional().isUUID().withMessage('角色ID格式不正确'),
     body('department_id').optional().isUUID().withMessage('部门ID格式不正确'),
     handleValidationErrors,

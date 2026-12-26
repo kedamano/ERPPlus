@@ -44,8 +44,11 @@ export default function Profile() {
     if (pwdForm.newPassword !== pwdForm.confirmPassword) {
       return setPwdMsg({ type: 'error', text: '两次输入的新密码不一致' })
     }
-    if (pwdForm.newPassword.length < 6) {
-      return setPwdMsg({ type: 'error', text: '新密码长度至少6位' })
+    if (pwdForm.newPassword.length < 8) {
+      return setPwdMsg({ type: 'error', text: '新密码长度至少8位' })
+    }
+    if (!/[A-Za-z]/.test(pwdForm.newPassword) || !/\d/.test(pwdForm.newPassword)) {
+      return setPwdMsg({ type: 'error', text: '新密码需同时包含字母和数字' })
     }
     try {
       await api.post('/auth/change-password', { oldPassword: pwdForm.oldPassword, newPassword: pwdForm.newPassword })

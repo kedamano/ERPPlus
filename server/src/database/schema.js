@@ -38,6 +38,8 @@ function initDatabase() {
       department_id TEXT,
       status TEXT DEFAULT 'active',
       last_login TEXT,
+      failed_login_attempts INTEGER DEFAULT 0,
+      locked_until TEXT,
       created_at TEXT DEFAULT (datetime('now')),
       updated_at TEXT DEFAULT (datetime('now'))
     );
@@ -344,6 +346,7 @@ function initDatabase() {
     -- 系统日志
     CREATE TABLE IF NOT EXISTS audit_logs (
       id TEXT PRIMARY KEY,
+      request_id TEXT,
       user_id TEXT REFERENCES users(id),
       action TEXT NOT NULL,
       module TEXT NOT NULL,
@@ -402,6 +405,7 @@ function initDatabase() {
     -- API 请求日志
     CREATE TABLE IF NOT EXISTS api_logs (
       id TEXT PRIMARY KEY,
+      request_id TEXT,
       user_id TEXT REFERENCES users(id),
       method TEXT NOT NULL,
       path TEXT NOT NULL,
@@ -416,6 +420,7 @@ function initDatabase() {
     -- 登录日志
     CREATE TABLE IF NOT EXISTS login_logs (
       id TEXT PRIMARY KEY,
+      request_id TEXT,
       user_id TEXT REFERENCES users(id),
       username TEXT NOT NULL,
       ip TEXT,
@@ -462,6 +467,8 @@ function initDatabase() {
       http_status INTEGER,
       attempts INTEGER DEFAULT 0,
       response TEXT,
+      next_retry_at TEXT,
+      last_error TEXT,
       created_at TEXT DEFAULT (datetime('now')),
       delivered_at TEXT
     );
@@ -1757,6 +1764,20 @@ function initDatabase() {
   addColumn('employees', 'marital_status', 'TEXT');
   addColumn('employees', 'bank_account', 'TEXT');
   addColumn('employees', 'emergency_contact_phone', 'TEXT');
+  // 生产加固：登录失败锁定、请求追踪、Webhook 重试队列（幂等迁移）
+  addColumn('users', 'failed_login_attempts', 'INTEGER DEFAULT 0');
+  addColumn('users', 'locked_until', 'TEXT');
+  addColumn('audit_logs', 'request_id', 'TEXT');
+  addColumn('api_logs', 'request_id', 'TEXT');
+  addColumn('login_logs', 'request_id', 'TEXT');
+  addColumn('webhook_deliveries', 'next_retry_at', 'TEXT');
+  addColumn('webhook_deliveries', 'last_error', 'TEXT');
+  db.exec(`
+    CREATE INDEX IF NOT EXISTS idx_audit_logs_request_id ON audit_logs(request_id);
+    CREATE INDEX IF NOT EXISTS idx_api_logs_request_id ON api_logs(request_id);
+    CREATE INDEX IF NOT EXISTS idx_login_logs_request_id ON login_logs(request_id);
+    CREATE INDEX IF NOT EXISTS idx_webhook_deliveries_retry ON webhook_deliveries(status, next_retry_at);
+  `);
   // 分库分表：高频日志表写入租户 + 月份分片键（幂等迁移）
   addColumn('org_change_logs', 'shard_key', 'TEXT');
   addColumn('hr_employment_changes', 'shard_key', 'TEXT');

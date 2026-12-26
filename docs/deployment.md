@@ -10,8 +10,12 @@
 - [ ] 已修改全部演示账号密码（`admin` 等 6 个账号默认 `Admin@123`）
 - [ ] 生产环境设置 `NODE_ENV=production`（关闭 Swagger UI）
 - [ ] 配置 `CORS_ORIGINS` 为真实前端域名（逗号分隔），不要保留 localhost
+- [ ] 前置反向代理时设置 `TRUST_PROXY=1`，确保限流与审计拿到真实客户端 IP
+- [ ] 设置 `METRICS_TOKEN` 保护 `/metrics`（或在反向代理层限制访问）
 - [ ] 数据目录（`server/data`、`server/uploads`、`server/logs`）位于持久化磁盘并已纳入备份
+- [ ] 配置每日备份任务（`npm --prefix server run backup`）并演练恢复
 - [ ] 前置 HTTPS 反向代理（Nginx / Caddy / 云 LB），后端只监听内网
+- [ ] 不要在生产环境设置 `WEBHOOK_ALLOW_PRIVATE=true`（默认禁止 Webhook 指向内网/本机）
 - [ ] 如启用 AI 助手，评估业务数据外发至智谱 GLM 的合规性
 
 ---
@@ -41,23 +45,28 @@ docker compose logs -f erpplus
 
 compose 已声明三个命名卷：
 
-| 卷 | 容器内路径 | 内容 |
-|---|---|---|
-| `erpplus-data` | `/app/server/data` | SQLite 主库（WAL） |
-| `erpplus-uploads` | `/app/server/uploads` | AI 上传文件 |
-| `erpplus-logs` | `/app/server/logs` | 按天轮转的应用/错误日志 |
+| 卷                | 容器内路径            | 内容                    |
+| ----------------- | --------------------- | ----------------------- |
+| `erpplus-data`    | `/app/server/data`    | SQLite 主库（WAL）      |
+| `erpplus-uploads` | `/app/server/uploads` | AI 上传文件             |
+| `erpplus-logs`    | `/app/server/logs`    | 按天轮转的应用/错误日志 |
 
 ### 1.4 备份与恢复
 
-```bash
-# 备份（在线安全备份，WAL 下用 SQLite 自带 backup）
-docker compose exec erpplus node -e \
-  "const D=require('better-sqlite3');const s=new D('/app/server/data/erp.db');s.backup('/tmp/erp-backup.db').then(()=>console.log('ok'))"
-docker compose cp erpplus:/tmp/erp-backup.db ./backup-$(date +%F).db
+备份脚本使用 better-sqlite3 在线 backup API，可在服务运行中执行；备份完成后自动做 `PRAGMA integrity_check`，默认保留最近 14 份。
 
-# 恢复：停服 → 覆盖数据卷中的 erp.db（连同 -wal/-shm 一并删除）→ 起服
+```bash
+# 宿主机 / Node 部署
+npm --prefix server run backup -- --keep 14
+npm --prefix server run restore -- --file server/data/backups/erp-YYYYMMDD-HHmmss-SSS.db
+
+# Docker 部署
+docker compose exec erpplus node scripts/backup.js --keep 14
+docker compose cp erpplus:/app/server/data/backups ./backups
+# 恢复：停服 → 挂载备份目录执行恢复（脚本会自动生成 pre-restore 安全备份）→ 起服
 docker compose down
-docker compose cp ./backup-2026-12-06.db erpplus:/app/server/data/erp.db
+docker compose run --rm -v "$(pwd)/backups:/backups" erpplus \
+  node scripts/restore.js --file /backups/erp-YYYYMMDD-HHmmss-SSS.db
 docker compose up -d
 ```
 
@@ -131,8 +140,10 @@ server {
   location / {
     proxy_pass http://127.0.0.1:3001;
     proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
     proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Request-Id $request_id;
   }
 
   # AI 流式对话需要关闭缓冲
@@ -159,23 +170,31 @@ server {
 
 ## 4. 运维基线
 
-| 项 | 建议 |
-|---|---|
-| 日志 | `server/logs/app-*.log`（14 天）、`error-*.log`（30 天）按天轮转压缩；容器部署建议同时接 stdout 采集 |
-| 告警基线 | 错误率 >1%、磁盘 >80%、登录限流频繁触发（可能在被爆破）、`/health` 连续失败 |
-| 限流 | 全局 120 req/min/IP、登录 10 次/15min；多实例部署需换共享存储（当前为进程内） |
-| 数据库 | SQLite + WAL 适合单实例；多实例或高并发写入前评估迁移 C/S 数据库 |
-| 密钥轮换 | 轮换 `JWT_SECRET` 会使全部会话失效，安排维护窗口 |
+| 项         | 建议                                                                                                                                                                                            |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 日志       | `server/logs/app-*.log`（14 天）、`error-*.log`（30 天）按天轮转压缩；生产控制台输出 JSON；密码/token/密钥/证件号/银行卡自动脱敏；容器部署建议同时接 stdout 采集                                |
+| 请求追踪   | 每个响应携带 `X-Request-Id`（沿用上游合法 ID 或生成 UUID），并写入 `api_logs` / `audit_logs` / `login_logs`                                                                                     |
+| 健康检查   | `/health/live` 存活探针；`/health/ready` 校验数据库与 schema；`/health` 保留兼容                                                                                                                |
+| 告警基线   | 错误率 >1%、磁盘 >80%、登录限流/账户锁定频繁触发（可能在被爆破）、`/health/ready` 连续失败、Webhook `dead_letter` 增长                                                                          |
+| 限流与锁定 | 全局 120 req/min/IP、登录 10 次/15min；连续 5 次密码错误锁定账户 15 分钟（可经 `LOGIN_MAX_FAILED_ATTEMPTS` / `LOGIN_LOCKOUT_MINUTES` 调整）；多实例部署需换共享存储（当前为进程内）             |
+| 数据库     | SQLite + WAL、`busy_timeout=5s`、`synchronous=NORMAL` 适合单实例；多实例或高并发写入前评估迁移 C/S 数据库                                                                                       |
+| 备份       | `npm --prefix server run backup` 在线备份 + 完整性校验 + 自动清理；恢复前自动生成 pre-restore 安全备份                                                                                          |
+| Webhook    | 投递记录先落库（outbox），失败指数退避最多 3 次，超限进入 `dead_letter`，可经 `POST /api/webhooks/:id/deliveries/:deliveryId/replay` 人工重放；生产默认禁止内网/本机/云元数据地址且不跟随重定向 |
+| 优雅关闭   | 收到 SIGTERM/SIGINT 后停止接收新连接、关闭 Webhook worker 与数据库，默认 10s 超时强制退出                                                                                                       |
+| 密钥轮换   | 轮换 `JWT_SECRET` 会使全部会话失效，安排维护窗口                                                                                                                                                |
 
 ---
 
 ## 5. 故障排查
 
-| 现象 | 处理 |
-|---|---|
-| 启动即退出并提示 JWT_SECRET | `.env` 缺失或密钥不足 32 字符 |
-| `NODE_MODULE_VERSION` 报错 | Node 主版本变化，`npm rebuild better-sqlite3` |
-| 5173 打开空白 | 旧 vite 进程占端口；`strictPort` 下新进程会报错，先杀旧进程 |
-| AI 提示未配置 | 仅影响 AI 模块；设置有效 `GLM_API_KEY` 后重启 |
-| 跨域报错 | 检查 `CORS_ORIGINS` 是否包含当前访问域名（含协议与端口） |
-| 数据库锁/损坏 | 从备份恢复；日常避免直接拷贝运行中的 `erp.db`（用 SQLite backup） |
+| 现象                        | 处理                                                                                     |
+| --------------------------- | ---------------------------------------------------------------------------------------- |
+| 启动即退出并提示 JWT_SECRET | `.env` 缺失或密钥不足 32 字符                                                            |
+| `NODE_MODULE_VERSION` 报错  | Node 主版本变化，`npm rebuild better-sqlite3`                                            |
+| 5173 打开空白               | 旧 vite 进程占端口；`strictPort` 下新进程会报错，先杀旧进程                              |
+| AI 提示未配置               | 仅影响 AI 模块；设置有效 `GLM_API_KEY` 后重启                                            |
+| 跨域报错                    | 检查 `CORS_ORIGINS` 是否包含当前访问域名（含协议与端口）                                 |
+| 数据库锁/损坏               | 从备份恢复；日常避免直接拷贝运行中的 `erp.db`（用 SQLite backup）                        |
+| 登录返回 429                | 账户连续失败已锁定，等待锁定窗口结束或管理员在库中清空 `locked_until`                    |
+| `/health/ready` 返回 503    | 数据库不可用或尚未完成初始化/迁移；检查 `DB_PATH`、磁盘与启动日志                        |
+| Webhook 投递失败            | 查看 `GET /api/webhooks/:id/deliveries?status=dead_letter`，修复接收端后调用 replay 接口 |

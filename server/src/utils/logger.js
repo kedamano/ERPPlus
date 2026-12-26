@@ -1,10 +1,17 @@
 /**
  * 结构化日志系统
  * 使用 Winston + Daily Rotate File
+ *
+ * 生产环境控制台输出 JSON，便于日志采集；开发环境保留可读彩色格式。
+ * 所有请求日志与错误日志都会对 URL 查询串、请求体做敏感字段脱敏。
  */
 const winston = require('winston');
 const DailyRotateFile = require('winston-daily-rotate-file');
 const path = require('path');
+const crypto = require('crypto');
+const { redact, sanitizeUrl } = require('./redact');
+
+const isProduction = process.env.NODE_ENV === 'production';
 
 // 日志级别定义
 const levels = {
@@ -35,7 +42,7 @@ const format = winston.format.combine(
 
 // 控制台格式（开发环境）
 const consoleFormat = winston.format.combine(
-  winston.format.timestamp({ format: 'YYYY-MM-DD HH:mm:ss' }),
+  winston.format.timestamp({ format: 'YYYY-MM-DD HH:mm:ss.SSS' }),
   winston.format.colorize({ all: true }),
   winston.format.printf(({ level, message, timestamp, ...metadata }) => {
     let msg = `${timestamp} [${level}]: ${message}`;
@@ -53,10 +60,10 @@ const logDir = path.join(__dirname, '../../logs');
 const transports = [
   // 控制台输出
   new winston.transports.Console({
-    format: consoleFormat,
-    level: process.env.LOG_LEVEL || 'debug',
+    format: isProduction ? format : consoleFormat,
+    level: process.env.LOG_LEVEL || (isProduction ? 'info' : 'debug'),
   }),
-  
+
   // 所有日志文件（按天轮转）
   new DailyRotateFile({
     filename: path.join(logDir, 'app-%DATE%.log'),
@@ -67,7 +74,7 @@ const transports = [
     format,
     level: 'info',
   }),
-  
+
   // 错误日志单独文件
   new DailyRotateFile({
     filename: path.join(logDir, 'error-%DATE%.log'),
@@ -86,14 +93,13 @@ const logger = winston.createLogger({
   format,
   transports,
   exitOnError: false,
+  defaultMeta: { service: 'erpplus-server' },
 });
 
 // 请求上下文追踪
 const createRequestLogger = (req) => {
-  const requestId = req.headers['x-request-id'] || 
-                    req.id || 
-                    Math.random().toString(36).substring(2, 15);
-  
+  const requestId = req.id || req.headers?.['x-request-id'] || crypto.randomUUID();
+
   return {
     info: (message, meta = {}) => {
       logger.info(message, { requestId, ...meta });
@@ -117,52 +123,54 @@ const createRequestLogger = (req) => {
 const requestLogger = (req, res, next) => {
   const start = Date.now();
   const reqLogger = createRequestLogger(req);
-  
+  const safeUrl = sanitizeUrl(req.originalUrl);
+
   // 将 logger 附加到请求对象
   req.logger = reqLogger;
-  
+
   // 记录请求开始
   reqLogger.http('Request started', {
     method: req.method,
-    url: req.originalUrl,
+    url: safeUrl,
     ip: req.ip || req.connection.remoteAddress,
     userAgent: req.get('user-agent'),
   });
-  
+
   // 响应完成时记录
   res.on('finish', () => {
     const duration = Date.now() - start;
     const level = res.statusCode >= 400 ? 'warn' : 'http';
-    
+
     reqLogger[level]('Request completed', {
       method: req.method,
-      url: req.originalUrl,
+      url: safeUrl,
       statusCode: res.statusCode,
       duration: `${duration}ms`,
       contentLength: res.get('content-length'),
+      userId: req.user?.id || null,
     });
   });
-  
+
   next();
 };
 
 // 错误日志中间件
 const errorLogger = (err, req, res, next) => {
   const reqLogger = req.logger || logger;
-  
+
   reqLogger.error('Request error', {
     method: req.method,
-    url: req.originalUrl,
+    url: sanitizeUrl(req.originalUrl),
     error: {
       message: err.message,
       stack: err.stack,
       name: err.name,
     },
-    body: req.body,
-    query: req.query,
-    params: req.params,
+    body: redact(req.body),
+    query: redact(req.query),
+    params: redact(req.params),
   });
-  
+
   next(err);
 };
 
