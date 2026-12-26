@@ -18,6 +18,14 @@
   - **09 应收管理**（`/api/finance/ar`）：应收单据、收款单与自动/指定核销、催收跟进、客户对账、坏账核销、账龄分析与汇总
   - **10 出纳**（`/api/finance/cash`）：资金账户、收支流水（自动更新余额）、银行对账、票据管理、资金汇总
   - 全部财务云接口沿用 `authenticate + requirePermission('finance') + orgContext`，按当前组织隔离；金额支持多币种与本位币折算；写操作写审计日志
+- **组织发展云（集团组织 + 矩阵管理）**：参考金蝶组织发展云蓝图，新增 12 张组织发展数据表与演示数据，挂载 `/api/org-dev/*` 子路由并新增前端「组织发展云」页面（`/org-dev`）与导航入口：
+  - **组织架构 / 行政组织 / 项目团队 / 工作组**：`organizations` 扩展 `parent_id`、`org_type`、`level`、`path`、`leader_id`、`effective_from`、`effective_to`、`sort_order`、`description`；`GET /api/organizations/tree`、`GET /api/organizations/:id`；`org_units` 统一承载集团 / 公司 / 分公司 / 部门 / 项目团队 / 工作组，支持组织树、架构图、停用启用、删除约束、历史与回溯
+  - **编制管控**：`headcount_plans` 年度计划、`headcount_rules` 总量控制与特殊占编规则、`GET /api/org-dev/headcount/usage` 使用情况、审批与超编预警
+  - **岗位设置 / 职位体系**：`job_systems`、`job_positions`、`standard_positions`、`positions` 及汇报关系树、禁用启用、历史回溯
+  - **矩阵管理**：`employee_org_assignments` 多组织单元任职（主岗唯一、分配比例、占编标记、汇报对象）、`matrix_relations` 实线 / 虚线 / 职能 / 项目汇报；`GET /api/org-dev/matrix/conflicts` 检测多主岗、分配超 100%、缺主岗、自汇报、循环汇报与编制超编；`GET /api/org-dev/matrix/graph` 输出矩阵图谱
+  - **样板间**：`org_templates` 组织 / 岗位模板与 `org_template_usages` 使用记录，`POST /api/org-dev/templates/:id/apply` 一键复制组织与岗位
+  - **洞察对标 / 业务协同 / 工作台**：组织洞察、行业对标、组织诊断、全文搜索、HRBP 工作台、经理人工作台、业务协同、6 项数据服务与 2 项外部服务
+  - 读接口登录即可访问，写接口要求 `system` 权限；所有数据按 `X-Org-Id` 组织上下文隔离
 - **多组织与多币种**：新增 `organizations` / `user_organizations` / `currencies` 表与 `org_id`、`currency`、`exchange_rate`、`base_total` 迁移；`GET/POST/PUT /api/organizations`、`GET /api/currencies`、`GET /api/currencies/convert`、`POST/PUT /api/currencies`；`X-Org-Id` 组织上下文中间件与成员授权；CRM/供应链/销售/财务/项目/工作台/经营洞察/商业智能 BI/全局搜索/CSV 导出/批量导入按组织隔离；发票、销售单、采购单支持多币种并按本位币汇总；顶栏组织切换器与「系统管理 → 组织与币种」页面；财务/销售/采购表单币种选择与本位币折算展示
 - **AI 单据识别（OCR）**：`GET /api/ocr/status`、`POST /api/ocr/extract`；GLM-4V 抽取发票/采购单/销售单/收据字段（单据号、日期、对方单位、金额、税额、明细、置信度），校验图片 MIME 与魔数、限制 8MB、按单据类型校验模块权限、写审计日志并发布 `ocr.extracted` 事件；前端新增 `DocumentOcrModal` 与 `ocrMatch` 匹配工具，接入财务发票、采购订单、销售订单表单预填；命令面板与工作台新增「AI 单据识别」入口
 - **洞察订阅与推送**：`insight_subscriptions` 表与 `GET/PUT /api/insights/subscription`、`POST /api/insights/subscription/digest`；新增高优先级洞察自动写入站内通知并发布 `insights.alert`，手动摘要发布 `insights.digest`；洞察页新增订阅卡片（开关 / 最低级别 / 立即推送摘要）
@@ -46,6 +54,7 @@
 ### Changed
 
 - **财务云**：新增会计科目 1405 库存商品、1601 固定资产、1602 累计折旧、5001 实收资本、4103 本年利润、6602 管理费用、6603 财务费用；前端新增 `/finance-suite` 路由与「财务云」导航，10 个模块卡片切换并支持暗色/移动端
+- **组织发展云**：前端新增 `/org-dev` 路由与「组织发展云」导航（所有登录用户可见），12 个模块卡片切换（组织架构 / 行政组织 / 项目团队 / 工作组 / 编制管控 / 岗位设置 / 职位体系 / 样板间 / 矩阵管理 / 洞察对标 / 业务协同 / 工作台），支持组织树、架构图、汇报树、矩阵图谱、冲突检测、对标诊断、服务调用预览、自助搜索、暗色模式与移动端；演示数据新增 21 个组织单元、4 套职位体系、11 个职位、5 个标准岗位、11 个岗位、21 条编制计划、5 条编制规则、17 条矩阵任职、9 条汇报关系、4 个模板与 67 条变更历史
 - **多组织与多币种**：默认组织为总部（`org-hq`）与华东分公司（`org-east`），管理员与张伟可切换；演示数据新增华东分公司客户/供应商/产品/项目与美元发票、美元销售订单；财务统计、工作台与洞察金额改为按本位币 `base_total` 汇总；前端金额统一通过 `utils/currency.js` 格式化
 - **前端 UI 彻底重构**：参考 Linear / Vercel Geist / shadcn/ui，采用中性 zinc 表面 + 单一 indigo 强调色、Inter 字体栈、紧凑密度、细边框与统一圆角/阴影；重写全局 token、侧边栏/顶栏、工作台深色聚焦横幅、洞察页、登录页（深色 Linear 风格）、BI 与 AI 助手布局；统一标签页、表格、表单、按钮、徽标、弹窗、分页、空态/骨架屏与 Toast；支持 `:focus-visible` 与 `prefers-reduced-motion`
 - 工作台改版：欢迎横幅、快捷入口、真实 KPI 副标题（移除硬编码假环比）、紧凑洞察面板与骨架屏

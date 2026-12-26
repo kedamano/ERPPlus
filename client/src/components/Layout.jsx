@@ -22,6 +22,7 @@ const NAV = [
     { path: '/sales', icon: 'fa-solid fa-file-invoice-dollar', labelKey: 'nav.sales', menu: 'crm', perm: 'crm' },
     { path: '/inventory', icon: 'fa-solid fa-boxes-stacked', labelKey: 'nav.inventory', menu: 'inventory', perm: 'inventory' },
     { path: '/finance-suite', icon: 'fa-solid fa-landmark', labelKey: 'nav.financeSuite', menu: 'finance', perm: 'finance' },
+    { path: '/org-dev', icon: 'fa-solid fa-sitemap', labelKey: 'nav.orgDev', always: true },
     { path: '/finance', icon: 'fa-solid fa-coins', labelKey: 'nav.finance', menu: 'finance', perm: 'finance' },
     { path: '/projects', icon: 'fa-solid fa-diagram-project', labelKey: 'nav.projects', menu: 'projects', perm: 'projects' },
   ]},
@@ -188,7 +189,7 @@ export default function Layout({ children }) {
   const userMenus = parsePermissions(user?.menus)
   const filteredNav = NAV.map(group => ({
     ...group,
-    items: group.items.filter(item => hasMenuAccess(userMenus, item.menu, userPerms, item.perm))
+    items: group.items.filter(item => item.always || hasMenuAccess(userMenus, item.menu, userPerms, item.perm))
   })).filter(group => group.items.length > 0)
 
   const paletteNavItems = useMemo(

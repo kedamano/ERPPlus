@@ -540,6 +540,15 @@ function initDatabase() {
       phone TEXT,
       base_currency TEXT DEFAULT 'CNY',
       status TEXT DEFAULT 'active',
+      parent_id TEXT REFERENCES organizations(id),
+      org_type TEXT DEFAULT 'company',
+      level INTEGER DEFAULT 1,
+      path TEXT,
+      leader_id TEXT REFERENCES users(id),
+      effective_from TEXT,
+      effective_to TEXT,
+      sort_order INTEGER DEFAULT 0,
+      description TEXT,
       created_at TEXT DEFAULT (datetime('now')),
       updated_at TEXT DEFAULT (datetime('now'))
     );
@@ -562,6 +571,216 @@ function initDatabase() {
       is_base INTEGER DEFAULT 0,
       updated_at TEXT DEFAULT (datetime('now'))
     );
+
+
+    -- ===================== 组织发展云：集团组织与矩阵管理 =====================
+    CREATE TABLE IF NOT EXISTS org_units (
+      id TEXT PRIMARY KEY,
+      org_id TEXT DEFAULT 'org-hq',
+      parent_id TEXT REFERENCES org_units(id),
+      code TEXT NOT NULL,
+      name TEXT NOT NULL,
+      unit_type TEXT DEFAULT 'department',
+      legal_entity_id TEXT REFERENCES organizations(id),
+      department_id TEXT REFERENCES departments(id),
+      leader_id TEXT REFERENCES users(id),
+      cost_center TEXT,
+      status TEXT DEFAULT 'active',
+      effective_from TEXT,
+      effective_to TEXT,
+      sort_order INTEGER DEFAULT 0,
+      level INTEGER DEFAULT 1,
+      path TEXT,
+      description TEXT,
+      created_by TEXT REFERENCES users(id),
+      created_at TEXT DEFAULT (datetime('now')),
+      updated_at TEXT DEFAULT (datetime('now')),
+      UNIQUE(org_id, code)
+    );
+    CREATE INDEX IF NOT EXISTS idx_org_units_org ON org_units(org_id);
+    CREATE INDEX IF NOT EXISTS idx_org_units_parent ON org_units(parent_id);
+    CREATE INDEX IF NOT EXISTS idx_org_units_type ON org_units(unit_type);
+
+    CREATE TABLE IF NOT EXISTS job_systems (
+      id TEXT PRIMARY KEY,
+      org_id TEXT DEFAULT 'org-hq',
+      code TEXT NOT NULL,
+      name TEXT NOT NULL,
+      description TEXT,
+      is_default INTEGER DEFAULT 0,
+      status TEXT DEFAULT 'active',
+      created_at TEXT DEFAULT (datetime('now')),
+      updated_at TEXT DEFAULT (datetime('now')),
+      UNIQUE(org_id, code)
+    );
+
+    CREATE TABLE IF NOT EXISTS job_positions (
+      id TEXT PRIMARY KEY,
+      org_id TEXT DEFAULT 'org-hq',
+      job_system_id TEXT REFERENCES job_systems(id),
+      code TEXT NOT NULL,
+      name TEXT NOT NULL,
+      level TEXT,
+      description TEXT,
+      status TEXT DEFAULT 'active',
+      effective_from TEXT,
+      effective_to TEXT,
+      created_at TEXT DEFAULT (datetime('now')),
+      updated_at TEXT DEFAULT (datetime('now')),
+      UNIQUE(org_id, code)
+    );
+    CREATE INDEX IF NOT EXISTS idx_job_positions_org ON job_positions(org_id);
+
+    CREATE TABLE IF NOT EXISTS standard_positions (
+      id TEXT PRIMARY KEY,
+      org_id TEXT DEFAULT 'org-hq',
+      code TEXT NOT NULL,
+      name TEXT NOT NULL,
+      category TEXT,
+      level TEXT,
+      description TEXT,
+      status TEXT DEFAULT 'active',
+      created_at TEXT DEFAULT (datetime('now')),
+      updated_at TEXT DEFAULT (datetime('now')),
+      UNIQUE(org_id, code)
+    );
+
+    CREATE TABLE IF NOT EXISTS positions (
+      id TEXT PRIMARY KEY,
+      org_id TEXT DEFAULT 'org-hq',
+      org_unit_id TEXT REFERENCES org_units(id),
+      job_position_id TEXT REFERENCES job_positions(id),
+      code TEXT NOT NULL,
+      name TEXT NOT NULL,
+      reports_to_position_id TEXT REFERENCES positions(id),
+      headcount_limit INTEGER DEFAULT 0,
+      status TEXT DEFAULT 'active',
+      effective_from TEXT,
+      effective_to TEXT,
+      description TEXT,
+      created_at TEXT DEFAULT (datetime('now')),
+      updated_at TEXT DEFAULT (datetime('now')),
+      UNIQUE(org_id, code)
+    );
+    CREATE INDEX IF NOT EXISTS idx_positions_org ON positions(org_id);
+    CREATE INDEX IF NOT EXISTS idx_positions_unit ON positions(org_unit_id);
+
+    CREATE TABLE IF NOT EXISTS headcount_plans (
+      id TEXT PRIMARY KEY,
+      org_id TEXT DEFAULT 'org-hq',
+      org_unit_id TEXT REFERENCES org_units(id),
+      year INTEGER NOT NULL,
+      planned_headcount INTEGER DEFAULT 0,
+      approved_headcount INTEGER DEFAULT 0,
+      status TEXT DEFAULT 'draft',
+      notes TEXT,
+      created_by TEXT REFERENCES users(id),
+      created_at TEXT DEFAULT (datetime('now')),
+      updated_at TEXT DEFAULT (datetime('now')),
+      UNIQUE(org_id, org_unit_id, year)
+    );
+    CREATE INDEX IF NOT EXISTS idx_headcount_plans_org ON headcount_plans(org_id, year);
+
+    CREATE TABLE IF NOT EXISTS headcount_rules (
+      id TEXT PRIMARY KEY,
+      org_id TEXT DEFAULT 'org-hq',
+      name TEXT NOT NULL,
+      rule_type TEXT DEFAULT 'control_strategy',
+      org_unit_id TEXT REFERENCES org_units(id),
+      position_id TEXT REFERENCES positions(id),
+      condition_json TEXT DEFAULT '{}',
+      max_occupancy REAL DEFAULT 0,
+      enabled INTEGER DEFAULT 1,
+      description TEXT,
+      created_at TEXT DEFAULT (datetime('now')),
+      updated_at TEXT DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS employee_org_assignments (
+      id TEXT PRIMARY KEY,
+      org_id TEXT DEFAULT 'org-hq',
+      user_id TEXT REFERENCES users(id),
+      employee_id TEXT REFERENCES employees(id),
+      org_unit_id TEXT REFERENCES org_units(id),
+      position_id TEXT REFERENCES positions(id),
+      assignment_type TEXT DEFAULT 'admin',
+      role TEXT DEFAULT 'member',
+      reporting_to_user_id TEXT REFERENCES users(id),
+      is_primary INTEGER DEFAULT 0,
+      allocation_pct REAL DEFAULT 100,
+      counts_headcount INTEGER DEFAULT 1,
+      start_date TEXT,
+      end_date TEXT,
+      status TEXT DEFAULT 'active',
+      matrix_line TEXT,
+      notes TEXT,
+      created_by TEXT REFERENCES users(id),
+      created_at TEXT DEFAULT (datetime('now')),
+      updated_at TEXT DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_assignments_org ON employee_org_assignments(org_id);
+    CREATE INDEX IF NOT EXISTS idx_assignments_user ON employee_org_assignments(user_id);
+    CREATE INDEX IF NOT EXISTS idx_assignments_unit ON employee_org_assignments(org_unit_id);
+
+    CREATE TABLE IF NOT EXISTS matrix_relations (
+      id TEXT PRIMARY KEY,
+      org_id TEXT DEFAULT 'org-hq',
+      user_id TEXT REFERENCES users(id),
+      manager_user_id TEXT REFERENCES users(id),
+      relation_type TEXT DEFAULT 'dotted',
+      org_unit_id TEXT REFERENCES org_units(id),
+      start_date TEXT,
+      end_date TEXT,
+      status TEXT DEFAULT 'active',
+      notes TEXT,
+      created_at TEXT DEFAULT (datetime('now')),
+      updated_at TEXT DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_matrix_relations_org ON matrix_relations(org_id);
+
+    CREATE TABLE IF NOT EXISTS org_templates (
+      id TEXT PRIMARY KEY,
+      org_id TEXT DEFAULT 'org-hq',
+      code TEXT NOT NULL,
+      name TEXT NOT NULL,
+      type TEXT DEFAULT 'org',
+      description TEXT,
+      payload_json TEXT DEFAULT '{}',
+      status TEXT DEFAULT 'active',
+      usage_count INTEGER DEFAULT 0,
+      created_by TEXT REFERENCES users(id),
+      created_at TEXT DEFAULT (datetime('now')),
+      updated_at TEXT DEFAULT (datetime('now')),
+      UNIQUE(org_id, code)
+    );
+
+    CREATE TABLE IF NOT EXISTS org_template_usages (
+      id TEXT PRIMARY KEY,
+      template_id TEXT REFERENCES org_templates(id) ON DELETE CASCADE,
+      org_id TEXT DEFAULT 'org-hq',
+      applied_by TEXT REFERENCES users(id),
+      created_units INTEGER DEFAULT 0,
+      created_positions INTEGER DEFAULT 0,
+      notes TEXT,
+      created_at TEXT DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS org_change_logs (
+      id TEXT PRIMARY KEY,
+      org_id TEXT DEFAULT 'org-hq',
+      entity_type TEXT NOT NULL,
+      entity_id TEXT NOT NULL,
+      entity_name TEXT,
+      action TEXT NOT NULL,
+      before_json TEXT,
+      after_json TEXT,
+      effective_date TEXT,
+      operator_id TEXT REFERENCES users(id),
+      comment TEXT,
+      created_at TEXT DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_org_change_logs_org ON org_change_logs(org_id);
+    CREATE INDEX IF NOT EXISTS idx_org_change_logs_entity ON org_change_logs(entity_type, entity_id);
 
     -- ===================== 财务云：总账 =====================
     CREATE TABLE IF NOT EXISTS gl_periods (
@@ -1250,6 +1469,16 @@ function initDatabase() {
   const orgTables = ['users', 'customers', 'suppliers', 'products', 'sales_orders', 'purchase_orders',
     'invoices', 'vouchers', 'projects', 'sales_leads', 'service_requests'];
   for (const table of orgTables) addColumn(table, 'org_id', "TEXT DEFAULT 'org-hq'");
+  // 组织发展云：集团组织层级字段（幂等迁移）
+  addColumn('organizations', 'parent_id', 'TEXT');
+  addColumn('organizations', 'org_type', "TEXT DEFAULT 'company'");
+  addColumn('organizations', 'level', 'INTEGER DEFAULT 1');
+  addColumn('organizations', 'path', 'TEXT');
+  addColumn('organizations', 'leader_id', 'TEXT');
+  addColumn('organizations', 'effective_from', 'TEXT');
+  addColumn('organizations', 'effective_to', 'TEXT');
+  addColumn('organizations', 'sort_order', 'INTEGER DEFAULT 0');
+  addColumn('organizations', 'description', 'TEXT');
   for (const table of ['invoices', 'sales_orders', 'purchase_orders']) {
     addColumn(table, 'currency', "TEXT DEFAULT 'CNY'");
     addColumn(table, 'exchange_rate', 'REAL DEFAULT 1');

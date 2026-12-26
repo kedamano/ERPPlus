@@ -23,6 +23,7 @@ export default {
     inventory: 'Supply Chain',
     finance: 'Finance',
     financeSuite: 'Finance Cloud',
+    orgDev: 'Org Development Cloud',
     projects: 'Projects',
     insights: 'AI Insights',
     analytics: 'Business Intelligence',
