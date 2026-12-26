@@ -3,7 +3,7 @@ const {
   currentOrgId, pagedQuery, today, currentPeriod,
 } = require('./common');
 
-const router = financeRouter();
+const router = financeRouter('gl');
 
 router.get('/periods', wrap((req) => {
   const db = getDb();

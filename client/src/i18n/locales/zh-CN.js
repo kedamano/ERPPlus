@@ -19,6 +19,20 @@ export default {
     dashboard: '工作台',
     hr: '人力资源',
     hrSuite: '核心人力云',
+    financeModules: {
+      gl: '总账', assets: '固定资产', reports: '财务报表', shared: '共享任务中心', digital: '数字员工',
+      inventory: '存货核算', expenses: '费用核算', ap: '应付管理', ar: '应收管理', cash: '出纳',
+    },
+    orgModules: {
+      overview: '组织架构', admin: '行政组织', project: '项目团队', team: '工作组', headcount: '编制管控',
+      positions: '岗位设置', jobSystem: '职位体系', templates: '样板间', matrix: '矩阵管理',
+      insights: '洞察对标', collaboration: '业务协同', workspace: '工作台',
+    },
+    hrModules: {
+      workbench: '人事工作台', onboarding: '入职管理', probation: '试用与转正', transfers: '调配管理',
+      secondments: '外派管理', contracts: '劳动合同', offboarding: '离职管理', people: '人员信息',
+      selfService: '自助服务中心', analytics: '分析洞察', risk: '用工风控', basic: '基础服务',
+    },
     crm: '客户关系',
     sales: '销售订单',
     inventory: '供应链',

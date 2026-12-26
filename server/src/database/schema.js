@@ -777,10 +777,12 @@ function initDatabase() {
       effective_date TEXT,
       operator_id TEXT REFERENCES users(id),
       comment TEXT,
+      shard_key TEXT,
       created_at TEXT DEFAULT (datetime('now'))
     );
     CREATE INDEX IF NOT EXISTS idx_org_change_logs_org ON org_change_logs(org_id);
     CREATE INDEX IF NOT EXISTS idx_org_change_logs_entity ON org_change_logs(entity_type, entity_id);
+    CREATE INDEX IF NOT EXISTS idx_org_change_logs_shard ON org_change_logs(org_id, shard_key, created_at);
 
     -- ===================== 核心人力云 =====================
     CREATE TABLE IF NOT EXISTS hr_onboarding (
@@ -1028,9 +1030,13 @@ function initDatabase() {
       source_id TEXT,
       operator_id TEXT REFERENCES users(id),
       notes TEXT,
+      shard_key TEXT,
       created_at TEXT DEFAULT (datetime('now'))
     );
     CREATE INDEX IF NOT EXISTS idx_hr_employment_changes_org ON hr_employment_changes(org_id, change_type);
+    CREATE INDEX IF NOT EXISTS idx_hr_employment_changes_shard ON hr_employment_changes(org_id, shard_key, created_at);
+    CREATE INDEX IF NOT EXISTS idx_hr_employment_changes_emp ON hr_employment_changes(org_id, employee_id, created_at);
+    CREATE INDEX IF NOT EXISTS idx_hr_employment_changes_date ON hr_employment_changes(org_id, effective_date);
 
     -- ===================== 财务云：总账 =====================
     CREATE TABLE IF NOT EXISTS gl_periods (
@@ -1751,6 +1757,11 @@ function initDatabase() {
   addColumn('employees', 'marital_status', 'TEXT');
   addColumn('employees', 'bank_account', 'TEXT');
   addColumn('employees', 'emergency_contact_phone', 'TEXT');
+  // 分库分表：高频日志表写入租户 + 月份分片键（幂等迁移）
+  addColumn('org_change_logs', 'shard_key', 'TEXT');
+  addColumn('hr_employment_changes', 'shard_key', 'TEXT');
+  db.prepare("UPDATE org_change_logs SET shard_key = COALESCE(org_id, 'org-hq') || ':' || substr(COALESCE(effective_date, created_at, datetime('now')), 1, 7) WHERE shard_key IS NULL OR shard_key = ''").run();
+  db.prepare("UPDATE hr_employment_changes SET shard_key = COALESCE(org_id, 'org-hq') || ':' || substr(COALESCE(effective_date, created_at, datetime('now')), 1, 7) WHERE shard_key IS NULL OR shard_key = ''").run();
   for (const table of ['invoices', 'sales_orders', 'purchase_orders']) {
     addColumn(table, 'currency', "TEXT DEFAULT 'CNY'");
     addColumn(table, 'exchange_rate', 'REAL DEFAULT 1');
@@ -1779,6 +1790,30 @@ function initDatabase() {
     CREATE INDEX IF NOT EXISTS idx_projects_org ON projects(org_id);
     CREATE INDEX IF NOT EXISTS idx_sales_leads_org ON sales_leads(org_id);
     CREATE INDEX IF NOT EXISTS idx_service_requests_org ON service_requests(org_id);
+
+    -- 云业务高频查询复合索引（租户 + 状态 + 时间/到期日）
+    CREATE INDEX IF NOT EXISTS idx_hr_onboarding_org_status_date ON hr_onboarding(org_id, status, planned_hire_date);
+    CREATE INDEX IF NOT EXISTS idx_hr_probation_org_status_end ON hr_probation(org_id, status, probation_end);
+    CREATE INDEX IF NOT EXISTS idx_hr_transfers_org_status_date ON hr_transfers(org_id, status, effective_date);
+    CREATE INDEX IF NOT EXISTS idx_hr_secondments_org_status_start ON hr_secondments(org_id, status, start_date);
+    CREATE INDEX IF NOT EXISTS idx_hr_contracts_org_status_end ON hr_contracts(org_id, status, end_date);
+    CREATE INDEX IF NOT EXISTS idx_hr_offboarding_org_status_date ON hr_offboarding(org_id, status, last_working_date);
+    CREATE INDEX IF NOT EXISTS idx_hr_self_service_org_user_status ON hr_self_service_requests(org_id, user_id, status);
+    CREATE INDEX IF NOT EXISTS idx_hr_self_service_org_status_created ON hr_self_service_requests(org_id, status, created_at);
+    CREATE INDEX IF NOT EXISTS idx_hr_info_changes_org_emp_status ON hr_employee_info_changes(org_id, employee_id, status);
+    CREATE INDEX IF NOT EXISTS idx_hr_risk_events_org_status_severity ON hr_risk_events(org_id, status, severity);
+    CREATE INDEX IF NOT EXISTS idx_vouchers_org_status_date ON vouchers(org_id, status, date);
+    CREATE INDEX IF NOT EXISTS idx_fixed_assets_org_category ON fixed_assets(org_id, category_id, status);
+    CREATE INDEX IF NOT EXISTS idx_shared_tasks_org_priority ON shared_tasks(org_id, status, priority, created_at);
+    CREATE INDEX IF NOT EXISTS idx_expense_claims_org_created ON expense_claims(org_id, status, created_at);
+    CREATE INDEX IF NOT EXISTS idx_ap_documents_org_due ON ap_documents(org_id, status, due_date);
+    CREATE INDEX IF NOT EXISTS idx_ar_documents_org_due ON ar_documents(org_id, status, due_date);
+    CREATE INDEX IF NOT EXISTS idx_cash_transactions_org_account_date ON cash_transactions(org_id, account_id, txn_date);
+    CREATE INDEX IF NOT EXISTS idx_org_units_org_type_status ON org_units(org_id, unit_type, status);
+    CREATE INDEX IF NOT EXISTS idx_assignments_org_user_status ON employee_org_assignments(org_id, user_id, status);
+    CREATE INDEX IF NOT EXISTS idx_matrix_relations_org_user_status ON matrix_relations(org_id, user_id, status);
+    CREATE INDEX IF NOT EXISTS idx_headcount_plans_org_year_unit ON headcount_plans(org_id, year, org_unit_id);
+    CREATE INDEX IF NOT EXISTS idx_org_change_logs_org_created ON org_change_logs(org_id, created_at);
   `);
 
   console.log('数据库初始化完成');

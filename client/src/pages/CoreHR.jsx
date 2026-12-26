@@ -1,7 +1,8 @@
-import { Suspense, lazy, useContext, useMemo } from 'react'
+import { Suspense, lazy, useContext, useEffect, useMemo } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { AuthContext } from '../App'
-import { parsePermissions } from '../utils/permissions'
+import { hasPermission, parsePermissions } from '../utils/permissions'
+import CloudWorkspace from '../components/CloudWorkspace'
 import './FinanceSuite.css'
 import './CoreHR.css'
 
@@ -33,6 +34,12 @@ export const CORE_HR_MODULES = [
   { id: 'basic', no: '12', name: '基础服务', icon: 'fa-solid fa-sliders', desc: '人事业务基础配置与业务输出', capabilities: ['法律实体', '用人单位', '用工关系', '多视图方案', '电子签署', '业务输出'], Component: BasicModule },
 ]
 
+export const CORE_HR_GROUPS = [
+  { id: 'lifecycle', label: '员工全生命周期', ids: ['workbench', 'onboarding', 'probation', 'transfers', 'secondments', 'contracts', 'offboarding'] },
+  { id: 'people', label: '人员与自助', ids: ['people', 'self-service'] },
+  { id: 'insight', label: '分析与风控', ids: ['analytics', 'risk', 'basic'] },
+]
+
 function ModuleFallback() {
   return (
     <div className="fs-loading" role="status">
@@ -47,11 +54,33 @@ export default function CoreHRPage() {
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const perms = parsePermissions(user?.permissions)
-  const canManage = perms.includes('*') || perms.includes('hr') || perms.includes('hr.*')
-  const modules = useMemo(() => (canManage ? CORE_HR_MODULES : CORE_HR_MODULES.filter(m => m.id === 'self-service')), [canManage])
-  const activeId = searchParams.get('module') || (canManage ? 'workbench' : 'self-service')
-  const active = useMemo(() => modules.find(m => m.id === activeId) || modules[0], [modules, activeId])
-  const ActiveComponent = active.Component
+  const canManage = useMemo(
+    () => perms.includes('*') || hasPermission(perms, 'hr') || perms.some(p => String(p).startsWith('hr.') && p !== 'hr.self_service'),
+    [perms]
+  )
+  const canApproveSelfService = useMemo(
+    () => perms.includes('*') || hasPermission(perms, 'hr') || hasPermission(perms, 'hr.self_service'),
+    [perms]
+  )
+  const modules = useMemo(
+    () => CORE_HR_MODULES.filter(mod => mod.id === 'self-service' || hasPermission(perms, `hr.${mod.id === 'self-service' ? 'self_service' : mod.id}`)),
+    [perms]
+  )
+  const groups = useMemo(
+    () => CORE_HR_GROUPS.map(group => ({ ...group, ids: group.ids.filter(id => modules.some(m => m.id === id)) })).filter(group => group.ids.length > 0),
+    [modules]
+  )
+  const requestedId = searchParams.get('module')
+  const active = useMemo(() => modules.find(m => m.id === requestedId) || modules[0], [modules, requestedId])
+  const ActiveComponent = active?.Component
+
+  useEffect(() => {
+    if (modules.length > 0 && requestedId && !modules.some(m => m.id === requestedId)) {
+      const next = new URLSearchParams(searchParams)
+      next.set('module', modules[0].id)
+      setSearchParams(next, { replace: true })
+    }
+  }, [modules, requestedId, searchParams, setSearchParams])
 
   const selectModule = (id) => {
     const next = new URLSearchParams(searchParams)
@@ -66,58 +95,26 @@ export default function CoreHRPage() {
   }
 
   return (
-    <div className="fs-page chr-page">
-      <header className="page-header fs-page-header">
-        <div>
-          <h1><i className="fa-solid fa-users-gear" aria-hidden="true" /> 核心人力云</h1>
-          <p>AI 时代核心人事 · 入职、试用、调配、外派、合同、离职、人员信息、自助服务、分析洞察与用工风控</p>
-        </div>
-        <div className="fs-header-badges">
-          <span className="fs-header-badge"><i className="fa-solid fa-user-plus" /> 入职到离职</span>
-          <span className="fs-header-badge"><i className="fa-solid fa-hand-holding-heart" /> 员工自助</span>
-          <span className="fs-header-badge"><i className="fa-solid fa-chart-pie" /> 分析洞察</span>
-          <span className="fs-header-badge"><i className="fa-solid fa-shield-halved" /> 用工风控</span>
-        </div>
-      </header>
-
-      {canManage ? (
-        <nav className="chr-module-grid" aria-label="核心人力云模块">
-          {modules.map(mod => (
-            <button
-              key={mod.id}
-              type="button"
-              className={`chr-module-card ${active.id === mod.id ? 'active' : ''}`.trim()}
-              aria-pressed={active.id === mod.id}
-              onClick={() => selectModule(mod.id)}
-            >
-              <div className="chr-module-card-top">
-                <span className="chr-module-no">{mod.no}</span>
-                <span className="chr-module-icon"><i className={mod.icon} aria-hidden="true" /></span>
-              </div>
-              <div className="chr-module-name">{mod.name}</div>
-              <div className="chr-module-desc">{mod.desc}</div>
-              <div className="chr-module-caps">
-                {mod.capabilities.slice(0, 4).map(cap => <span key={cap}>{cap}</span>)}
-              </div>
-            </button>
-          ))}
-        </nav>
-      ) : null}
-
-      <div className="fs-active-head">
-        <div>
-          <span className="fs-active-no">{active.no}</span>
-          <h2>{active.name}</h2>
-          <p>{active.desc}</p>
-        </div>
-        <div className="fs-active-caps">
-          {active.capabilities.map(cap => <span className="fs-tag" key={cap}>{cap}</span>)}
-        </div>
-      </div>
-
+    <CloudWorkspace
+      title="核心人力云"
+      subtitle="AI 时代核心人事 · 入职、试用、调配、外派、合同、离职、人员信息、自助服务、分析洞察与用工风控"
+      icon="fa-solid fa-users-gear"
+      badges={[
+        ...(modules.some(m => m.id === 'onboarding') ? [{ icon: 'fa-solid fa-user-plus', label: '入职到离职' }] : []),
+        { icon: 'fa-solid fa-hand-holding-heart', label: '员工自助' },
+        ...(modules.some(m => m.id === 'analytics') ? [{ icon: 'fa-solid fa-chart-pie', label: '分析洞察' }] : []),
+        ...(modules.some(m => m.id === 'risk') ? [{ icon: 'fa-solid fa-shield-halved', label: '用工风控' }] : []),
+      ]}
+      modules={modules}
+      groups={groups}
+      activeId={active?.id}
+      onSelect={selectModule}
+      navLabel="核心人力云模块"
+      className="chr-page"
+    >
       <Suspense fallback={<ModuleFallback />}>
-        <ActiveComponent key={active.id} canManage={canManage} onNavigate={onNavigate} />
+        {ActiveComponent ? <ActiveComponent key={active.id} canManage={active.id === 'self-service' ? canApproveSelfService : canManage} onNavigate={onNavigate} /> : <div className="fs-empty">当前账号没有可访问的核心人力云模块</div>}
       </Suspense>
-    </div>
+    </CloudWorkspace>
   )
 }

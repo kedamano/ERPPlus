@@ -3,7 +3,7 @@ const {
   currentOrgId, pagedQuery, today, currentPeriod, genNo,
 } = require('./common');
 
-const router = financeRouter();
+const router = financeRouter('assets');
 
 function getAsset(db, id, orgId) {
   const asset = db.prepare(`SELECT a.*, c.name as category_name, d.name as department_name

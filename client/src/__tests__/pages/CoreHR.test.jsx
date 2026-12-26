@@ -327,6 +327,21 @@ describe('CoreHR page', () => {
     expect(await screen.findByText('工时假勤')).toBeInTheDocument()
   })
 
+  it('shows only authorized HR modules for fine-grained users', async () => {
+    renderPage({ permissions: '["hr.onboarding"]' })
+    expect(screen.getAllByText('入职管理').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('自助服务中心').length).toBeGreaterThan(0)
+    expect(screen.queryByText('劳动合同')).not.toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: /新增入职/ })).toBeInTheDocument()
+  })
+
+  it('allows self-service approvers to see all requests', async () => {
+    renderPage({ permissions: '["hr.self_service"]' })
+    expect(screen.getAllByText('自助服务中心').length).toBeGreaterThan(0)
+    expect(await screen.findByText('全部自助申请')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '通过' })).toBeInTheDocument()
+  })
+
   it('shows only self-service for non-HR users', async () => {
     renderPage({ permissions: '["dashboard","self"]' })
     expect(screen.queryByText('人事工作台')).not.toBeInTheDocument()

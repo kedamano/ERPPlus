@@ -21,8 +21,11 @@ export function hasPermission(permissions, perm) {
   }
   if (!Array.isArray(perms)) return false
   if (perms.includes('*')) return true
-  // 支持精确匹配和通配符（如 finance.* 匹配 finance）
-  return perms.some(p => p === perm || p === `${perm}.*` || p === '*')
+  // 支持精确匹配、通配符（finance.*）与父级授权（finance 覆盖 finance.gl）
+  return perms.some(p => {
+    if (p === perm || p === `${perm}.*` || p === '*') return true
+    return perm.startsWith(`${p}.`)
+  })
 }
 
 /**
@@ -75,7 +78,27 @@ export function parsePermissions(permissions) {
  */
 export function hasMenuAccess(menus, menu, fallbackPerms = [], fallbackPerm = null) {
   if (Array.isArray(menus) && menus.length > 0) {
-    return menus.includes('*') || menus.includes(menu)
+    return menus.some(item => {
+      if (item === '*' || item === menu || item === `${menu}.*`) return true
+      return menu.startsWith(`${item}.`)
+    })
   }
   return fallbackPerm ? hasPermission(fallbackPerms, fallbackPerm) : false
+}
+
+/**
+ * 判断菜单或其任一子菜单是否可见。
+ * 用于云工作区父级路由守卫：只授权了 finance.gl 的用户仍可进入 /finance-suite。
+ */
+export function hasMenuOrChildAccess(menus, menu, fallbackPerms = [], fallbackPerm = null) {
+  if (Array.isArray(menus) && menus.length > 0) {
+    return menus.some(item => {
+      if (item === '*' || item === menu || item === `${menu}.*`) return true
+      if (menu.startsWith(`${item}.`)) return true
+      return item.startsWith(`${menu}.`)
+    })
+  }
+  if (!fallbackPerm) return false
+  if (hasPermission(fallbackPerms, fallbackPerm)) return true
+  return fallbackPerms.some(p => String(p).startsWith(`${fallbackPerm}.`))
 }

@@ -3,7 +3,7 @@ const {
   currentOrgId, pagedQuery, genNo,
 } = require('./common');
 
-const router = financeRouter();
+const router = financeRouter('shared');
 
 const CAPABILITIES = [
   { key: 'task_pool', name: '任务池', description: '统一归集各业务模块提交的财务共享任务' },

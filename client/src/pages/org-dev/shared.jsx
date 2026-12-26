@@ -50,7 +50,8 @@ export const SEVERITY_META = {
 
 export function useCanManage() {
   const { user } = useContext(AuthContext)
-  return parsePermissions(user?.permissions).includes('*')
+  const perms = parsePermissions(user?.permissions)
+  return perms.includes('*') || perms.includes('system') || perms.includes('org_dev') || perms.includes('org_dev.*')
 }
 
 export function listOf(res) {

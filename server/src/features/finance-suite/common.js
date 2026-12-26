@@ -1,6 +1,6 @@
 const express = require('express');
 const { getDb } = require('../../database/db');
-const { authenticate, requirePermission } = require('../../middleware/auth');
+const { authenticate, requirePermission, requireAnyPermission } = require('../../middleware/auth');
 const { orgContext } = require('../../middleware/org');
 const { currentOrgId } = require('../../utils/org');
 const { parsePagination, paginate } = require('../../middleware/pagination');
@@ -8,9 +8,12 @@ const { auditLog } = require('../../middleware/audit');
 const { v4: uuidv4 } = require('uuid');
 const { round2, resolveCurrency } = require('../../utils/currency');
 
-function financeRouter() {
+function financeRouter(moduleKey) {
   const router = express.Router();
-  router.use(authenticate, requirePermission('finance'), orgContext);
+  const guard = moduleKey
+    ? requireAnyPermission('finance', `finance.${moduleKey}`)
+    : requirePermission('finance');
+  router.use(authenticate, guard, orgContext);
   return router;
 }
 
@@ -32,7 +35,9 @@ function parseJson(value, fallback) {
 function wrap(fn) {
   return (req, res) => {
     try {
-      const result = fn(req, res);
+      const db = getDb();
+      const run = req.method === 'GET' ? () => fn(req, res) : db.transaction(() => fn(req, res));
+      const result = run();
       if (result !== undefined && !res.headersSent) res.json(result);
     } catch (e) {
       if (!res.headersSent) res.status(e.status || 500).json({ error: e.message || '服务器内部错误' });

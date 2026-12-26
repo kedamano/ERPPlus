@@ -349,13 +349,13 @@ npm run lint
 
 - 新增 30+ 张财务云表与索引（见 [docs/roadmap.md](roadmap.md) 第六轮迭代），全部独立于既有业务表，不改动既有统计口径。
 - 新增 `server/src/features/finance-suite/` 下 10 个路由与公共工具 `common.js`，挂载到 `/api/finance/gl`、`/api/finance/assets`、`/api/finance/reports`、`/api/finance/shared-center`、`/api/finance/digital-employees`、`/api/finance/inventory-accounting`、`/api/finance/expenses`、`/api/finance/ap`、`/api/finance/ar`、`/api/finance/cash`，并同时兼容 `/api/v1` 前缀。
-- 统一使用 `authenticate + requirePermission('finance') + orgContext`，所有查询与写入按 `currentOrgId(req)` 隔离；写操作接入 `auditLog`。
+- 统一使用 `financeRouter(moduleKey)`：`authenticate + requireAnyPermission('finance', 'finance.<module>') + orgContext`；父级 `finance` 覆盖全部子模块，子模块不反向覆盖父级；非 GET 请求由 `wrap` 事务包裹；所有查询与写入按 `currentOrgId(req)` 隔离；写操作接入 `auditLog`。
 - 金额与币种：费用报销、应付单据/付款、应收单据/收款、出纳流水支持多币种，按 `resolveCurrency` 记录原币、汇率与本位币金额；报表与汇总按本位币口径计算。
 - 关键计算：凭证借贷平衡与试算平衡；固定资产按月计提折旧且同期间不重复计提；资产负债表按科目余额平衡校验；利润表按期间凭证发生额计算；现金流量表按出纳流水汇总；存货移动加权平均与调整单审批联动期末成本；费用预算审批校验与付款联动出纳流水；应付/应收付款收款自动按到期日 FIFO 核销并支持指定核销；应收核销与坏账核销；出纳收支自动更新账户余额并拦截余额不足。
 
 ### 11.3 前端实现
 
-- 新增 `/finance-suite` 页面与「财务云」导航入口，顶部 10 个模块卡片（编号、图标、说明与 5 项能力标签），点击切换并写入 URL `?module=`。
+- 新增 `/finance-suite` 页面与「财务云」二级菜单；页面使用 `CloudWorkspace` 左侧分组模块导航（核算与报表 / 往来与资金 / 共享与智能），模块按 `finance.<module>` 过滤，点击切换并写入 URL `?module=`；无权限模块自动回退。
 - 每个模块独立懒加载组件（`client/src/pages/finance-suite/*Module.jsx`），包含 KPI 卡片、子标签页、数据表格、新建/审批/核销/对账/付款等弹窗与操作；共享中心展示 22 项能力清单、任务轨迹时间线与转派/优先级操作；数字员工展示卡片、执行任务与日志；报表支持期间查询与自定义模板。
 - 样式使用独立 `fs-` 命名空间与既有设计 token，支持暗色模式与移动端（390px 无横向溢出）。
 
@@ -396,15 +396,15 @@ npm run lint
 
 - **数据模型**：`organizations` 扩展集团层级字段；新增 `org_units`、`job_systems`、`job_positions`、`standard_positions`、`positions`、`headcount_plans`、`headcount_rules`、`employee_org_assignments`、`matrix_relations`、`org_templates`、`org_template_usages`、`org_change_logs` 及索引。
 - **路由**：`server/src/features/org-dev/` 下按领域拆分 `units / positions / headcount / matrix / templates / insights` 路由，统一挂载 `/api/org-dev/*` 并兼容 `/api/v1`；`organizations.router.js` 新增 `/tree`、`/:id` 与集团层级字段维护。
-- **权限与隔离**：读接口登录即可访问，写接口统一 `requirePermission('system')`；所有查询与写入按 `currentOrgId(req)` 隔离；写操作接入 `auditLog`。
+- **权限与隔离**：读接口登录即可访问，写接口 `requireAnyPermission('system', 'org_dev')`；非 GET 请求由 `wrap` 事务包裹；`org_change_logs` 写入 `shard_key = org_id:YYYY-MM` 并建分片索引；所有查询与写入按 `currentOrgId(req)` 隔离；写操作接入 `auditLog`。
 - **关键规则**：主岗唯一（设置新主岗自动取消旧主岗）；分配比例跨任职累计；占编标记决定编制使用；冲突检测覆盖多主岗、分配超 100%、缺主岗、自汇报、循环汇报与编制超编；历史回溯支持组织单元、岗位、职位与编制计划。
 - **演示数据**：`seed-org-dev.js` 写入 21 个组织单元（总部 16 + 华东 5）、4 套职位体系、11 个职位、5 个标准岗位、11 个岗位、21 条编制计划、5 条编制规则、17 条矩阵任职、9 条汇报关系、4 个模板、7 条使用记录与 67 条变更历史；每人分配比例合计 100%，总部矩阵冲突为 0。
 
 ### 12.3 前端实现
 
-- 新增 `/org-dev` 页面与「组织发展云」导航（所有登录用户可见），12 个模块卡片切换并写入 URL `?module=`。
+- 新增 `/org-dev` 页面与「组织发展云」二级菜单；页面使用 `CloudWorkspace` 左侧分组模块导航（组织与岗位 / 编制与矩阵 / 模板与洞察），模块按 `org_dev.<module>` 过滤并写入 URL `?module=`；`/org-dev` 路由按 `org_dev` 或子菜单守卫。
 - 子模块位于 `client/src/pages/org-dev/`，复用财务云 `fs-` 设计 token 与公共组件，新增 `od-` 样式命名空间；包含组织树、架构图、岗位汇报树、矩阵图谱（SVG 双列布局）、冲突卡片、对标表、诊断建议、服务调用 JSON 预览与自助搜索。
-- 写操作按钮仅对具备 `*` 权限的用户展示；支持暗色模式与移动端。
+- 写操作按钮对 `*` / `system` / `org_dev` / `org_dev.*` 展示；支持暗色模式与移动端。
 
 ### 12.4 本轮验证
 
@@ -443,13 +443,13 @@ npm run lint
 
 - **数据模型**：新增 14 张核心人力表与索引；`employees` 幂等扩展用工类型、用工状态、任职类型、法人主体、用人单位、员工组、国籍、工作地点、试用 / 转正 / 离职日期、合同信息、学历、婚姻、银行卡与紧急联系人等字段。
 - **路由**：`server/src/features/core-hr/` 下按领域拆分 `onboarding / probation / transfers / secondments / contracts / offboarding / people / self-service / workbench` 路由，统一挂载 `/api/core-hr/*` 并兼容 `/api/v1`。
-- **权限与隔离**：管理接口统一 `requirePermission('hr')`；自助申请登录即可访问、审批要求 `hr` 权限；所有查询与写入按 `currentOrgId(req)` 隔离；写操作接入 `auditLog`。
+- **权限与隔离**：管理接口按模块使用 `modulePermission(moduleKey)`（`hr` 或 `hr.<module>`）；自助申请登录即可访问，审批/驳回要求 `hr` 或 `hr.self_service`；非 GET 请求由 `wrap` 事务包裹；`hr_employment_changes` 写入 `shard_key = org_id:YYYY-MM`；所有查询与写入按 `currentOrgId(req)` 隔离；写操作接入 `auditLog`。
 - **关键规则**：完成入职自动创建员工档案与试用期；调配完成更新员工部门 / 岗位 / 法人主体 / 任职类型；离职完成同步更新员工与合同状态；自助审批联动转正、调配、离职与信息变更；风险接口自动计算合同到期、试用期到期、申请积压与黑名单命中。
 - **演示数据**：`seed-core-hr.js` 写入 11 名员工、5 条入职、4 条试用期、4 条调配、3 条外派及 6 条日志、5 个合同模板、11 份合同、3 条离职、5 条自助申请、2 条信息变更、2 条黑名单、5 条风险事件、39 条基础配置与 31 条人事变动事务。
 
 ### 13.3 前端实现
 
-- 新增 `/hr-suite` 页面与「核心人力云」导航（所有登录用户可见），12 个模块卡片切换并写入 URL `?module=`；普通员工仅显示自助服务中心。
+- 新增 `/hr-suite` 页面与「核心人力云」二级菜单；页面使用 `CloudWorkspace` 左侧分组模块导航（员工全生命周期 / 人员与自助 / 分析与风控），模块按 `hr.<module>` 过滤并写入 URL `?module=`；普通员工仅显示自助服务中心。
 - 子模块位于 `client/src/pages/core-hr/`，复用财务云 `fs-` 设计 token 与公共组件，新增 `chr-` 样式命名空间；包含工作台待办、入职 / 试用 / 调配 / 外派 / 合同 / 离职操作弹窗、人员分页与花名册、自助申请、分析洞察条形图与流失预警、风险与黑名单、基础配置与业务输出。
 - 支持暗色模式与移动端，弹窗支持 Esc / 遮罩关闭。
 
@@ -461,11 +461,38 @@ npm run lint
 | 前端   | `CoreHR.test.jsx`（14 例）  | 12 模块渲染与工作台、部门报到接收、入职新增与预约、转正、调配审批与完成、外派派出 / 日志 / 派返、合同签署 / 续签 / 模板新增、离职审批与完成、人员新增与信息变更审批、自助申请提交与审批、分析洞察三标签、风险处理与黑名单、基础配置与业务输出、普通员工仅见自助服务                                                                                                                                                                   |
 | 端到端 | Playwright                  | 登录 → 核心人力云 12 模块逐一切换 → 自助申请弹窗 → 暗色模式 → 移动端 → 普通员工仅见自助服务中心；控制台 0 error、接口 0 4xx/5xx、移动端无横向溢出                                                                                                                                                                                                                                                                                     |
 
-**全量回归**：后端 33 套件 **650 passed + 3 todo**（行覆盖率 88%）；前端 40 文件 **257 passed**（行覆盖率 59.9%）；构建与 lint 通过。
+**全量回归**：后端 34 套件 **661 passed + 3 todo**（行覆盖率 87.98%）；前端 40 文件 **269 passed**（行覆盖率 60.32%）；构建与 lint 通过。
 
 ---
 
-## 十四、后续路线（建议）
+## 十四、第九轮迭代：云产品架构升级 ✅ 已交付
+
+### 14.1 业务复杂度与分库分表
+
+- 三大云按业务域拆分模块与状态机：财务云 10 模块（总账/资产/报表/共享/数字员工/存货/费用/应付/应收/出纳）、组织发展云 12 模块（组织/编制/岗位/职位/样板间/矩阵/洞察/协同/工作台）、核心人力云 12 模块（入职到离职全生命周期 + 自助 + 分析 + 风控 + 基础服务）。
+- 新增 `server/src/database/sharding.js`：`SHARD_POLICY`、`buildShardKey(orgId, date)`、`parseShardKey`、`resolveShard`、`hashTenant`、`shardTableName`；逻辑分片键为 `org_id:YYYY-MM`，租户哈希映射 16 个桶。
+- `hr_employment_changes` 与 `org_change_logs` 新增 `shard_key` 列与 `(org_id, shard_key, created_at)` 索引；旧库幂等补列并回填；种子脚本同步写入。
+- 三大云补建租户 + 状态 + 时间/到期日复合索引；SQLite 单机不物理拆库，文档给出 MySQL / PostgreSQL 按租户分库、按月分区、24 个月归档与双写回填路径。
+
+### 14.2 权限与菜单
+
+- 权限父子语义：父级 `finance` / `hr` / `org_dev` 覆盖子级，子级不反向覆盖父级；`requireAnyPermission` 支持模块级守卫。
+- 菜单父子语义：`hasMenuAccess` 只允许父级覆盖子级；新增 `hasMenuOrChildAccess` 用于云工作区父级路由守卫；旧 `/finance`、`/hr` 入口只对父级授权用户显示。
+- 侧边栏二级菜单：财务云 10 项、组织发展云 12 项、核心人力云 12 项；云工作区左侧分组模块导航作为三级导航；面包屑与命令面板同步子模块。
+- 前端模块过滤：三个云页面按权限过滤模块、分组与徽标；URL `?module=` 无权限时回退首个可用模块；普通员工仍只看到核心人力云自助服务中心。
+- 演示角色：财务总账专员（`finance.gl`）、核心人力专员（`hr.onboarding` / `hr.probation` / `hr.people`）、组织发展管理员（`org_dev`）。
+
+### 14.3 事务与测试
+
+- 财务云、组织发展云、核心人力云 `wrap` 对非 GET 请求统一 `db.transaction`；处理函数抛错整体回滚；审计日志保持在事务外。
+- 新增 `cloud-architecture.test.js`：分片键 helper、父子权限/菜单、事务回滚、分片键落库；`permissions.test.js` 增加细粒度 API 403；前端权限工具、Layout 二级菜单与三个云页面增加过滤断言。
+- 文档新增 [docs/cloud-architecture.md](cloud-architecture.md)，记录业务复杂度、分库分表迁移路径、权限矩阵、事务边界与测试策略。
+
+**全量回归**：后端 34 套件 **661 passed + 3 todo**（行覆盖率 87.98%）；前端 40 文件 **269 passed**（行覆盖率 60.32%）；构建与 lint 通过；Playwright 验证二级菜单、细粒度角色、暗色/移动端与普通员工自助。
+
+---
+
+## 十五、后续路线（建议）
 
 | 优先级 | 方向             | 状态      | 说明                                                                                             |
 | ------ | ---------------- | --------- | ------------------------------------------------------------------------------------------------ |
@@ -479,4 +506,5 @@ npm run lint
 | P1     | 财务云 10 大模块 | ✅ 已交付 | 总账、固定资产、财务报表、共享中心 22 项、数字员工、存货、费用、应付、应收、出纳                 |
 | P1     | 组织发展云       | ✅ 已交付 | 集团组织、行政组织/项目团队/工作组、编制、岗位、职位、样板间、矩阵管理、洞察对标、协同、工作台   |
 | P1     | 核心人力云       | ✅ 已交付 | 工作台、入职、试用转正、调配、外派、合同、离职、人员信息、自助服务、分析洞察、用工风控、基础服务 |
+| P1     | 云产品架构升级   | ✅ 已交付 | 二级/三级菜单、模块级权限、逻辑分片键与复合索引、事务边界、细粒度角色与测试                      |
 | P3     | OCR 扩展         | 待排期    | PDF 单据、批量识别与更丰富的模板                                                                 |

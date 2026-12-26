@@ -1,12 +1,12 @@
 const express = require('express');
 const {
-  getDb, currentOrgId, uuidv4, today, daysLater, wrap, badRequest, canWrite,
+  getDb, currentOrgId, uuidv4, today, daysLater, wrap, badRequest, modulePermission,
   getEmployee, getProbation, logEmploymentChange,
 } = require('./common');
 const { auditLog } = require('../../middleware/audit');
 
 const router = express.Router();
-router.use(canWrite);
+router.use(modulePermission('probation'));
 
 router.get('/probation', wrap((req) => {
   const db = getDb();

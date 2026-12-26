@@ -3,7 +3,7 @@ const {
   currentOrgId, pagedQuery, today, currentPeriod, genNo,
 } = require('./common');
 
-const router = financeRouter();
+const router = financeRouter('expenses');
 
 function getClaim(db, id, orgId) {
   const claim = db.prepare(`SELECT c.*, u.full_name as applicant_name, d.name as department_name, a.full_name as approver_name, p.name as project_name

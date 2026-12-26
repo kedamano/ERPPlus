@@ -78,16 +78,30 @@ function buildAuthz(roles = []) {
   }
 }
 
+function permissionMatches(item, permission) {
+  if (item === '*' || item === permission || item === `${permission}.*`) return true
+  return permission.startsWith(`${item}.`)
+}
+
 function hasPermission(authz, permission) {
   if (!authz) return false
   const perms = authz.permissions || []
-  return perms.some(item => item === '*' || item === permission || item === `${permission}.*`)
+  return perms.some(item => permissionMatches(item, permission))
+}
+
+function hasAnyPermission(authz, permissions = []) {
+  return permissions.some(permission => hasPermission(authz, permission))
+}
+
+function menuMatches(item, menu) {
+  if (item === '*' || item === menu || item === `${menu}.*`) return true
+  return menu.startsWith(`${item}.`)
 }
 
 function hasMenu(authz, menu) {
   if (!authz) return false
   const menus = authz.menus || []
-  return menus.some(item => item === '*' || item === menu)
+  return menus.some(item => menuMatches(item, menu))
 }
 
 /**
@@ -226,6 +240,7 @@ module.exports = {
   SENSITIVE_FIELDS,
   buildAuthz,
   hasPermission,
+  hasAnyPermission,
   hasMenu,
   canViewField,
   applyFieldMask,

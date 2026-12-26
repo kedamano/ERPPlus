@@ -1,13 +1,13 @@
 const express = require('express');
 const {
-  getDb, currentOrgId, uuidv4, today, parseJson, wrap, badRequest, canWrite,
+  getDb, currentOrgId, uuidv4, today, parseJson, wrap, badRequest, modulePermission,
   getEmployee, logEmploymentChange, employeeSelect,
 } = require('./common');
 const { auditLog } = require('../../middleware/audit');
 const { parsePagination, paginate } = require('../../middleware/pagination');
 
 const router = express.Router();
-router.use(canWrite);
+router.use(modulePermission('people'));
 
 const EDITABLE_FIELDS = [
   'full_name', 'gender', 'birth_date', 'id_card', 'phone', 'email', 'department_id', 'position',

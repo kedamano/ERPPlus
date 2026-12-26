@@ -89,4 +89,30 @@ describe('Layout component', () => {
     fireEvent.click(screen.getByRole('button', { name: /退出/ }))
     expect(logout).toHaveBeenCalled()
   })
+
+  it(' shows only authorized finance child menu and hides legacy finance ', () => {
+    renderLayout({ user: { permissions: '["dashboard","finance.gl"]', menus: '["dashboard","finance.gl"]' } })
+    const parent = screen.getByRole('button', { name: /财务云/ })
+    fireEvent.click(parent)
+    expect(screen.getByRole('link', { name: /总账/ })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /固定资产/ })).not.toBeInTheDocument()
+    expect(screen.queryByText('财务管理')).not.toBeInTheDocument()
+  })
+
+  it(' shows only authorized core HR child menu and hides legacy HR ', () => {
+    renderLayout({ user: { permissions: '["dashboard","hr.onboarding"]', menus: '["dashboard","hr.onboarding"]' } })
+    const parent = screen.getByRole('button', { name: /核心人力云/ })
+    fireEvent.click(parent)
+    expect(screen.getByRole('link', { name: /入职管理/ })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /劳动合同/ })).not.toBeInTheDocument()
+    expect(screen.queryByText('人力资源')).not.toBeInTheDocument()
+  })
+
+  it(' shows only authorized org development child menu ', () => {
+    renderLayout({ user: { permissions: '["dashboard","org_dev.overview"]', menus: '["dashboard","org_dev.overview"]' } })
+    const parent = screen.getByRole('button', { name: /组织发展云/ })
+    fireEvent.click(parent)
+    expect(screen.getByRole('link', { name: /组织架构/ })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /编制管控/ })).not.toBeInTheDocument()
+  })
 })

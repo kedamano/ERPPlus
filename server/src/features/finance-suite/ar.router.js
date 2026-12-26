@@ -3,7 +3,7 @@ const {
   currentOrgId, pagedQuery, today, currentPeriod, genNo,
 } = require('./common');
 
-const router = financeRouter();
+const router = financeRouter('ar');
 
 function getDocument(db, id, orgId) {
   const doc = db.prepare(`SELECT d.*, c.name as customer_name FROM ar_documents d LEFT JOIN customers c ON c.id = d.customer_id WHERE d.id = ? AND d.org_id = ?`).get(id, orgId);

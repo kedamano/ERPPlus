@@ -1,7 +1,8 @@
 const { getDb } = require('../../database/db');
 const { currentOrgId } = require('../../utils/org');
-const { requirePermission } = require('../../middleware/auth');
+const { requirePermission, requireAnyPermission } = require('../../middleware/auth');
 const { v4: uuidv4 } = require('uuid');
+const { buildShardKey } = require('../../database/sharding');
 
 const pad = (n) => String(n).padStart(2, '0');
 const fmtDate = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -18,7 +19,9 @@ function parseJson(value, fallback) {
 function wrap(fn) {
   return (req, res) => {
     try {
-      const result = fn(req, res);
+      const db = getDb();
+      const run = req.method === 'GET' ? () => fn(req, res) : db.transaction(() => fn(req, res));
+      const result = run();
       if (result !== undefined && !res.headersSent) res.json(result);
     } catch (e) {
       if (!res.headersSent) res.status(e.status || 500).json({ error: e.message || '服务器内部错误' });
@@ -34,9 +37,13 @@ function badRequest(message, status = 400) {
 
 const canWrite = requirePermission('hr');
 
+function modulePermission(moduleKey) {
+  return requireAnyPermission('hr', `hr.${moduleKey}`);
+}
+
 function hasHrPermission(req) {
   const perms = req.authz?.permissions || [];
-  return perms.includes('*') || perms.includes('hr') || perms.includes('hr.*');
+  return perms.includes('*') || perms.includes('hr') || perms.includes('hr.*') || perms.includes('hr.self_service');
 }
 
 function getEmployee(db, id, orgId) {
@@ -106,11 +113,12 @@ function getRequest(db, id, orgId) {
 }
 
 function logEmploymentChange(db, { orgId, employeeId, changeType, effectiveDate, from, to, status = 'completed', sourceType, sourceId, operatorId, notes }) {
-  db.prepare(`INSERT INTO hr_employment_changes (id, org_id, employee_id, change_type, effective_date, from_json, to_json, status, source_type, source_id, operator_id, notes)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
-    uuidv4(), orgId, employeeId || null, changeType, effectiveDate || today(),
+  const effective = effectiveDate || today();
+  db.prepare(`INSERT INTO hr_employment_changes (id, org_id, employee_id, change_type, effective_date, from_json, to_json, status, source_type, source_id, operator_id, notes, shard_key)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+    uuidv4(), orgId, employeeId || null, changeType, effective,
     from ? JSON.stringify(from) : null, to ? JSON.stringify(to) : null,
-    status, sourceType || null, sourceId || null, operatorId || null, notes || null
+    status, sourceType || null, sourceId || null, operatorId || null, notes || null, buildShardKey(orgId, effective)
   );
 }
 
@@ -120,7 +128,7 @@ function employeeSelect() {
 }
 
 module.exports = {
-  getDb, currentOrgId, uuidv4, today, daysAgo, daysLater, fmtDate, parseJson, wrap, badRequest, canWrite, hasHrPermission,
+  getDb, currentOrgId, uuidv4, today, daysAgo, daysLater, fmtDate, parseJson, wrap, badRequest, canWrite, modulePermission, hasHrPermission,
   getEmployee, getOnboarding, getProbation, getTransfer, getSecondment, getContract, getOffboarding, getRequest,
   logEmploymentChange, employeeSelect,
 };

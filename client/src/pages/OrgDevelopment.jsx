@@ -1,5 +1,8 @@
-import { Suspense, lazy, useMemo } from 'react'
+import { Suspense, lazy, useContext, useEffect, useMemo } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import { AuthContext } from '../App'
+import { hasPermission, parsePermissions } from '../utils/permissions'
+import CloudWorkspace from '../components/CloudWorkspace'
 import './FinanceSuite.css'
 import './OrgDevelopment.css'
 
@@ -29,6 +32,12 @@ export const ORG_MODULES = [
   { id: 'workspace', no: '12', name: '工作台', icon: 'fa-solid fa-user-tie', desc: 'HRBP 工作台、经理人工作台与员工自助门户', capabilities: ['HRBP 工作台', '经理人工作台', '自助门户', '组织搜索', '我的任职'], Component: WorkspaceModule },
 ]
 
+export const ORG_GROUPS = [
+  { id: 'org', label: '组织与岗位', ids: ['overview', 'admin', 'project', 'team', 'positions', 'job-system'] },
+  { id: 'control', label: '编制与矩阵', ids: ['headcount', 'matrix'] },
+  { id: 'insight', label: '模板与洞察', ids: ['templates', 'insights', 'collaboration', 'workspace'] },
+]
+
 function ModuleFallback() {
   return (
     <div className="fs-loading" role="status">
@@ -39,10 +48,28 @@ function ModuleFallback() {
 }
 
 export default function OrgDevelopmentPage() {
+  const { user } = useContext(AuthContext)
   const [searchParams, setSearchParams] = useSearchParams()
-  const activeId = searchParams.get('module') || 'overview'
-  const active = useMemo(() => ORG_MODULES.find(m => m.id === activeId) || ORG_MODULES[0], [activeId])
-  const ActiveComponent = active.Component
+  const perms = parsePermissions(user?.permissions)
+  const modules = useMemo(
+    () => ORG_MODULES.filter(mod => hasPermission(perms, `org_dev.${mod.id === 'job-system' ? 'job_system' : mod.id}`)),
+    [perms]
+  )
+  const groups = useMemo(
+    () => ORG_GROUPS.map(group => ({ ...group, ids: group.ids.filter(id => modules.some(m => m.id === id)) })).filter(group => group.ids.length > 0),
+    [modules]
+  )
+  const requestedId = searchParams.get('module')
+  const active = useMemo(() => modules.find(m => m.id === requestedId) || modules[0], [modules, requestedId])
+  const ActiveComponent = active?.Component
+
+  useEffect(() => {
+    if (modules.length > 0 && requestedId && !modules.some(m => m.id === requestedId)) {
+      const next = new URLSearchParams(searchParams)
+      next.set('module', modules[0].id)
+      setSearchParams(next, { replace: true })
+    }
+  }, [modules, requestedId, searchParams, setSearchParams])
 
   const selectModule = (id) => {
     const next = new URLSearchParams(searchParams)
@@ -51,56 +78,26 @@ export default function OrgDevelopmentPage() {
   }
 
   return (
-    <div className="fs-page od-page">
-      <header className="page-header fs-page-header">
-        <div>
-          <h1><i className="fa-solid fa-sitemap" aria-hidden="true" /> 组织发展云</h1>
-          <p>集团级组织架构 · 矩阵式复杂管理 · 编制管控 · 职位岗位 · 样板间 · 洞察对标</p>
-        </div>
-        <div className="fs-header-badges">
-          <span className="fs-header-badge"><i className="fa-solid fa-building-columns" /> 集团组织</span>
-          <span className="fs-header-badge"><i className="fa-solid fa-network-wired" /> 矩阵管理</span>
-          <span className="fs-header-badge"><i className="fa-solid fa-gauge-high" /> 编制管控</span>
-          <span className="fs-header-badge"><i className="fa-solid fa-brain" /> AI 洞察</span>
-        </div>
-      </header>
-
-      <nav className="od-module-grid" aria-label="组织发展云模块">
-        {ORG_MODULES.map(mod => (
-          <button
-            key={mod.id}
-            type="button"
-            className={`od-module-card ${active.id === mod.id ? 'active' : ''}`.trim()}
-            aria-pressed={active.id === mod.id}
-            onClick={() => selectModule(mod.id)}
-          >
-            <div className="od-module-card-top">
-              <span className="od-module-no">{mod.no}</span>
-              <span className="od-module-icon"><i className={mod.icon} aria-hidden="true" /></span>
-            </div>
-            <div className="od-module-name">{mod.name}</div>
-            <div className="od-module-desc">{mod.desc}</div>
-            <div className="od-module-caps">
-              {mod.capabilities.map(cap => <span key={cap}>{cap}</span>)}
-            </div>
-          </button>
-        ))}
-      </nav>
-
-      <div className="fs-active-head">
-        <div>
-          <span className="fs-active-no">{active.no}</span>
-          <h2>{active.name}</h2>
-          <p>{active.desc}</p>
-        </div>
-        <div className="fs-active-caps">
-          {active.capabilities.map(cap => <span className="fs-tag" key={cap}>{cap}</span>)}
-        </div>
-      </div>
-
+    <CloudWorkspace
+      title="组织发展云"
+      subtitle="集团级组织架构 · 矩阵式复杂管理 · 编制管控 · 职位岗位 · 样板间 · 洞察对标"
+      icon="fa-solid fa-sitemap"
+      badges={[
+        ...(modules.some(m => ['overview', 'admin', 'project', 'team'].includes(m.id)) ? [{ icon: 'fa-solid fa-building-columns', label: '集团组织' }] : []),
+        ...(modules.some(m => m.id === 'matrix') ? [{ icon: 'fa-solid fa-network-wired', label: '矩阵管理' }] : []),
+        ...(modules.some(m => m.id === 'headcount') ? [{ icon: 'fa-solid fa-gauge-high', label: '编制管控' }] : []),
+        ...(modules.some(m => m.id === 'insights') ? [{ icon: 'fa-solid fa-brain', label: 'AI 洞察' }] : []),
+      ]}
+      modules={modules}
+      groups={groups}
+      activeId={active?.id}
+      onSelect={selectModule}
+      navLabel="组织发展云模块"
+      className="od-page"
+    >
       <Suspense fallback={<ModuleFallback />}>
-        <ActiveComponent key={active.id} {...(active.props || {})} />
+        {ActiveComponent ? <ActiveComponent key={active.id} {...(active.props || {})} /> : <div className="fs-empty">当前账号没有可访问的组织发展云模块</div>}
       </Suspense>
-    </div>
+    </CloudWorkspace>
   )
 }

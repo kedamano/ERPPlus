@@ -1,12 +1,15 @@
 const express = require('express');
 const {
-  getDb, currentOrgId, uuidv4, today, daysAgo, daysLater, parseJson, wrap, badRequest, canWrite,
+  getDb, currentOrgId, uuidv4, today, daysAgo, daysLater, parseJson, wrap, badRequest, modulePermission,
   getOnboarding, logEmploymentChange,
 } = require('./common');
 const { auditLog } = require('../../middleware/audit');
 
 const router = express.Router();
-router.use(canWrite);
+router.use(['/workbench', '/team-members', '/department-reports'], modulePermission('workbench'));
+router.use('/analytics', modulePermission('analytics'));
+router.use(['/risk', '/blacklist'], modulePermission('risk'));
+router.use('/basic', modulePermission('basic'));
 
 const CONFIG_TYPES = {
   hr_org: '人事管理组织',

@@ -1,12 +1,12 @@
 const express = require('express');
 const {
-  getDb, currentOrgId, uuidv4, today, wrap, badRequest, canWrite,
+  getDb, currentOrgId, uuidv4, today, wrap, badRequest, modulePermission,
   getEmployee, getSecondment, logEmploymentChange,
 } = require('./common');
 const { auditLog } = require('../../middleware/audit');
 
 const router = express.Router();
-router.use(canWrite);
+router.use(modulePermission('secondments'));
 
 function addLog(db, orgId, secondmentId, eventType, effectiveDate, detail, notes, operatorId) {
   db.prepare(`INSERT INTO hr_secondment_logs (id, org_id, secondment_id, event_type, effective_date, detail_json, notes, operator_id)

@@ -10,7 +10,7 @@
  * JWT 中的 permissions 仅作兼容兜底，真实授权以数据库聚合结果为准。
  */
 const jwt = require('jsonwebtoken')
-const { buildAuthz, hasPermission, hasMenu } = require('./authz')
+const { buildAuthz, hasPermission, hasAnyPermission, hasMenu } = require('./authz')
 const { COMMON, AUTH } = require('../errors')
 
 const JWT_SECRET = process.env.JWT_SECRET
@@ -103,17 +103,27 @@ function parsePermissions(value) {
   }
 }
 
+function fallbackAuthz(req) {
+  return { permissions: parsePermissions(req.user?.permissions) }
+}
+
 function requirePermission(permission) {
   return (req, res, next) => {
-    if (req.authz) {
-      if (!hasPermission(req.authz, permission)) {
-        return res.status(403).json({ error: AUTH.PERMISSION_DENIED.message, code: AUTH.PERMISSION_DENIED.code })
-      }
-      return next()
+    const authz = req.authz || fallbackAuthz(req)
+    if (!hasPermission(authz, permission)) {
+      return res.status(403).json({ error: AUTH.PERMISSION_DENIED.message, code: AUTH.PERMISSION_DENIED.code })
     }
-    const permissions = parsePermissions(req.user?.permissions)
-    const allowed = permissions.some(item => item === '*' || item === permission || item === `${permission}.*`)
-    if (!allowed) return res.status(403).json({ error: AUTH.PERMISSION_DENIED.message, code: AUTH.PERMISSION_DENIED.code })
+    next()
+  }
+}
+
+function requireAnyPermission(...permissions) {
+  const list = permissions.flat().filter(Boolean)
+  return (req, res, next) => {
+    const authz = req.authz || fallbackAuthz(req)
+    if (!hasAnyPermission(authz, list)) {
+      return res.status(403).json({ error: AUTH.PERMISSION_DENIED.message, code: AUTH.PERMISSION_DENIED.code })
+    }
     next()
   }
 }
@@ -133,6 +143,7 @@ module.exports = {
   optionalAuth,
   parsePermissions,
   requirePermission,
+  requireAnyPermission,
   requireMenu,
   attachAuthz,
   loadRolesForUser,

@@ -119,9 +119,9 @@ vi.mock('@/utils/api', () => ({
   },
 }))
 
-function renderPage() {
+function renderPage(user = { permissions: '["*"]' }) {
   return render(
-    <AuthContext.Provider value={{ user: { permissions: '["*"]' }, login: vi.fn(), logout: vi.fn() }}>
+    <AuthContext.Provider value={{ user, login: vi.fn(), logout: vi.fn() }}>
       <MemoryRouter initialEntries={['/org-dev']}><OrgDevelopmentPage /></MemoryRouter>
     </AuthContext.Provider>
   )
@@ -129,6 +129,14 @@ function renderPage() {
 
 describe('OrgDevelopment page', () => {
   beforeEach(() => vi.clearAllMocks())
+
+  it('shows only authorized org modules for fine-grained users', async () => {
+    renderPage({ permissions: '["org_dev.overview"]' })
+    expect(screen.getByText('组织发展云')).toBeInTheDocument()
+    expect(screen.getAllByText('组织架构').length).toBeGreaterThan(0)
+    expect(screen.queryByText('编制管控')).not.toBeInTheDocument()
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith('/org-dev/insights'))
+  })
 
   it('renders 12 org development modules and the overview', async () => {
     renderPage()

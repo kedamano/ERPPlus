@@ -3,6 +3,7 @@
  * 人员信息、自助申请、分析洞察、用工风控与人事基础服务。
  */
 const { v4: uuidv4 } = require('uuid');
+const { buildShardKey } = require('./sharding');
 
 function seedCoreHr(db) {
   const existing = db.prepare('SELECT COUNT(*) as cnt FROM hr_basic_configs').get();
@@ -78,10 +79,10 @@ function seedCoreHr(db) {
   };
 
   const logChange = (employeeId, changeType, effectiveDate, from, to, status = 'completed', sourceType = null, sourceId = null, notes = null) => {
-    db.prepare(`INSERT INTO hr_employment_changes (id, org_id, employee_id, change_type, effective_date, from_json, to_json, status, source_type, source_id, operator_id, notes)
-      VALUES (?, 'org-hq', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+    db.prepare(`INSERT INTO hr_employment_changes (id, org_id, employee_id, change_type, effective_date, from_json, to_json, status, source_type, source_id, operator_id, notes, shard_key)
+      VALUES (?, 'org-hq', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
       uuidv4(), employeeId, changeType, effectiveDate, from ? JSON.stringify(from) : null, to ? JSON.stringify(to) : null,
-      status, sourceType, sourceId, admin, notes
+      status, sourceType, sourceId, admin, notes, buildShardKey('org-hq', effectiveDate)
     );
   };
 

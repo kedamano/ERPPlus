@@ -3,7 +3,7 @@ const {
   currentOrgId, pagedQuery, genNo,
 } = require('./common');
 
-const router = financeRouter();
+const router = financeRouter('digital');
 
 function getEmployee(db, id, orgId) {
   const emp = db.prepare('SELECT * FROM digital_employees WHERE id = ? AND org_id = ?').get(id, orgId);

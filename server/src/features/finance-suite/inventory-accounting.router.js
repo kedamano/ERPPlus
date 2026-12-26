@@ -3,7 +3,7 @@ const {
   currentOrgId, pagedQuery, currentPeriod,
 } = require('./common');
 
-const router = financeRouter();
+const router = financeRouter('inventory');
 
 function computeRecord(d) {
   const openingQty = Number(d.opening_qty) || 0;

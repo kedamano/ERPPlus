@@ -19,6 +19,20 @@ export default {
     dashboard: 'Dashboard',
     hr: 'Human Resources',
     hrSuite: 'Core HR Cloud',
+    financeModules: {
+      gl: 'General Ledger', assets: 'Fixed Assets', reports: 'Financial Reports', shared: 'Shared Services', digital: 'Digital Employees',
+      inventory: 'Inventory Accounting', expenses: 'Expenses', ap: 'Accounts Payable', ar: 'Accounts Receivable', cash: 'Cashier',
+    },
+    orgModules: {
+      overview: 'Organization', admin: 'Admin Units', project: 'Project Teams', team: 'Work Groups', headcount: 'Headcount',
+      positions: 'Positions', jobSystem: 'Job System', templates: 'Templates', matrix: 'Matrix Management',
+      insights: 'Benchmarks', collaboration: 'Collaboration', workspace: 'Workspace',
+    },
+    hrModules: {
+      workbench: 'HR Workbench', onboarding: 'Onboarding', probation: 'Probation', transfers: 'Transfers',
+      secondments: 'Secondments', contracts: 'Contracts', offboarding: 'Offboarding', people: 'People',
+      selfService: 'Self Service', analytics: 'Analytics', risk: 'HR Risk', basic: 'Basic Services',
+    },
     crm: 'CRM',
     sales: 'Sales Orders',
     inventory: 'Supply Chain',

@@ -50,9 +50,9 @@ vi.mock('@/utils/api', () => ({
   },
 }))
 
-function renderPage() {
+function renderPage(user = { permissions: '["*"]' }) {
   return render(
-    <AuthContext.Provider value={{ user: { permissions: '["*"]' }, login: vi.fn(), logout: vi.fn() }}>
+    <AuthContext.Provider value={{ user, login: vi.fn(), logout: vi.fn() }}>
       <MemoryRouter><FinanceSuitePage /></MemoryRouter>
     </AuthContext.Provider>
   )
@@ -71,6 +71,14 @@ describe('FinanceSuite page', () => {
     await waitFor(() => expect(api.get).toHaveBeenCalledWith('/finance/gl/summary'), { timeout: 5000 })
     expect(await screen.findByText('试算平衡表', {}, { timeout: 5000 })).toBeInTheDocument()
     expect(await screen.findByText('借贷平衡', {}, { timeout: 5000 })).toBeInTheDocument()
+  })
+
+  it('shows only authorized finance modules for fine-grained users', async () => {
+    renderPage({ permissions: '["finance.gl"]' })
+    expect(screen.getByText('财务云')).toBeInTheDocument()
+    expect(screen.getAllByText('总账').length).toBeGreaterThan(0)
+    expect(screen.queryByText('固定资产')).not.toBeInTheDocument()
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith('/finance/gl/summary'))
   })
 
   it('switches to fixed assets module and loads asset data', async () => {

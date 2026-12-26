@@ -3,6 +3,7 @@
  * 职位体系、岗位、标准岗位、编制计划与规则、矩阵任职与汇报关系、样板间与历史轨迹。
  */
 const { v4: uuidv4 } = require('uuid');
+const { buildShardKey } = require('./sharding');
 
 function seedOrgDev(db) {
   const pad = (n) => String(n).padStart(2, '0');
@@ -29,9 +30,10 @@ function seedOrgDev(db) {
     description = COALESCE(description, '华东区域分公司，负责华东区域销售与交付') WHERE id = 'org-east'`).run(zhangwei, daysAgo(1200));
 
   const logChange = (orgId, entityType, entityId, entityName, action, before, after, operatorId, comment) => {
-    db.prepare(`INSERT INTO org_change_logs (id, org_id, entity_type, entity_id, entity_name, action, before_json, after_json, effective_date, operator_id, comment)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-      .run(uuidv4(), orgId, entityType, entityId, entityName, action, before ? JSON.stringify(before) : null, after ? JSON.stringify(after) : null, fmtDate(new Date()), operatorId, comment || null);
+    const effective = fmtDate(new Date());
+    db.prepare(`INSERT INTO org_change_logs (id, org_id, entity_type, entity_id, entity_name, action, before_json, after_json, effective_date, operator_id, comment, shard_key)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      .run(uuidv4(), orgId, entityType, entityId, entityName, action, before ? JSON.stringify(before) : null, after ? JSON.stringify(after) : null, effective, operatorId, comment || null, buildShardKey(orgId, effective));
   };
 
   // ===================== 行政组织 / 项目团队 / 工作组 =====================

@@ -1,7 +1,8 @@
 const { getDb } = require('../../database/db');
 const { currentOrgId } = require('../../utils/org');
-const { requirePermission } = require('../../middleware/auth');
+const { requireAnyPermission } = require('../../middleware/auth');
 const { v4: uuidv4 } = require('uuid');
+const { buildShardKey } = require('../../database/sharding');
 
 const pad = (n) => String(n).padStart(2, '0');
 const fmtDate = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -17,7 +18,9 @@ function parseJson(value, fallback) {
 function wrap(fn) {
   return (req, res) => {
     try {
-      const result = fn(req, res);
+      const db = getDb();
+      const run = req.method === 'GET' ? () => fn(req, res) : db.transaction(() => fn(req, res));
+      const result = run();
       if (result !== undefined && !res.headersSent) res.json(result);
     } catch (e) {
       if (!res.headersSent) res.status(e.status || 500).json({ error: e.message || '服务器内部错误' });
@@ -31,14 +34,15 @@ function badRequest(message, status = 400) {
   return err;
 }
 
-const canWrite = requirePermission('system');
+const canWrite = requireAnyPermission('system', 'org_dev');
 
 function logChange(db, { orgId, entityType, entityId, entityName, action, before, after, operatorId, comment, effectiveDate }) {
-  db.prepare(`INSERT INTO org_change_logs (id, org_id, entity_type, entity_id, entity_name, action, before_json, after_json, effective_date, operator_id, comment)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+  const effective = effectiveDate || today();
+  db.prepare(`INSERT INTO org_change_logs (id, org_id, entity_type, entity_id, entity_name, action, before_json, after_json, effective_date, operator_id, comment, shard_key)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
     uuidv4(), orgId, entityType, entityId, entityName || null, action,
     before ? JSON.stringify(before) : null, after ? JSON.stringify(after) : null,
-    effectiveDate || today(), operatorId || null, comment || null
+    effective, operatorId || null, comment || null, buildShardKey(orgId, effective)
   );
 }
 

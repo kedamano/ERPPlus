@@ -1,5 +1,8 @@
-import { Suspense, lazy, useMemo } from 'react'
+import { Suspense, lazy, useContext, useEffect, useMemo } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import { AuthContext } from '../App'
+import { hasPermission, parsePermissions } from '../utils/permissions'
+import CloudWorkspace from '../components/CloudWorkspace'
 import './FinanceSuite.css'
 
 const GlModule = lazy(() => import('./finance-suite/GlModule'))
@@ -26,6 +29,12 @@ export const FINANCE_MODULES = [
   { id: 'cash', no: '10', name: '出纳', icon: 'fa-solid fa-vault', desc: '资金账户、收支流水、银行对账与票据', capabilities: ['资金账户', '收支流水', '银行对账', '票据管理', '余额汇总'], Component: CashModule },
 ]
 
+export const FINANCE_GROUPS = [
+  { id: 'accounting', label: '核算与报表', ids: ['gl', 'assets', 'reports', 'inventory'] },
+  { id: 'settlement', label: '往来与资金', ids: ['expenses', 'ap', 'ar', 'cash'] },
+  { id: 'shared', label: '共享与智能', ids: ['shared', 'digital'] },
+]
+
 function ModuleFallback() {
   return (
     <div className="fs-loading" role="status">
@@ -36,10 +45,28 @@ function ModuleFallback() {
 }
 
 export default function FinanceSuitePage() {
+  const { user } = useContext(AuthContext)
   const [searchParams, setSearchParams] = useSearchParams()
-  const activeId = searchParams.get('module') || 'gl'
-  const active = useMemo(() => FINANCE_MODULES.find(m => m.id === activeId) || FINANCE_MODULES[0], [activeId])
-  const ActiveComponent = active.Component
+  const perms = parsePermissions(user?.permissions)
+  const modules = useMemo(
+    () => FINANCE_MODULES.filter(mod => hasPermission(perms, `finance.${mod.id}`)),
+    [perms]
+  )
+  const groups = useMemo(
+    () => FINANCE_GROUPS.map(group => ({ ...group, ids: group.ids.filter(id => modules.some(m => m.id === id)) })).filter(group => group.ids.length > 0),
+    [modules]
+  )
+  const requestedId = searchParams.get('module')
+  const active = useMemo(() => modules.find(m => m.id === requestedId) || modules[0], [modules, requestedId])
+  const ActiveComponent = active?.Component
+
+  useEffect(() => {
+    if (modules.length > 0 && requestedId && !modules.some(m => m.id === requestedId)) {
+      const next = new URLSearchParams(searchParams)
+      next.set('module', modules[0].id)
+      setSearchParams(next, { replace: true })
+    }
+  }, [modules, requestedId, searchParams, setSearchParams])
 
   const selectModule = (id) => {
     const next = new URLSearchParams(searchParams)
@@ -48,55 +75,24 @@ export default function FinanceSuitePage() {
   }
 
   return (
-    <div className="fs-page">
-      <header className="page-header fs-page-header">
-        <div>
-          <h1><i className="fa-solid fa-landmark" aria-hidden="true" /> 财务云</h1>
-          <p>10 大财务产品模块 · 业财一体 · 多组织多币种 · AI 数字员工</p>
-        </div>
-        <div className="fs-header-badges">
-          <span className="fs-header-badge"><i className="fa-solid fa-cubes" /> 10 大模块</span>
-          <span className="fs-header-badge"><i className="fa-solid fa-list-check" /> 共享运营 22 项</span>
-          <span className="fs-header-badge"><i className="fa-solid fa-globe" /> 多组织多币种</span>
-        </div>
-      </header>
-
-      <nav className="fs-module-grid" aria-label="财务云模块">
-        {FINANCE_MODULES.map(mod => (
-          <button
-            key={mod.id}
-            type="button"
-            className={`fs-module-card ${active.id === mod.id ? 'active' : ''}`.trim()}
-            aria-pressed={active.id === mod.id}
-            onClick={() => selectModule(mod.id)}
-          >
-            <div className="fs-module-card-top">
-              <span className="fs-module-no">{mod.no}</span>
-              <span className="fs-module-icon"><i className={mod.icon} aria-hidden="true" /></span>
-            </div>
-            <div className="fs-module-name">{mod.name}</div>
-            <div className="fs-module-desc">{mod.desc}</div>
-            <div className="fs-module-caps">
-              {mod.capabilities.map(cap => <span key={cap}>{cap}</span>)}
-            </div>
-          </button>
-        ))}
-      </nav>
-
-      <div className="fs-active-head">
-        <div>
-          <span className="fs-active-no">{active.no}</span>
-          <h2>{active.name}</h2>
-          <p>{active.desc}</p>
-        </div>
-        <div className="fs-active-caps">
-          {active.capabilities.map(cap => <span className="fs-tag" key={cap}>{cap}</span>)}
-        </div>
-      </div>
-
+    <CloudWorkspace
+      title="财务云"
+      subtitle="10 大财务产品模块 · 业财一体 · 多组织多币种 · AI 数字员工"
+      icon="fa-solid fa-landmark"
+      badges={[
+        { icon: 'fa-solid fa-cubes', label: `${modules.length} 个可用模块` },
+        ...(modules.some(m => m.id === 'shared') ? [{ icon: 'fa-solid fa-list-check', label: '共享运营 22 项' }] : []),
+        { icon: 'fa-solid fa-globe', label: '多组织多币种' },
+      ]}
+      modules={modules}
+      groups={groups}
+      activeId={active?.id}
+      onSelect={selectModule}
+      navLabel="财务云模块"
+    >
       <Suspense fallback={<ModuleFallback />}>
-        <ActiveComponent key={active.id} />
+        {ActiveComponent ? <ActiveComponent key={active.id} /> : <div className="fs-empty">当前账号没有可访问的财务云模块</div>}
       </Suspense>
-    </div>
+    </CloudWorkspace>
   )
 }

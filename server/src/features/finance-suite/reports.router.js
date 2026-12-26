@@ -3,7 +3,7 @@ const {
   currentOrgId, currentPeriod,
 } = require('./common');
 
-const router = financeRouter();
+const router = financeRouter('reports');
 
 function periodActivity(db, orgId, period) {
   return db.prepare(`

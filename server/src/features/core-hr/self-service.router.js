@@ -3,7 +3,7 @@ const {
   getDb, currentOrgId, uuidv4, today, parseJson, wrap, badRequest, hasHrPermission,
   getEmployee, getRequest, logEmploymentChange,
 } = require('./common');
-const { requirePermission } = require('../../middleware/auth');
+const { requireAnyPermission } = require('../../middleware/auth');
 const { auditLog } = require('../../middleware/audit');
 
 const router = express.Router();
@@ -82,7 +82,7 @@ router.post('/self-service/requests/:id/cancel', auditLog('core_hr', 'cancel_sel
   return { message: '申请已撤回', status: 'cancelled' };
 }));
 
-router.post('/self-service/requests/:id/approve', requirePermission('hr'), auditLog('core_hr', 'approve_self_service_request', { getTargetId: (req) => req.params.id }), wrap((req) => {
+router.post('/self-service/requests/:id/approve', requireAnyPermission('hr', 'hr.self_service'), auditLog('core_hr', 'approve_self_service_request', { getTargetId: (req) => req.params.id }), wrap((req) => {
   const db = getDb();
   const orgId = currentOrgId(req);
   const existing = getRequest(db, req.params.id, orgId);
@@ -138,7 +138,7 @@ router.post('/self-service/requests/:id/approve', requirePermission('hr'), audit
   return { message: '申请已通过', status: 'approved', ...result };
 }));
 
-router.post('/self-service/requests/:id/reject', requirePermission('hr'), auditLog('core_hr', 'reject_self_service_request', { getTargetId: (req) => req.params.id }), wrap((req) => {
+router.post('/self-service/requests/:id/reject', requireAnyPermission('hr', 'hr.self_service'), auditLog('core_hr', 'reject_self_service_request', { getTargetId: (req) => req.params.id }), wrap((req) => {
   const db = getDb();
   const orgId = currentOrgId(req);
   const existing = getRequest(db, req.params.id, orgId);

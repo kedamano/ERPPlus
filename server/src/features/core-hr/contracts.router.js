@@ -1,12 +1,12 @@
 const express = require('express');
 const {
-  getDb, currentOrgId, uuidv4, today, wrap, badRequest, canWrite,
+  getDb, currentOrgId, uuidv4, today, wrap, badRequest, modulePermission,
   getEmployee, getContract, logEmploymentChange,
 } = require('./common');
 const { auditLog } = require('../../middleware/audit');
 
 const router = express.Router();
-router.use(canWrite);
+router.use(modulePermission('contracts'));
 
 const TYPES = ['employee_labor', 'non_employee', 'ancillary'];
 

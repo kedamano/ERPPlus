@@ -6,7 +6,7 @@ import ErrorBoundary from './components/ErrorBoundary'
 import LoginPage from './pages/Login'
 import { ToastContainer } from './components/ui/Toast'
 import { AuthContext } from './context/AuthContext'
-import { hasPermission, hasMenuAccess, parsePermissions } from './utils/permissions'
+import { hasPermission, hasMenuAccess, hasMenuOrChildAccess, parsePermissions } from './utils/permissions'
 
 // 兼容既有引用（页面/测试里从 '@/App' 取 AuthContext）
 export { AuthContext } from './context/AuthContext'
@@ -40,12 +40,12 @@ function PrivateRoute({ children }) {
 }
 
 /** 带权限校验的路由守卫组件（菜单权限优先，旧令牌回退模块权限） */
-function AuthorizedRoute({ children, permission, menu }) {
+function AuthorizedRoute({ children, permission, menu, includeChildren = false }) {
   const { user } = useContext(AuthContext)
   const perms = parsePermissions(user?.permissions)
   const menus = parsePermissions(user?.menus)
   const allowed = menu
-    ? hasMenuAccess(menus, menu, perms, permission)
+    ? (includeChildren ? hasMenuOrChildAccess(menus, menu, perms, permission) : hasMenuAccess(menus, menu, perms, permission))
     : hasPermission(perms, permission)
   if (!allowed) {
     return <Navigate to="/" replace />
@@ -115,8 +115,8 @@ export default function App() {
                           <Route path="/crm/*" element={<AuthorizedRoute permission="crm" menu="crm"><CRMPage /></AuthorizedRoute>} />
                           <Route path="/sales/*" element={<AuthorizedRoute permission="crm" menu="crm"><SalesPage /></AuthorizedRoute>} />
                           <Route path="/inventory/*" element={<AuthorizedRoute permission="inventory" menu="inventory"><InventoryPage /></AuthorizedRoute>} />
-                          <Route path="/finance-suite/*" element={<AuthorizedRoute permission="finance" menu="finance"><FinanceSuitePage /></AuthorizedRoute>} />
-                          <Route path="/org-dev/*" element={<OrgDevelopmentPage />} />
+                          <Route path="/finance-suite/*" element={<AuthorizedRoute permission="finance" menu="finance" includeChildren><FinanceSuitePage /></AuthorizedRoute>} />
+                          <Route path="/org-dev/*" element={<AuthorizedRoute permission="org_dev" menu="org_dev" includeChildren><OrgDevelopmentPage /></AuthorizedRoute>} />
                           <Route path="/finance/*" element={<AuthorizedRoute permission="finance" menu="finance"><FinancePage /></AuthorizedRoute>} />
                           <Route path="/projects/*" element={<AuthorizedRoute permission="projects" menu="projects"><ProjectsPage /></AuthorizedRoute>} />
                           <Route path="/users/*" element={<AuthorizedRoute permission="users" menu="users"><UsersPage /></AuthorizedRoute>} />
