@@ -22,6 +22,7 @@ export default {
     sales: 'Sales Orders',
     inventory: 'Supply Chain',
     finance: 'Finance',
+    financeSuite: 'Finance Cloud',
     projects: 'Projects',
     insights: 'AI Insights',
     analytics: 'Business Intelligence',

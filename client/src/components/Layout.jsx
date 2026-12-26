@@ -21,6 +21,7 @@ const NAV = [
     // 单独占一个菜单入口，避免销售单淹没在客户档案里
     { path: '/sales', icon: 'fa-solid fa-file-invoice-dollar', labelKey: 'nav.sales', menu: 'crm', perm: 'crm' },
     { path: '/inventory', icon: 'fa-solid fa-boxes-stacked', labelKey: 'nav.inventory', menu: 'inventory', perm: 'inventory' },
+    { path: '/finance-suite', icon: 'fa-solid fa-landmark', labelKey: 'nav.financeSuite', menu: 'finance', perm: 'finance' },
     { path: '/finance', icon: 'fa-solid fa-coins', labelKey: 'nav.finance', menu: 'finance', perm: 'finance' },
     { path: '/projects', icon: 'fa-solid fa-diagram-project', labelKey: 'nav.projects', menu: 'projects', perm: 'projects' },
   ]},

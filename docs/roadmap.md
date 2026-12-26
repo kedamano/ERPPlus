@@ -10,8 +10,8 @@
 | 维度     | 现状                                                                | 判断                                            |
 | -------- | ------------------------------------------------------------------- | ----------------------------------------------- |
 | 功能面   | 后端 13 个模块、前端 18 个页面，覆盖财务/库存/CRM/HR/项目/BI        | 面已铺满                                        |
-| 后端测试 | 30 个套件、436 用例（+3 todo），行覆盖率 80%+                       | 关键路径、AI 与多组织/多币种已覆盖              |
-| 前端测试 | 37 个套件、230 用例                                                 | 覆盖主要页面渲染与交互                          |
+| 后端测试 | 31 个套件、486 用例（+3 todo），行覆盖率 83%+                       | 关键路径、AI、多组织/多币种与财务云已覆盖       |
+| 前端测试 | 38 个套件、235 用例                                                 | 覆盖主要页面渲染与交互                          |
 | E2E      | 6 个冒烟用例，覆盖核心链路                                          | 仅冒烟，无纵深                                  |
 | 业务闭环 | 采购侧（供应商→采购单→收货）与销售侧（销售单→出库→开票→收款）均完整 | 已形成双向闭环                                  |
 | 数据进入 | 有导出、AI 文件上传                                                 | **已具备批量导入**（Excel/CSV，预览式两步导入） |
@@ -318,11 +318,29 @@ AI 助手已接 GLM 流式接口，支持文件上传且做了魔数校验与路
 - **前端**：顶栏组织切换器（显示当前组织、下拉切换并持久化到 `localStorage`，axios 与 `apiFetch` 自动携带 `X-Org-Id`）；新增「系统管理 → 组织与币种」页面（组织档案 + 币种汇率两个标签页，管理员可新增/编辑）；财务发票、销售订单、采购订单表单增加币种选择与本位币折算预览，列表与详情按币种格式化并显示本位币折算；`utils/currency.js` 统一金额格式化。
 - **演示数据**：华东分公司示例客户、供应商、产品、项目、美元发票与美元销售订单；默认总部视图的既有统计保持不变。
 
+### 第六轮迭代（财务云 10 大模块）
+
+- **数据模型**：新增 30+ 张财务云表（`gl_periods`、`gl_voucher_templates`、`fixed_asset_categories`、`fixed_assets`、`fixed_asset_depreciations`、`fixed_asset_changes`、`report_templates`、`shared_tasks`、`shared_task_logs`、`shared_service_catalog`、`shared_knowledge`、`shared_quality_checks`、`shared_routing_rules`、`digital_employees`、`digital_employee_tasks`、`digital_employee_logs`、`inventory_cost_records`、`inventory_cost_adjustments`、`expense_claims`、`expense_claim_items`、`expense_budgets`、`expense_allocations`、`ap_documents`、`ap_payments`、`ap_payment_allocations`、`ap_reconciliations`、`ar_documents`、`ar_receipts`、`ar_receipt_allocations`、`ar_collection_actions`、`ar_reconciliations`、`ar_write_offs`、`cash_accounts`、`cash_transactions`、`bank_reconciliations`、`bank_reconciliation_items`、`cash_notes`）与索引；补充会计科目 1405/1601/1602/5001/4103/6602/6603；新增 `seed-finance-suite.js` 演示数据。
+- **后端路由**（`server/src/features/finance-suite/`，挂载 `/api/finance/*`，统一 `authenticate + requirePermission('finance') + orgContext`）：
+  - 01 总账 `/finance/gl`：期间结账/反结账、凭证模板 CRUD、凭证列表/过账、试算平衡、明细账、汇总。
+  - 02 固定资产 `/finance/assets`：分类与卡片 CRUD、调拨、处置、按期间计提折旧（直线法/双倍余额递减）、折旧记录、变动记录、汇总。
+  - 03 财务报表 `/finance/reports`：资产负债表、利润表、现金流量表、自定义报表模板与计算、汇总。
+  - 04 共享任务中心 `/finance/shared-center`：22 项共享运营能力（任务池、认领、分配、审批、退回、转派、完成、优先级、批量处理、轨迹、备注、附件、服务目录、知识库、质量抽检、路由规则、超时预警、工作量、来源追溯、SLA、运营看板、绩效分析）。
+  - 05 数字员工 `/finance/digital-employees`：CRUD、状态切换、任务执行、任务/日志查询、绩效统计。
+  - 06 存货核算 `/finance/inventory-accounting`：移动加权平均成本记录、按期间计算、成本调整/跌价准备审批、估值与汇总。
+  - 07 费用核算 `/finance/expenses`：报销单与明细、提交/审批/退回/付款（可联动出纳流水）、部门预算控制、费用分摊、多币种折算。
+  - 08 应付管理 `/finance/ap`：应付单据、付款单与自动/指定核销、供应商对账、账龄分析与汇总。
+  - 09 应收管理 `/finance/ar`：应收单据、收款单与自动/指定核销、催收跟进、客户对账、坏账核销、账龄分析与汇总。
+  - 10 出纳 `/finance/cash`：资金账户、收支流水（自动更新余额）、银行对账、票据管理、资金汇总。
+- **前端**：新增 `/finance-suite` 页面与「财务云」导航；10 个模块卡片切换，每个模块含 KPI、子标签页、数据表格、新建/审批/核销/对账等弹窗与操作；共享中心展示 22 项能力清单与任务轨迹；支持暗色模式与移动端。
+- **测试**：后端新增 `finance-suite.test.js`（50 例，覆盖 10 模块核心流程、权限 403、组织隔离、多币种折算、v1 路径）；前端新增 `FinanceSuite.test.jsx`（5 例，覆盖 10 模块渲染、切换、共享中心 22 项与任务认领、报销创建、出纳登记）。
+
 ### 验收结果
 
-- 后端 30 套件 **436 passed + 3 todo**，行覆盖率 **80%+**；前端 37 文件 **230 passed**，行覆盖率 **63%+**。
+- 后端 31 套件 **486 passed + 3 todo**，行覆盖率 **83%+**；前端 38 文件 **235 passed**，行覆盖率 **63%+**。
 - 前端生产构建通过，前后端 ESLint 0 error。
-- Playwright 实测：登录 → 工作台 → 组织与币种页（组织/汇率）→ 切换华东分公司 → CRM/财务/销售/库存数据隔离与美元单据展示 → 发票币种选择 → 暗色模式 → 移动端；控制台 0 error、接口 0 4xx/5xx。
+- Playwright 实测：登录 → 财务云 10 个模块逐一切换（总账/固定资产/报表/共享中心/数字员工/存货/费用/应付/应收/出纳）→ 暗色模式 → 移动端；控制台 0 error、接口 0 4xx/5xx、移动端无横向溢出。
+- 上一轮验证：组织与币种页、华东分公司数据隔离、美元单据、发票币种选择、暗色/移动端均通过。
 
 ---
 

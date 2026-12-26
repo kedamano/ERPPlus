@@ -507,6 +507,9 @@ function seedDatabase() {
     VALUES (?, ?, ?, ?, ?, ?)
   `).run(eastId(9), eastSoId, eastProdIds[1], 50, 108, 5400);
 
+  // 财务云 10 大模块演示数据（总账、固定资产、报表、共享中心、数字员工、存货、费用、应付、应收、出纳）
+  require('./seed-finance-suite').seedFinanceSuite(db);
+
   console.log('种子数据插入完成！');
   console.log('管理员账号: admin / Admin@123');
 }

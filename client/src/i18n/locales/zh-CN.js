@@ -22,6 +22,7 @@ export default {
     sales: '销售订单',
     inventory: '供应链',
     finance: '财务管理',
+    financeSuite: '财务云',
     projects: '项目管理',
     insights: 'AI 经营洞察',
     analytics: '商业智能',

@@ -562,6 +562,550 @@ function initDatabase() {
       is_base INTEGER DEFAULT 0,
       updated_at TEXT DEFAULT (datetime('now'))
     );
+
+    -- ===================== 财务云：总账 =====================
+    CREATE TABLE IF NOT EXISTS gl_periods (
+      id TEXT PRIMARY KEY,
+      org_id TEXT DEFAULT 'org-hq',
+      period TEXT NOT NULL,
+      status TEXT DEFAULT 'open',
+      closed_at TEXT,
+      closed_by TEXT REFERENCES users(id),
+      created_at TEXT DEFAULT (datetime('now')),
+      UNIQUE(org_id, period)
+    );
+    CREATE TABLE IF NOT EXISTS gl_voucher_templates (
+      id TEXT PRIMARY KEY,
+      org_id TEXT DEFAULT 'org-hq',
+      name TEXT NOT NULL,
+      type TEXT DEFAULT 'general',
+      description TEXT,
+      entries TEXT DEFAULT '[]',
+      created_by TEXT REFERENCES users(id),
+      created_at TEXT DEFAULT (datetime('now')),
+      updated_at TEXT DEFAULT (datetime('now'))
+    );
+
+    -- ===================== 财务云：固定资产 =====================
+    CREATE TABLE IF NOT EXISTS fixed_asset_categories (
+      id TEXT PRIMARY KEY,
+      org_id TEXT DEFAULT 'org-hq',
+      code TEXT NOT NULL,
+      name TEXT NOT NULL,
+      useful_life_months INTEGER DEFAULT 60,
+      residual_rate REAL DEFAULT 0.05,
+      depreciation_method TEXT DEFAULT 'straight_line',
+      account_code TEXT DEFAULT '1601',
+      created_at TEXT DEFAULT (datetime('now')),
+      UNIQUE(org_id, code)
+    );
+    CREATE TABLE IF NOT EXISTS fixed_assets (
+      id TEXT PRIMARY KEY,
+      org_id TEXT DEFAULT 'org-hq',
+      asset_no TEXT NOT NULL,
+      name TEXT NOT NULL,
+      category_id TEXT REFERENCES fixed_asset_categories(id),
+      department_id TEXT REFERENCES departments(id),
+      custodian TEXT,
+      location TEXT,
+      purchase_date TEXT,
+      original_value REAL DEFAULT 0,
+      residual_rate REAL DEFAULT 0.05,
+      useful_life_months INTEGER DEFAULT 60,
+      depreciation_method TEXT DEFAULT 'straight_line',
+      accumulated_depreciation REAL DEFAULT 0,
+      net_value REAL DEFAULT 0,
+      status TEXT DEFAULT 'in_use',
+      currency TEXT DEFAULT 'CNY',
+      notes TEXT,
+      created_by TEXT REFERENCES users(id),
+      created_at TEXT DEFAULT (datetime('now')),
+      updated_at TEXT DEFAULT (datetime('now')),
+      UNIQUE(org_id, asset_no)
+    );
+    CREATE TABLE IF NOT EXISTS fixed_asset_depreciations (
+      id TEXT PRIMARY KEY,
+      org_id TEXT DEFAULT 'org-hq',
+      asset_id TEXT REFERENCES fixed_assets(id),
+      period TEXT NOT NULL,
+      amount REAL DEFAULT 0,
+      accumulated_after REAL DEFAULT 0,
+      net_value_after REAL DEFAULT 0,
+      status TEXT DEFAULT 'posted',
+      created_by TEXT REFERENCES users(id),
+      created_at TEXT DEFAULT (datetime('now')),
+      UNIQUE(asset_id, period)
+    );
+    CREATE TABLE IF NOT EXISTS fixed_asset_changes (
+      id TEXT PRIMARY KEY,
+      org_id TEXT DEFAULT 'org-hq',
+      asset_id TEXT REFERENCES fixed_assets(id),
+      type TEXT NOT NULL,
+      change_date TEXT,
+      from_department_id TEXT,
+      to_department_id TEXT,
+      amount REAL DEFAULT 0,
+      reason TEXT,
+      result TEXT,
+      created_by TEXT REFERENCES users(id),
+      created_at TEXT DEFAULT (datetime('now'))
+    );
+
+    -- ===================== 财务云：财务报表模板 =====================
+    CREATE TABLE IF NOT EXISTS report_templates (
+      id TEXT PRIMARY KEY,
+      org_id TEXT DEFAULT 'org-hq',
+      code TEXT NOT NULL,
+      name TEXT NOT NULL,
+      type TEXT DEFAULT 'custom',
+      formula TEXT DEFAULT '[]',
+      is_system INTEGER DEFAULT 0,
+      created_by TEXT REFERENCES users(id),
+      created_at TEXT DEFAULT (datetime('now')),
+      updated_at TEXT DEFAULT (datetime('now')),
+      UNIQUE(org_id, code)
+    );
+
+    -- ===================== 财务云：共享任务中心 & 运营 =====================
+    CREATE TABLE IF NOT EXISTS shared_tasks (
+      id TEXT PRIMARY KEY,
+      org_id TEXT DEFAULT 'org-hq',
+      task_no TEXT NOT NULL,
+      title TEXT NOT NULL,
+      type TEXT DEFAULT 'general',
+      source_module TEXT,
+      source_id TEXT,
+      priority TEXT DEFAULT 'medium',
+      status TEXT DEFAULT 'pending',
+      assignee_id TEXT REFERENCES users(id),
+      reviewer_id TEXT REFERENCES users(id),
+      amount REAL DEFAULT 0,
+      currency TEXT DEFAULT 'CNY',
+      due_at TEXT,
+      claimed_at TEXT,
+      completed_at TEXT,
+      payload TEXT DEFAULT '{}',
+      notes TEXT,
+      created_by TEXT REFERENCES users(id),
+      created_at TEXT DEFAULT (datetime('now')),
+      updated_at TEXT DEFAULT (datetime('now'))
+    );
+    CREATE TABLE IF NOT EXISTS shared_task_logs (
+      id TEXT PRIMARY KEY,
+      task_id TEXT REFERENCES shared_tasks(id) ON DELETE CASCADE,
+      action TEXT NOT NULL,
+      from_status TEXT,
+      to_status TEXT,
+      operator_id TEXT REFERENCES users(id),
+      comment TEXT,
+      created_at TEXT DEFAULT (datetime('now'))
+    );
+    CREATE TABLE IF NOT EXISTS shared_service_catalog (
+      id TEXT PRIMARY KEY,
+      org_id TEXT DEFAULT 'org-hq',
+      code TEXT NOT NULL,
+      name TEXT NOT NULL,
+      category TEXT,
+      sla_hours INTEGER DEFAULT 24,
+      description TEXT,
+      status TEXT DEFAULT 'active',
+      created_at TEXT DEFAULT (datetime('now')),
+      UNIQUE(org_id, code)
+    );
+    CREATE TABLE IF NOT EXISTS shared_knowledge (
+      id TEXT PRIMARY KEY,
+      org_id TEXT DEFAULT 'org-hq',
+      title TEXT NOT NULL,
+      category TEXT,
+      content TEXT,
+      tags TEXT DEFAULT '[]',
+      status TEXT DEFAULT 'published',
+      created_by TEXT REFERENCES users(id),
+      created_at TEXT DEFAULT (datetime('now')),
+      updated_at TEXT DEFAULT (datetime('now'))
+    );
+    CREATE TABLE IF NOT EXISTS shared_quality_checks (
+      id TEXT PRIMARY KEY,
+      org_id TEXT DEFAULT 'org-hq',
+      task_id TEXT REFERENCES shared_tasks(id),
+      checker_id TEXT REFERENCES users(id),
+      score REAL DEFAULT 100,
+      result TEXT DEFAULT 'pass',
+      issues TEXT,
+      checked_at TEXT DEFAULT (datetime('now'))
+    );
+    CREATE TABLE IF NOT EXISTS shared_routing_rules (
+      id TEXT PRIMARY KEY,
+      org_id TEXT DEFAULT 'org-hq',
+      name TEXT NOT NULL,
+      condition TEXT DEFAULT '{}',
+      target_role TEXT,
+      priority INTEGER DEFAULT 10,
+      enabled INTEGER DEFAULT 1,
+      created_at TEXT DEFAULT (datetime('now'))
+    );
+
+    -- ===================== 财务云：数字员工 =====================
+    CREATE TABLE IF NOT EXISTS digital_employees (
+      id TEXT PRIMARY KEY,
+      org_id TEXT DEFAULT 'org-hq',
+      code TEXT NOT NULL,
+      name TEXT NOT NULL,
+      type TEXT DEFAULT 'ai_agent',
+      role TEXT,
+      skills TEXT DEFAULT '[]',
+      status TEXT DEFAULT 'online',
+      schedule TEXT,
+      description TEXT,
+      tasks_completed INTEGER DEFAULT 0,
+      success_rate REAL DEFAULT 100,
+      last_heartbeat TEXT,
+      created_at TEXT DEFAULT (datetime('now')),
+      updated_at TEXT DEFAULT (datetime('now')),
+      UNIQUE(org_id, code)
+    );
+    CREATE TABLE IF NOT EXISTS digital_employee_tasks (
+      id TEXT PRIMARY KEY,
+      org_id TEXT DEFAULT 'org-hq',
+      employee_id TEXT REFERENCES digital_employees(id),
+      title TEXT NOT NULL,
+      type TEXT DEFAULT 'manual',
+      status TEXT DEFAULT 'queued',
+      input TEXT DEFAULT '{}',
+      output TEXT DEFAULT '{}',
+      duration_ms INTEGER DEFAULT 0,
+      error TEXT,
+      started_at TEXT,
+      finished_at TEXT,
+      created_by TEXT REFERENCES users(id),
+      created_at TEXT DEFAULT (datetime('now'))
+    );
+    CREATE TABLE IF NOT EXISTS digital_employee_logs (
+      id TEXT PRIMARY KEY,
+      org_id TEXT DEFAULT 'org-hq',
+      employee_id TEXT REFERENCES digital_employees(id),
+      task_id TEXT REFERENCES digital_employee_tasks(id),
+      level TEXT DEFAULT 'info',
+      message TEXT,
+      created_at TEXT DEFAULT (datetime('now'))
+    );
+
+    -- ===================== 财务云：存货核算 =====================
+    CREATE TABLE IF NOT EXISTS inventory_cost_records (
+      id TEXT PRIMARY KEY,
+      org_id TEXT DEFAULT 'org-hq',
+      product_id TEXT REFERENCES products(id),
+      period TEXT NOT NULL,
+      method TEXT DEFAULT 'moving_average',
+      opening_qty REAL DEFAULT 0,
+      opening_cost REAL DEFAULT 0,
+      in_qty REAL DEFAULT 0,
+      in_cost REAL DEFAULT 0,
+      out_qty REAL DEFAULT 0,
+      out_cost REAL DEFAULT 0,
+      closing_qty REAL DEFAULT 0,
+      closing_cost REAL DEFAULT 0,
+      unit_cost REAL DEFAULT 0,
+      created_at TEXT DEFAULT (datetime('now')),
+      UNIQUE(org_id, product_id, period)
+    );
+    CREATE TABLE IF NOT EXISTS inventory_cost_adjustments (
+      id TEXT PRIMARY KEY,
+      org_id TEXT DEFAULT 'org-hq',
+      product_id TEXT REFERENCES products(id),
+      period TEXT NOT NULL,
+      type TEXT DEFAULT 'adjust',
+      amount REAL DEFAULT 0,
+      reason TEXT,
+      status TEXT DEFAULT 'pending',
+      created_by TEXT REFERENCES users(id),
+      approved_by TEXT REFERENCES users(id),
+      approved_at TEXT,
+      created_at TEXT DEFAULT (datetime('now'))
+    );
+
+    -- ===================== 财务云：费用核算 =====================
+    CREATE TABLE IF NOT EXISTS expense_claims (
+      id TEXT PRIMARY KEY,
+      org_id TEXT DEFAULT 'org-hq',
+      claim_no TEXT NOT NULL,
+      title TEXT NOT NULL,
+      category TEXT DEFAULT 'office',
+      applicant_id TEXT REFERENCES users(id),
+      department_id TEXT REFERENCES departments(id),
+      amount REAL DEFAULT 0,
+      currency TEXT DEFAULT 'CNY',
+      exchange_rate REAL DEFAULT 1,
+      base_amount REAL DEFAULT 0,
+      expense_date TEXT,
+      status TEXT DEFAULT 'draft',
+      approver_id TEXT REFERENCES users(id),
+      approved_at TEXT,
+      paid_at TEXT,
+      payment_method TEXT,
+      cost_center TEXT,
+      project_id TEXT REFERENCES projects(id),
+      description TEXT,
+      attachments TEXT DEFAULT '[]',
+      created_by TEXT REFERENCES users(id),
+      created_at TEXT DEFAULT (datetime('now')),
+      updated_at TEXT DEFAULT (datetime('now')),
+      UNIQUE(org_id, claim_no)
+    );
+    CREATE TABLE IF NOT EXISTS expense_claim_items (
+      id TEXT PRIMARY KEY,
+      claim_id TEXT REFERENCES expense_claims(id) ON DELETE CASCADE,
+      category TEXT,
+      description TEXT,
+      amount REAL DEFAULT 0,
+      tax_rate REAL DEFAULT 0,
+      invoice_no TEXT,
+      expense_date TEXT
+    );
+    CREATE TABLE IF NOT EXISTS expense_budgets (
+      id TEXT PRIMARY KEY,
+      org_id TEXT DEFAULT 'org-hq',
+      department_id TEXT REFERENCES departments(id),
+      category TEXT,
+      period TEXT NOT NULL,
+      budget_amount REAL DEFAULT 0,
+      used_amount REAL DEFAULT 0,
+      created_at TEXT DEFAULT (datetime('now')),
+      UNIQUE(org_id, department_id, category, period)
+    );
+    CREATE TABLE IF NOT EXISTS expense_allocations (
+      id TEXT PRIMARY KEY,
+      claim_id TEXT REFERENCES expense_claims(id) ON DELETE CASCADE,
+      cost_center TEXT,
+      project_id TEXT REFERENCES projects(id),
+      ratio REAL DEFAULT 1,
+      amount REAL DEFAULT 0
+    );
+
+    -- ===================== 财务云：应付管理 =====================
+    CREATE TABLE IF NOT EXISTS ap_documents (
+      id TEXT PRIMARY KEY,
+      org_id TEXT DEFAULT 'org-hq',
+      doc_no TEXT NOT NULL,
+      supplier_id TEXT REFERENCES suppliers(id),
+      type TEXT DEFAULT 'invoice',
+      invoice_no TEXT,
+      amount REAL DEFAULT 0,
+      tax REAL DEFAULT 0,
+      total REAL DEFAULT 0,
+      currency TEXT DEFAULT 'CNY',
+      exchange_rate REAL DEFAULT 1,
+      base_total REAL DEFAULT 0,
+      paid_amount REAL DEFAULT 0,
+      issue_date TEXT,
+      due_date TEXT,
+      status TEXT DEFAULT 'open',
+      notes TEXT,
+      created_by TEXT REFERENCES users(id),
+      created_at TEXT DEFAULT (datetime('now')),
+      updated_at TEXT DEFAULT (datetime('now')),
+      UNIQUE(org_id, doc_no)
+    );
+    CREATE TABLE IF NOT EXISTS ap_payments (
+      id TEXT PRIMARY KEY,
+      org_id TEXT DEFAULT 'org-hq',
+      payment_no TEXT NOT NULL,
+      supplier_id TEXT REFERENCES suppliers(id),
+      amount REAL DEFAULT 0,
+      currency TEXT DEFAULT 'CNY',
+      exchange_rate REAL DEFAULT 1,
+      base_amount REAL DEFAULT 0,
+      payment_date TEXT,
+      method TEXT DEFAULT 'bank',
+      bank_account TEXT,
+      status TEXT DEFAULT 'posted',
+      notes TEXT,
+      created_by TEXT REFERENCES users(id),
+      created_at TEXT DEFAULT (datetime('now')),
+      UNIQUE(org_id, payment_no)
+    );
+    CREATE TABLE IF NOT EXISTS ap_payment_allocations (
+      id TEXT PRIMARY KEY,
+      payment_id TEXT REFERENCES ap_payments(id) ON DELETE CASCADE,
+      document_id TEXT REFERENCES ap_documents(id),
+      amount REAL DEFAULT 0,
+      created_at TEXT DEFAULT (datetime('now'))
+    );
+    CREATE TABLE IF NOT EXISTS ap_reconciliations (
+      id TEXT PRIMARY KEY,
+      org_id TEXT DEFAULT 'org-hq',
+      supplier_id TEXT REFERENCES suppliers(id),
+      period TEXT NOT NULL,
+      statement_amount REAL DEFAULT 0,
+      book_amount REAL DEFAULT 0,
+      difference REAL DEFAULT 0,
+      status TEXT DEFAULT 'draft',
+      notes TEXT,
+      created_by TEXT REFERENCES users(id),
+      created_at TEXT DEFAULT (datetime('now'))
+    );
+
+    -- ===================== 财务云：应收管理 =====================
+    CREATE TABLE IF NOT EXISTS ar_documents (
+      id TEXT PRIMARY KEY,
+      org_id TEXT DEFAULT 'org-hq',
+      doc_no TEXT NOT NULL,
+      customer_id TEXT REFERENCES customers(id),
+      type TEXT DEFAULT 'invoice',
+      invoice_no TEXT,
+      amount REAL DEFAULT 0,
+      tax REAL DEFAULT 0,
+      total REAL DEFAULT 0,
+      currency TEXT DEFAULT 'CNY',
+      exchange_rate REAL DEFAULT 1,
+      base_total REAL DEFAULT 0,
+      received_amount REAL DEFAULT 0,
+      issue_date TEXT,
+      due_date TEXT,
+      status TEXT DEFAULT 'open',
+      notes TEXT,
+      created_by TEXT REFERENCES users(id),
+      created_at TEXT DEFAULT (datetime('now')),
+      updated_at TEXT DEFAULT (datetime('now')),
+      UNIQUE(org_id, doc_no)
+    );
+    CREATE TABLE IF NOT EXISTS ar_receipts (
+      id TEXT PRIMARY KEY,
+      org_id TEXT DEFAULT 'org-hq',
+      receipt_no TEXT NOT NULL,
+      customer_id TEXT REFERENCES customers(id),
+      amount REAL DEFAULT 0,
+      currency TEXT DEFAULT 'CNY',
+      exchange_rate REAL DEFAULT 1,
+      base_amount REAL DEFAULT 0,
+      receipt_date TEXT,
+      method TEXT DEFAULT 'bank',
+      bank_account TEXT,
+      status TEXT DEFAULT 'posted',
+      notes TEXT,
+      created_by TEXT REFERENCES users(id),
+      created_at TEXT DEFAULT (datetime('now')),
+      UNIQUE(org_id, receipt_no)
+    );
+    CREATE TABLE IF NOT EXISTS ar_receipt_allocations (
+      id TEXT PRIMARY KEY,
+      receipt_id TEXT REFERENCES ar_receipts(id) ON DELETE CASCADE,
+      document_id TEXT REFERENCES ar_documents(id),
+      amount REAL DEFAULT 0,
+      created_at TEXT DEFAULT (datetime('now'))
+    );
+    CREATE TABLE IF NOT EXISTS ar_collection_actions (
+      id TEXT PRIMARY KEY,
+      org_id TEXT DEFAULT 'org-hq',
+      document_id TEXT REFERENCES ar_documents(id),
+      customer_id TEXT REFERENCES customers(id),
+      action_type TEXT DEFAULT 'call',
+      result TEXT,
+      promised_date TEXT,
+      promised_amount REAL DEFAULT 0,
+      notes TEXT,
+      created_by TEXT REFERENCES users(id),
+      created_at TEXT DEFAULT (datetime('now'))
+    );
+    CREATE TABLE IF NOT EXISTS ar_reconciliations (
+      id TEXT PRIMARY KEY,
+      org_id TEXT DEFAULT 'org-hq',
+      customer_id TEXT REFERENCES customers(id),
+      period TEXT NOT NULL,
+      statement_amount REAL DEFAULT 0,
+      book_amount REAL DEFAULT 0,
+      difference REAL DEFAULT 0,
+      status TEXT DEFAULT 'draft',
+      notes TEXT,
+      created_by TEXT REFERENCES users(id),
+      created_at TEXT DEFAULT (datetime('now'))
+    );
+    CREATE TABLE IF NOT EXISTS ar_write_offs (
+      id TEXT PRIMARY KEY,
+      org_id TEXT DEFAULT 'org-hq',
+      document_id TEXT REFERENCES ar_documents(id),
+      customer_id TEXT REFERENCES customers(id),
+      amount REAL DEFAULT 0,
+      reason TEXT,
+      approved_by TEXT REFERENCES users(id),
+      created_at TEXT DEFAULT (datetime('now'))
+    );
+
+    -- ===================== 财务云：出纳 =====================
+    CREATE TABLE IF NOT EXISTS cash_accounts (
+      id TEXT PRIMARY KEY,
+      org_id TEXT DEFAULT 'org-hq',
+      name TEXT NOT NULL,
+      account_no TEXT,
+      bank_name TEXT,
+      type TEXT DEFAULT 'bank',
+      currency TEXT DEFAULT 'CNY',
+      balance REAL DEFAULT 0,
+      status TEXT DEFAULT 'active',
+      created_at TEXT DEFAULT (datetime('now')),
+      updated_at TEXT DEFAULT (datetime('now'))
+    );
+    CREATE TABLE IF NOT EXISTS cash_transactions (
+      id TEXT PRIMARY KEY,
+      org_id TEXT DEFAULT 'org-hq',
+      txn_no TEXT NOT NULL,
+      account_id TEXT REFERENCES cash_accounts(id),
+      type TEXT DEFAULT 'receipt',
+      amount REAL DEFAULT 0,
+      currency TEXT DEFAULT 'CNY',
+      exchange_rate REAL DEFAULT 1,
+      base_amount REAL DEFAULT 0,
+      txn_date TEXT,
+      counterparty TEXT,
+      method TEXT DEFAULT 'bank',
+      reference_type TEXT,
+      reference_id TEXT,
+      status TEXT DEFAULT 'posted',
+      notes TEXT,
+      created_by TEXT REFERENCES users(id),
+      created_at TEXT DEFAULT (datetime('now')),
+      UNIQUE(org_id, txn_no)
+    );
+    CREATE TABLE IF NOT EXISTS bank_reconciliations (
+      id TEXT PRIMARY KEY,
+      org_id TEXT DEFAULT 'org-hq',
+      account_id TEXT REFERENCES cash_accounts(id),
+      period TEXT NOT NULL,
+      bank_statement_balance REAL DEFAULT 0,
+      book_balance REAL DEFAULT 0,
+      difference REAL DEFAULT 0,
+      status TEXT DEFAULT 'draft',
+      notes TEXT,
+      created_by TEXT REFERENCES users(id),
+      created_at TEXT DEFAULT (datetime('now'))
+    );
+    CREATE TABLE IF NOT EXISTS bank_reconciliation_items (
+      id TEXT PRIMARY KEY,
+      reconciliation_id TEXT REFERENCES bank_reconciliations(id) ON DELETE CASCADE,
+      transaction_id TEXT REFERENCES cash_transactions(id),
+      bank_ref TEXT,
+      amount REAL DEFAULT 0,
+      matched INTEGER DEFAULT 0,
+      created_at TEXT DEFAULT (datetime('now'))
+    );
+    CREATE TABLE IF NOT EXISTS cash_notes (
+      id TEXT PRIMARY KEY,
+      org_id TEXT DEFAULT 'org-hq',
+      note_no TEXT NOT NULL,
+      type TEXT DEFAULT 'receipt',
+      account_id TEXT REFERENCES cash_accounts(id),
+      amount REAL DEFAULT 0,
+      currency TEXT DEFAULT 'CNY',
+      issue_date TEXT,
+      due_date TEXT,
+      drawer TEXT,
+      payee TEXT,
+      status TEXT DEFAULT 'received',
+      notes TEXT,
+      created_by TEXT REFERENCES users(id),
+      created_at TEXT DEFAULT (datetime('now')),
+      UNIQUE(org_id, note_no)
+    );
   `);
 
   // 默认组织与币种（幂等，兼容已有库）
@@ -645,6 +1189,20 @@ function initDatabase() {
     CREATE INDEX IF NOT EXISTS idx_login_logs_status ON login_logs(status);
     CREATE INDEX IF NOT EXISTS idx_announcements_status ON announcements(status);
     CREATE INDEX IF NOT EXISTS idx_system_configs_key ON system_configs(config_key);
+    CREATE INDEX IF NOT EXISTS idx_gl_periods_org ON gl_periods(org_id, period);
+    CREATE INDEX IF NOT EXISTS idx_fixed_assets_org ON fixed_assets(org_id, status);
+    CREATE INDEX IF NOT EXISTS idx_fixed_asset_dep_asset ON fixed_asset_depreciations(asset_id, period);
+    CREATE INDEX IF NOT EXISTS idx_shared_tasks_org_status ON shared_tasks(org_id, status);
+    CREATE INDEX IF NOT EXISTS idx_shared_tasks_assignee ON shared_tasks(assignee_id);
+    CREATE INDEX IF NOT EXISTS idx_shared_task_logs_task ON shared_task_logs(task_id);
+    CREATE INDEX IF NOT EXISTS idx_digital_employees_org ON digital_employees(org_id, status);
+    CREATE INDEX IF NOT EXISTS idx_digital_employee_tasks_emp ON digital_employee_tasks(employee_id, created_at);
+    CREATE INDEX IF NOT EXISTS idx_inventory_cost_org_period ON inventory_cost_records(org_id, period);
+    CREATE INDEX IF NOT EXISTS idx_expense_claims_org_status ON expense_claims(org_id, status);
+    CREATE INDEX IF NOT EXISTS idx_ap_documents_org_status ON ap_documents(org_id, status);
+    CREATE INDEX IF NOT EXISTS idx_ar_documents_org_status ON ar_documents(org_id, status);
+    CREATE INDEX IF NOT EXISTS idx_cash_accounts_org ON cash_accounts(org_id, status);
+    CREATE INDEX IF NOT EXISTS idx_cash_transactions_org_date ON cash_transactions(org_id, txn_date);
   `)
   console.log('索引创建完成');
 

@@ -18,6 +18,7 @@ const CRMPage = lazy(() => import('./pages/CRM'))
 const SalesPage = lazy(() => import('./pages/Sales'))
 const InventoryPage = lazy(() => import('./pages/Inventory'))
 const FinancePage = lazy(() => import('./pages/Finance'))
+const FinanceSuitePage = lazy(() => import('./pages/FinanceSuite'))
 const ProjectsPage = lazy(() => import('./pages/Projects'))
 const UsersPage = lazy(() => import('./pages/Users'))
 const AIAssistant = lazy(() => import('./pages/AIAssistant'))
@@ -111,6 +112,7 @@ export default function App() {
                           <Route path="/crm/*" element={<AuthorizedRoute permission="crm" menu="crm"><CRMPage /></AuthorizedRoute>} />
                           <Route path="/sales/*" element={<AuthorizedRoute permission="crm" menu="crm"><SalesPage /></AuthorizedRoute>} />
                           <Route path="/inventory/*" element={<AuthorizedRoute permission="inventory" menu="inventory"><InventoryPage /></AuthorizedRoute>} />
+                          <Route path="/finance-suite/*" element={<AuthorizedRoute permission="finance" menu="finance"><FinanceSuitePage /></AuthorizedRoute>} />
                           <Route path="/finance/*" element={<AuthorizedRoute permission="finance" menu="finance"><FinancePage /></AuthorizedRoute>} />
                           <Route path="/projects/*" element={<AuthorizedRoute permission="projects" menu="projects"><ProjectsPage /></AuthorizedRoute>} />
                           <Route path="/users/*" element={<AuthorizedRoute permission="users" menu="users"><UsersPage /></AuthorizedRoute>} />

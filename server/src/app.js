@@ -16,6 +16,16 @@ const crmRouter = require('./features/crm/crm.router');
 const inventoryRouter = require('./features/inventory/inventory.router');
 const salesRouter = require('./features/sales/sales.router');
 const financeRouter = require('./features/finance/finance.router');
+const glRouter = require('./features/finance-suite/gl.router');
+const assetsRouter = require('./features/finance-suite/assets.router');
+const reportsRouter = require('./features/finance-suite/reports.router');
+const sharedCenterRouter = require('./features/finance-suite/shared-center.router');
+const digitalEmployeesRouter = require('./features/finance-suite/digital-employees.router');
+const inventoryAccountingRouter = require('./features/finance-suite/inventory-accounting.router');
+const expensesRouter = require('./features/finance-suite/expenses.router');
+const apRouter = require('./features/finance-suite/ap.router');
+const arRouter = require('./features/finance-suite/ar.router');
+const cashRouter = require('./features/finance-suite/cash.router');
 const projectsRouter = require('./features/projects/projects.router');
 const dashboardRouter = require('./features/dashboard/dashboard.router');
 const biRouter = require('./features/bi/bi.router');
@@ -107,6 +117,16 @@ const API_ROUTERS = [
   ['/crm', crmRouter],
   ['/inventory', inventoryRouter],
   ['/sales', salesRouter],
+  ['/finance/gl', glRouter],
+  ['/finance/assets', assetsRouter],
+  ['/finance/reports', reportsRouter],
+  ['/finance/shared-center', sharedCenterRouter],
+  ['/finance/digital-employees', digitalEmployeesRouter],
+  ['/finance/inventory-accounting', inventoryAccountingRouter],
+  ['/finance/expenses', expensesRouter],
+  ['/finance/ap', apRouter],
+  ['/finance/ar', arRouter],
+  ['/finance/cash', cashRouter],
   ['/finance', financeRouter],
   ['/projects', projectsRouter],
   ['/dashboard', dashboardRouter],

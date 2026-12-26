@@ -6,6 +6,18 @@
 
 ### Added
 
+- **财务云 10 大模块**：新增 30+ 张财务云数据表与演示数据，挂载 `/api/finance/*` 子路由并新增前端「财务云」页面（`/finance-suite`）与导航入口：
+  - **01 总账**（`/api/finance/gl`）：会计期间结账/反结账、凭证模板 CRUD、凭证列表与过账、试算平衡表、明细账、总账汇总
+  - **02 固定资产**（`/api/finance/assets`）：资产分类与卡片 CRUD、调拨、处置、按期间计提折旧（直线法/双倍余额递减）、折旧记录、变动记录与汇总
+  - **03 财务报表**（`/api/finance/reports`）：资产负债表、利润表、现金流量表、自定义报表模板与计算、报表汇总
+  - **04 共享任务中心 & 共享运营管理**（`/api/finance/shared-center`）：22 项共享运营能力（任务池、认领、分配、审批、退回、转派、完成、优先级、批量处理、轨迹、备注、附件、服务目录、知识库、质量抽检、路由规则、超时预警、工作量、来源追溯、SLA、运营看板、绩效分析）
+  - **05 数字员工管理平台**（`/api/finance/digital-employees`）：数字员工 CRUD、状态切换、任务执行、任务与日志查询、绩效统计
+  - **06 存货核算**（`/api/finance/inventory-accounting`）：移动加权平均成本记录、按期间计算、成本调整/跌价准备审批、存货估值与汇总
+  - **07 费用核算**（`/api/finance/expenses`）：报销单与明细、提交/审批/退回/付款（可联动出纳流水）、部门预算控制、费用分摊、多币种折算
+  - **08 应付管理**（`/api/finance/ap`）：应付单据、付款单与自动/指定核销、供应商对账、账龄分析与汇总
+  - **09 应收管理**（`/api/finance/ar`）：应收单据、收款单与自动/指定核销、催收跟进、客户对账、坏账核销、账龄分析与汇总
+  - **10 出纳**（`/api/finance/cash`）：资金账户、收支流水（自动更新余额）、银行对账、票据管理、资金汇总
+  - 全部财务云接口沿用 `authenticate + requirePermission('finance') + orgContext`，按当前组织隔离；金额支持多币种与本位币折算；写操作写审计日志
 - **多组织与多币种**：新增 `organizations` / `user_organizations` / `currencies` 表与 `org_id`、`currency`、`exchange_rate`、`base_total` 迁移；`GET/POST/PUT /api/organizations`、`GET /api/currencies`、`GET /api/currencies/convert`、`POST/PUT /api/currencies`；`X-Org-Id` 组织上下文中间件与成员授权；CRM/供应链/销售/财务/项目/工作台/经营洞察/商业智能 BI/全局搜索/CSV 导出/批量导入按组织隔离；发票、销售单、采购单支持多币种并按本位币汇总；顶栏组织切换器与「系统管理 → 组织与币种」页面；财务/销售/采购表单币种选择与本位币折算展示
 - **AI 单据识别（OCR）**：`GET /api/ocr/status`、`POST /api/ocr/extract`；GLM-4V 抽取发票/采购单/销售单/收据字段（单据号、日期、对方单位、金额、税额、明细、置信度），校验图片 MIME 与魔数、限制 8MB、按单据类型校验模块权限、写审计日志并发布 `ocr.extracted` 事件；前端新增 `DocumentOcrModal` 与 `ocrMatch` 匹配工具，接入财务发票、采购订单、销售订单表单预填；命令面板与工作台新增「AI 单据识别」入口
 - **洞察订阅与推送**：`insight_subscriptions` 表与 `GET/PUT /api/insights/subscription`、`POST /api/insights/subscription/digest`；新增高优先级洞察自动写入站内通知并发布 `insights.alert`，手动摘要发布 `insights.digest`；洞察页新增订阅卡片（开关 / 最低级别 / 立即推送摘要）
@@ -33,6 +45,7 @@
 
 ### Changed
 
+- **财务云**：新增会计科目 1405 库存商品、1601 固定资产、1602 累计折旧、5001 实收资本、4103 本年利润、6602 管理费用、6603 财务费用；前端新增 `/finance-suite` 路由与「财务云」导航，10 个模块卡片切换并支持暗色/移动端
 - **多组织与多币种**：默认组织为总部（`org-hq`）与华东分公司（`org-east`），管理员与张伟可切换；演示数据新增华东分公司客户/供应商/产品/项目与美元发票、美元销售订单；财务统计、工作台与洞察金额改为按本位币 `base_total` 汇总；前端金额统一通过 `utils/currency.js` 格式化
 - **前端 UI 彻底重构**：参考 Linear / Vercel Geist / shadcn/ui，采用中性 zinc 表面 + 单一 indigo 强调色、Inter 字体栈、紧凑密度、细边框与统一圆角/阴影；重写全局 token、侧边栏/顶栏、工作台深色聚焦横幅、洞察页、登录页（深色 Linear 风格）、BI 与 AI 助手布局；统一标签页、表格、表单、按钮、徽标、弹窗、分页、空态/骨架屏与 Toast；支持 `:focus-visible` 与 `prefers-reduced-motion`
 - 工作台改版：欢迎横幅、快捷入口、真实 KPI 副标题（移除硬编码假环比）、紧凑洞察面板与骨架屏
