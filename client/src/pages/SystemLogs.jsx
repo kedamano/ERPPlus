@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import api from '../utils/api'
 import DataTable from '../components/ui/DataTable'
+import { SearchInput } from '../components/ui/FormControls'
 import './SharedPages.css'
 
 const TABS = [
@@ -155,8 +156,7 @@ export default function SystemLogs() {
       </div>
 
       <div className="search-bar">
-        <input
-          className="form-control search-input"
+        <SearchInput
           placeholder="搜索关键词..."
           value={search}
           onChange={e => setSearch(e.target.value)}

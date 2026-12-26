@@ -9,6 +9,7 @@ import { notifyError, notifySuccess } from '../utils/feedback'
 import DocumentOcrModal from '../components/DocumentOcrModal'
 import { matchByName, matchOcrItems } from '../utils/ocrMatch'
 import { formatMoney, normalizeCurrencyList } from '../utils/currency'
+import { NumberInput, SearchInput, SelectInput, TextInput } from '../components/ui/FormControls'
 
 const COLORS = ['#4f46e5','#6366f1','#0ea5e9','#f59e0b','#ef4444','#8b5cf6']
 
@@ -299,9 +300,9 @@ export default function InventoryPage() {
 
       {tab !== 'analysis' && (
         <div className="search-bar">
-          <input className="form-control search-input" placeholder="搜索产品名称 / 编码，回车确认" value={searchInput}
+          <SearchInput className="search-input" placeholder="搜索产品名称 / 编码，回车确认" value={searchInput}
             onChange={e => setSearchInput(e.target.value)}
-            onKeyDown={e => { if (e.key === 'Enter') submitSearch() }}
+            onSearch={submitSearch}
             aria-label="搜索" />
           {tab === 'products' && <button className="btn btn-primary" onClick={() => openModal('product')}><i className="fa-solid fa-plus" />新增产品</button>}
           {tab === 'suppliers' && <button className="btn btn-primary" onClick={() => openModal('supplier')}><i className="fa-solid fa-plus" />新增供应商</button>}
@@ -394,18 +395,18 @@ export default function InventoryPage() {
         )}
       >
         <div className="grid-2">
-          <div className="form-group"><label className="form-label">产品编码 *</label><input className="form-control" value={form.code || ''} onChange={e => setForm(f => ({ ...f, code: e.target.value }))} /></div>
-          <div className="form-group"><label className="form-label">产品名称 *</label><input className="form-control" value={form.name || ''} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} /></div>
-          <div className="form-group"><label className="form-label">产品分类</label><input className="form-control" value={form.category || ''} onChange={e => setForm(f => ({ ...f, category: e.target.value }))} /></div>
+          <div className="form-group"><label className="form-label">产品编码 *</label><TextInput  value={form.code || ''} onChange={e => setForm(f => ({ ...f, code: e.target.value }))} /></div>
+          <div className="form-group"><label className="form-label">产品名称 *</label><TextInput  value={form.name || ''} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} /></div>
+          <div className="form-group"><label className="form-label">产品分类</label><TextInput  value={form.category || ''} onChange={e => setForm(f => ({ ...f, category: e.target.value }))} /></div>
           <div className="form-group"><label className="form-label">单位</label>
-            <select className="form-control" value={form.unit || '件'} onChange={e => setForm(f => ({ ...f, unit: e.target.value }))}>
+            <SelectInput  value={form.unit || '件'} onChange={e => setForm(f => ({ ...f, unit: e.target.value }))}>
               {['件', '套', '个', '台', '箱', '桶', '吨', '千克'].map(u => <option key={u}>{u}</option>)}
-            </select>
+            </SelectInput>
           </div>
-          <div className="form-group"><label className="form-label">成本价</label><input className="form-control" type="number" value={form.cost_price || ''} onChange={e => setForm(f => ({ ...f, cost_price: e.target.value }))} /></div>
-          <div className="form-group"><label className="form-label">销售价</label><input className="form-control" type="number" value={form.sale_price || ''} onChange={e => setForm(f => ({ ...f, sale_price: e.target.value }))} /></div>
-          <div className="form-group"><label className="form-label">最低库存</label><input className="form-control" type="number" value={form.min_stock || ''} onChange={e => setForm(f => ({ ...f, min_stock: e.target.value }))} /></div>
-          <div className="form-group"><label className="form-label">最高库存</label><input className="form-control" type="number" value={form.max_stock || ''} onChange={e => setForm(f => ({ ...f, max_stock: e.target.value }))} /></div>
+          <div className="form-group"><label className="form-label">成本价</label><NumberInput  type="number" value={form.cost_price || ''} onChange={e => setForm(f => ({ ...f, cost_price: e.target.value }))} /></div>
+          <div className="form-group"><label className="form-label">销售价</label><NumberInput  type="number" value={form.sale_price || ''} onChange={e => setForm(f => ({ ...f, sale_price: e.target.value }))} /></div>
+          <div className="form-group"><label className="form-label">最低库存</label><NumberInput  type="number" value={form.min_stock || ''} onChange={e => setForm(f => ({ ...f, min_stock: e.target.value }))} /></div>
+          <div className="form-group"><label className="form-label">最高库存</label><NumberInput  type="number" value={form.max_stock || ''} onChange={e => setForm(f => ({ ...f, max_stock: e.target.value }))} /></div>
         </div>
       </Modal>
 
@@ -423,32 +424,32 @@ export default function InventoryPage() {
         )}
       >
         <div className="grid-2">
-          <div className="form-group" style={{ gridColumn: '1/-1' }}><label className="form-label">供应商名称 *</label><input className="form-control" value={form.name || ''} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} /></div>
+          <div className="form-group" style={{ gridColumn: '1/-1' }}><label className="form-label">供应商名称 *</label><TextInput  value={form.name || ''} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} /></div>
           <div className="form-group"><label className="form-label">分类</label>
-            <select className="form-control" value={form.category || ''} onChange={e => setForm(f => ({ ...f, category: e.target.value }))}>
+            <SelectInput  value={form.category || ''} onChange={e => setForm(f => ({ ...f, category: e.target.value }))}>
               <option value="">请选择</option>
               {['原材料', '零部件', '设备', '办公用品', '技术服务', '物流', '其他'].map(c => <option key={c} value={c}>{c}</option>)}
-            </select>
+            </SelectInput>
           </div>
           <div className="form-group"><label className="form-label">信用评级</label>
-            <select className="form-control" value={form.credit_rating || 'B'} onChange={e => setForm(f => ({ ...f, credit_rating: e.target.value }))}>
+            <SelectInput  value={form.credit_rating || 'B'} onChange={e => setForm(f => ({ ...f, credit_rating: e.target.value }))}>
               <option value="A">A级 - 优秀</option><option value="B">B级 - 良好</option><option value="C">C级 - 一般</option>
-            </select>
+            </SelectInput>
           </div>
-          <div className="form-group"><label className="form-label">联系人</label><input className="form-control" value={form.contact_person || ''} onChange={e => setForm(f => ({ ...f, contact_person: e.target.value }))} /></div>
-          <div className="form-group"><label className="form-label">联系电话</label><input className="form-control" value={form.contact_phone || ''} onChange={e => setForm(f => ({ ...f, contact_phone: e.target.value }))} /></div>
-          <div className="form-group"><label className="form-label">邮箱</label><input className="form-control" type="email" value={form.contact_email || ''} onChange={e => setForm(f => ({ ...f, contact_email: e.target.value }))} /></div>
+          <div className="form-group"><label className="form-label">联系人</label><TextInput  value={form.contact_person || ''} onChange={e => setForm(f => ({ ...f, contact_person: e.target.value }))} /></div>
+          <div className="form-group"><label className="form-label">联系电话</label><TextInput  value={form.contact_phone || ''} onChange={e => setForm(f => ({ ...f, contact_phone: e.target.value }))} /></div>
+          <div className="form-group"><label className="form-label">邮箱</label><TextInput  type="email" value={form.contact_email || ''} onChange={e => setForm(f => ({ ...f, contact_email: e.target.value }))} /></div>
           <div className="form-group"><label className="form-label">账期</label>
-            <select className="form-control" value={form.payment_terms || 'net30'} onChange={e => setForm(f => ({ ...f, payment_terms: e.target.value }))}>
+            <SelectInput  value={form.payment_terms || 'net30'} onChange={e => setForm(f => ({ ...f, payment_terms: e.target.value }))}>
               <option value="net15">15天</option><option value="net30">30天</option><option value="net60">60天</option><option value="net90">90天</option>
-            </select>
+            </SelectInput>
           </div>
-          <div className="form-group" style={{ gridColumn: '1/-1' }}><label className="form-label">地址</label><input className="form-control" value={form.address || ''} onChange={e => setForm(f => ({ ...f, address: e.target.value }))} /></div>
+          <div className="form-group" style={{ gridColumn: '1/-1' }}><label className="form-label">地址</label><TextInput  value={form.address || ''} onChange={e => setForm(f => ({ ...f, address: e.target.value }))} /></div>
           {form.id && (
             <div className="form-group"><label className="form-label">状态</label>
-              <select className="form-control" value={form.status || 'active'} onChange={e => setForm(f => ({ ...f, status: e.target.value }))}>
+              <SelectInput  value={form.status || 'active'} onChange={e => setForm(f => ({ ...f, status: e.target.value }))}>
                 <option value="active">合作中</option><option value="inactive">停用</option>
-              </select>
+              </SelectInput>
             </div>
           )}
         </div>
@@ -469,34 +470,34 @@ export default function InventoryPage() {
       >
         <div className="grid-2">
           <div className="form-group"><label className="form-label">供应商 *</label>
-            <select className="form-control" value={form.supplier_id || ''} onChange={e => setForm(f => ({ ...f, supplier_id: e.target.value }))}>
+            <SelectInput  value={form.supplier_id || ''} onChange={e => setForm(f => ({ ...f, supplier_id: e.target.value }))}>
               <option value="">请选择</option>
               {allSuppliers.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
-            </select>
+            </SelectInput>
           </div>
-          <div className="form-group"><label className="form-label">预计到货</label><input className="form-control" type="date" value={form.expected_date || ''} onChange={e => setForm(f => ({ ...f, expected_date: e.target.value }))} /></div>
+          <div className="form-group"><label className="form-label">预计到货</label><TextInput  type="date" value={form.expected_date || ''} onChange={e => setForm(f => ({ ...f, expected_date: e.target.value }))} /></div>
           <div className="form-group"><label className="form-label" htmlFor="po-currency">币种</label>
-            <select id="po-currency" className="form-control" value={form.currency || 'CNY'} onChange={e => setForm(f => ({ ...f, currency: e.target.value }))}>
+            <SelectInput id="po-currency"  value={form.currency || 'CNY'} onChange={e => setForm(f => ({ ...f, currency: e.target.value }))}>
               {(currencies.length > 0 ? currencies : [{ code: 'CNY', name: '人民币' }]).map(c => (
                 <option key={c.code} value={c.code}>{c.code} · {c.name}</option>
               ))}
-            </select>
+            </SelectInput>
           </div>
         </div>
         <div style={{ marginBottom: 12 }}>
           <label className="form-label">采购明细</label>
           {orderItems.map((item, i) => (
             <div key={i} style={{ display: 'grid', gridTemplateColumns: '1fr auto auto auto', gap: 8, marginBottom: 8, alignItems: 'center' }}>
-              <select className="form-control" value={item.product_id} onChange={e => {
+              <SelectInput  value={item.product_id} onChange={e => {
                 const p = allProducts.find(x => x.id === e.target.value)
                 const ni = [...orderItems]; ni[i] = { ...ni[i], product_id: e.target.value, unit_price: p?.cost_price || 0 }; setOrderItems(ni)
               }}>
                 <option value="">选择产品</option>
                 {allProducts.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-              </select>
-              <input className="form-control" type="number" placeholder="数量" style={{ width: 80 }} value={item.quantity}
+              </SelectInput>
+              <NumberInput  type="number" placeholder="数量" style={{ width: 80 }} value={item.quantity}
                 onChange={e => { const ni = [...orderItems]; ni[i] = { ...ni[i], quantity: Number(e.target.value) }; setOrderItems(ni) }} />
-              <input className="form-control" type="number" placeholder="单价" style={{ width: 100 }} value={item.unit_price}
+              <NumberInput  type="number" placeholder="单价" style={{ width: 100 }} value={item.unit_price}
                 onChange={e => { const ni = [...orderItems]; ni[i] = { ...ni[i], unit_price: Number(e.target.value) }; setOrderItems(ni) }} />
               <button className="btn btn-danger-ghost btn-sm" onClick={() => setOrderItems(items => items.filter((_, j) => j !== i))} aria-label="删除明细">
                 <i className="fa-solid fa-xmark" />

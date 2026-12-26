@@ -3,6 +3,7 @@ import { AuthContext } from '../App'
 import api from '../utils/api'
 import { notifyError, notifySuccess } from '../utils/feedback'
 import './SharedPages.css'
+import { TextInput } from '../components/ui/FormControls'
 
 export default function Profile() {
   const { user, login } = useContext(AuthContext)
@@ -114,22 +115,22 @@ export default function Profile() {
               <div className="form-row">
                 <div className="form-group">
                   <label className="form-label" htmlFor="profile-name">姓名</label>
-                  <input id="profile-name" className="form-control" value={userInfo.full_name || ''}
+                  <TextInput id="profile-name"  value={userInfo.full_name || ''}
                     onChange={e => setUserInfo(u => ({ ...u, full_name: e.target.value }))} />
                 </div>
                 <div className="form-group">
                   <label className="form-label" htmlFor="profile-email">邮箱</label>
-                  <input id="profile-email" className="form-control" type="email" value={userInfo.email || ''}
+                  <TextInput id="profile-email"  type="email" value={userInfo.email || ''}
                     onChange={e => setUserInfo(u => ({ ...u, email: e.target.value }))} />
                 </div>
                 <div className="form-group">
                   <label className="form-label" htmlFor="profile-phone">手机号</label>
-                  <input id="profile-phone" className="form-control" value={userInfo.phone || ''}
+                  <TextInput id="profile-phone"  value={userInfo.phone || ''}
                     onChange={e => setUserInfo(u => ({ ...u, phone: e.target.value }))} />
                 </div>
                 <div className="form-group">
                   <label className="form-label" htmlFor="profile-last-login">最后登录</label>
-                  <input id="profile-last-login" className="form-control" value={userInfo.last_login || '-'} disabled />
+                  <TextInput id="profile-last-login"  value={userInfo.last_login || '-'} disabled />
                 </div>
               </div>
               <div style={{ marginTop: 8 }}>
@@ -157,19 +158,19 @@ export default function Profile() {
               <form onSubmit={handleChangePassword} style={{ maxWidth: 360 }}>
                 <div className="form-group">
                   <label className="form-label" htmlFor="pwd-old">原密码</label>
-                  <input id="pwd-old" className="form-control" type="password" required
+                  <TextInput id="pwd-old"  type="password" required
                     value={pwdForm.oldPassword}
                     onChange={e => setPwdForm(f => ({ ...f, oldPassword: e.target.value }))} />
                 </div>
                 <div className="form-group">
                   <label className="form-label" htmlFor="pwd-new">新密码</label>
-                  <input id="pwd-new" className="form-control" type="password" required placeholder="至少6位"
+                  <TextInput id="pwd-new"  type="password" required placeholder="至少6位"
                     value={pwdForm.newPassword}
                     onChange={e => setPwdForm(f => ({ ...f, newPassword: e.target.value }))} />
                 </div>
                 <div className="form-group">
                   <label className="form-label" htmlFor="pwd-confirm">确认新密码</label>
-                  <input id="pwd-confirm" className="form-control" type="password" required
+                  <TextInput id="pwd-confirm"  type="password" required
                     value={pwdForm.confirmPassword}
                     onChange={e => setPwdForm(f => ({ ...f, confirmPassword: e.target.value }))} />
                 </div>

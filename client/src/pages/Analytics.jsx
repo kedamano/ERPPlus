@@ -7,6 +7,7 @@ import {
   ComposedChart
 } from 'recharts'
 import './Analytics.css'
+import { SelectInput, TextInput } from '../components/ui/FormControls'
 
 const COLORS = ['#4f46e5', '#6366f1', '#0ea5e9', '#f59e0b', '#ef4444', '#8b5cf6', '#10b981', '#ec4899', '#06b6d4', '#f97316']
 const COLORS20 = ['#4f46e5','#6366f1','#0ea5e9','#06b6d4','#14b8a6','#10b981','#22c55e','#84cc16','#eab308','#f59e0b','#f97316','#ef4444','#ec4899','#d946ef','#a855f7','#8b5cf6','#6366f1','#4f46e5','#4338ca','#3730a3']
@@ -705,18 +706,18 @@ function ForecastTab() {
             ))}
           </div>
           <div className="bi-report-filters">
-            <input type="date" className="form-input" value={dateRange.start_date} onChange={e => setDateRange({ ...dateRange, start_date: e.target.value })} placeholder="开始日期" />
+            <TextInput type="date"  value={dateRange.start_date} onChange={e => setDateRange({ ...dateRange, start_date: e.target.value })} placeholder="开始日期" />
             <span style={{ color: 'var(--text-muted)' }}>~</span>
-            <input type="date" className="form-input" value={dateRange.end_date} onChange={e => setDateRange({ ...dateRange, end_date: e.target.value })} placeholder="结束日期" />
+            <TextInput type="date"  value={dateRange.end_date} onChange={e => setDateRange({ ...dateRange, end_date: e.target.value })} placeholder="结束日期" />
             {reportType !== 'inventory' && reportType !== 'hr' && reportType !== 'projects' && (
-              <select className="form-select" value={groupBy} onChange={e => setGroupBy(e.target.value)}>
+              <SelectInput  value={groupBy} onChange={e => setGroupBy(e.target.value)}>
                 <option value="">默认分组</option>
                 {reportType === 'sales' && <>
                   <option value="customer">按客户</option>
                   <option value="stage">按阶段</option>
                 </>}
                 {reportType === 'finance' && <option value="type">按类型</option>}
-              </select>
+              </SelectInput>
             )}
             <button className="btn btn-sm btn-secondary" onClick={loadReport}><i className="fa-solid fa-magnifying-glass" style={{ marginRight: 4 }} />查询</button>
             <button className="btn btn-sm btn-primary" onClick={exportReport}><i className="fa-solid fa-download" style={{ marginRight: 4 }} />导出CSV</button>

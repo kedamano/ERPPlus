@@ -3,6 +3,7 @@ import api from '../../utils/api'
 import { notifyError, notifySuccess } from '../../utils/feedback'
 import { Kpi, Section, useLoad, ErrorBox, Table, Field, Loading } from '../finance-suite/shared'
 import { Modal, FormGrid, StatusBadge, PROBATION_STATUS, useEmployees } from './shared'
+import { NumberInput, SearchInput, SelectInput, TextArea, TextInput } from '../../components/ui/FormControls'
 
 export default function ProbationModule() {
   const list = useLoad(() => api.get('/core-hr/probation'))
@@ -97,12 +98,12 @@ export default function ProbationModule() {
         actions={<button type="button" className="btn btn-primary btn-sm" onClick={() => setCreateOpen(true)}><i className="fa-solid fa-plus" /> 新增试用期</button>}
       >
         <div className="fs-toolbar">
-          <Field label="关键字"><input className="input" placeholder="姓名 / 工号 / 岗位" value={keyword} onChange={e => setKeyword(e.target.value)} /></Field>
+          <Field label="关键字"><SearchInput placeholder="姓名 / 工号 / 岗位" value={keyword} onChange={e => setKeyword(e.target.value)} /></Field>
           <Field label="状态">
-            <select className="input" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
+            <SelectInput  value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
               <option value="">全部状态</option>
               {Object.entries(PROBATION_STATUS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
-            </select>
+            </SelectInput>
           </Field>
         </div>
         <Table
@@ -139,13 +140,13 @@ export default function ProbationModule() {
         >
           <FormGrid>
             <Field label="员工 *">
-              <select className="input" value={createForm.employee_id} onChange={e => setCreateForm({ ...createForm, employee_id: e.target.value })}>
+              <SelectInput  value={createForm.employee_id} onChange={e => setCreateForm({ ...createForm, employee_id: e.target.value })}>
                 <option value="">请选择员工</option>
                 {employees.map(e => <option key={e.id} value={e.id}>{e.full_name}（{e.employee_no}）</option>)}
-              </select>
+              </SelectInput>
             </Field>
-            <Field label="试用期（月）"><input type="number" className="input" value={createForm.probation_months} onChange={e => setCreateForm({ ...createForm, probation_months: e.target.value })} /></Field>
-            <Field label="结束日期"><input type="date" className="input" value={createForm.probation_end} onChange={e => setCreateForm({ ...createForm, probation_end: e.target.value })} /></Field>
+            <Field label="试用期（月）"><NumberInput type="number"  value={createForm.probation_months} onChange={e => setCreateForm({ ...createForm, probation_months: e.target.value })} /></Field>
+            <Field label="结束日期"><TextInput type="date"  value={createForm.probation_end} onChange={e => setCreateForm({ ...createForm, probation_end: e.target.value })} /></Field>
           </FormGrid>
         </Modal>
       ) : null}
@@ -159,30 +160,30 @@ export default function ProbationModule() {
           <p className="fs-muted">员工：{action.row.employee_name} · {action.row.employee_no}</p>
           {action.type === 'update' ? (
             <FormGrid>
-              <Field label="评估分数"><input type="number" className="input" value={actionForm.evaluation_score ?? ''} onChange={e => setActionForm({ ...actionForm, evaluation_score: e.target.value })} /></Field>
-              <Field label="评估说明"><input className="input" value={actionForm.evaluation_notes || ''} onChange={e => setActionForm({ ...actionForm, evaluation_notes: e.target.value })} /></Field>
+              <Field label="评估分数"><NumberInput type="number"  value={actionForm.evaluation_score ?? ''} onChange={e => setActionForm({ ...actionForm, evaluation_score: e.target.value })} /></Field>
+              <Field label="评估说明"><TextInput  value={actionForm.evaluation_notes || ''} onChange={e => setActionForm({ ...actionForm, evaluation_notes: e.target.value })} /></Field>
             </FormGrid>
           ) : null}
           {action.type === 'response' ? (
-            <Field label="回复内容"><textarea className="input" rows={3} value={actionForm.response || ''} onChange={e => setActionForm({ ...actionForm, response: e.target.value })} /></Field>
+            <Field label="回复内容"><TextArea  rows={3} value={actionForm.response || ''} onChange={e => setActionForm({ ...actionForm, response: e.target.value })} /></Field>
           ) : null}
           {action.type === 'extend' ? (
             <FormGrid>
-              <Field label="延长后结束日期"><input type="date" className="input" value={actionForm.probation_end || ''} onChange={e => setActionForm({ ...actionForm, probation_end: e.target.value })} /></Field>
-              <Field label="说明"><input className="input" value={actionForm.evaluation_notes || ''} onChange={e => setActionForm({ ...actionForm, evaluation_notes: e.target.value })} /></Field>
+              <Field label="延长后结束日期"><TextInput type="date"  value={actionForm.probation_end || ''} onChange={e => setActionForm({ ...actionForm, probation_end: e.target.value })} /></Field>
+              <Field label="说明"><TextInput  value={actionForm.evaluation_notes || ''} onChange={e => setActionForm({ ...actionForm, evaluation_notes: e.target.value })} /></Field>
             </FormGrid>
           ) : null}
           {action.type === 'regularize' ? (
             <FormGrid>
-              <Field label="转正日期"><input type="date" className="input" value={actionForm.regularization_date || ''} onChange={e => setActionForm({ ...actionForm, regularization_date: e.target.value })} /></Field>
-              <Field label="评估分数"><input type="number" className="input" value={actionForm.evaluation_score ?? ''} onChange={e => setActionForm({ ...actionForm, evaluation_score: e.target.value })} /></Field>
-              <Field label="评估说明"><input className="input" value={actionForm.evaluation_notes || ''} onChange={e => setActionForm({ ...actionForm, evaluation_notes: e.target.value })} /></Field>
+              <Field label="转正日期"><TextInput type="date"  value={actionForm.regularization_date || ''} onChange={e => setActionForm({ ...actionForm, regularization_date: e.target.value })} /></Field>
+              <Field label="评估分数"><NumberInput type="number"  value={actionForm.evaluation_score ?? ''} onChange={e => setActionForm({ ...actionForm, evaluation_score: e.target.value })} /></Field>
+              <Field label="评估说明"><TextInput  value={actionForm.evaluation_notes || ''} onChange={e => setActionForm({ ...actionForm, evaluation_notes: e.target.value })} /></Field>
             </FormGrid>
           ) : null}
           {action.type === 'terminate' ? (
             <FormGrid>
-              <Field label="离职日期"><input type="date" className="input" value={actionForm.leave_date || ''} onChange={e => setActionForm({ ...actionForm, leave_date: e.target.value })} /></Field>
-              <Field label="终止原因"><input className="input" value={actionForm.reason || ''} onChange={e => setActionForm({ ...actionForm, reason: e.target.value })} /></Field>
+              <Field label="离职日期"><TextInput type="date"  value={actionForm.leave_date || ''} onChange={e => setActionForm({ ...actionForm, leave_date: e.target.value })} /></Field>
+              <Field label="终止原因"><TextInput  value={actionForm.reason || ''} onChange={e => setActionForm({ ...actionForm, reason: e.target.value })} /></Field>
             </FormGrid>
           ) : null}
           {action.type === 'inquiry' ? <p>确认向该员工发送转正问询？</p> : null}

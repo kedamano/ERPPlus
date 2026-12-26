@@ -6,6 +6,7 @@ import {
   Kpi, Section, Badge, useLoad, ErrorBox, Table, SubTabs, Field,
   UNIT_TYPES, STATUS_META, RULE_TYPES, useCanManage, listOf,
 } from './shared'
+import { NumberInput, SearchInput, SelectInput, TextArea, TextInput } from '../../components/ui/FormControls'
 
 const currentYear = new Date().getFullYear()
 
@@ -141,7 +142,7 @@ export default function HeadcountModule() {
           subtitle={`${year} 年度 · 按组织展示计划、批准、已用与使用率`}
           actions={(
             <div className="fs-row-actions">
-              <input className="input" style={{ width: 180 }} value={keyword} onChange={e => setKeyword(e.target.value)} placeholder="搜索组织" />
+              <SearchInput style={{ width: 180 }} value={keyword} onChange={e => setKeyword(e.target.value)} placeholder="搜索组织" />
               <button type="button" className="btn btn-secondary btn-sm" onClick={overview.reload}><i className="fa-solid fa-rotate-right" /> 刷新</button>
             </div>
           )}
@@ -184,7 +185,7 @@ export default function HeadcountModule() {
           subtitle={`${year} 年度 · 支持新增、调整与审批`}
           actions={(
             <div className="fs-row-actions">
-              <input className="input" type="number" style={{ width: 100 }} value={year} onChange={e => setYear(Number(e.target.value) || currentYear)} aria-label="编制年度" />
+              <NumberInput  type="number" style={{ width: 100 }} value={year} onChange={e => setYear(Number(e.target.value) || currentYear)} aria-label="编制年度" />
               {canManage ? <button type="button" className="btn btn-primary btn-sm" onClick={() => openPlanModal()}><i className="fa-solid fa-plus" /> 新增编制计划</button> : null}
             </div>
           )}
@@ -257,22 +258,22 @@ export default function HeadcountModule() {
         >
           <div className="fs-form-grid">
             <Field label="组织单元 *">
-              <select className="input" value={form.org_unit_id || ''} disabled={!!form.id} onChange={e => setForm({ ...form, org_unit_id: e.target.value })}>
+              <SelectInput  value={form.org_unit_id || ''} disabled={!!form.id} onChange={e => setForm({ ...form, org_unit_id: e.target.value })}>
                 <option value="">请选择组织</option>
                 {unitList.map(u => <option key={u.id} value={u.id}>{u.name}（{u.code}）</option>)}
-              </select>
+              </SelectInput>
             </Field>
             <Field label="年度">
-              <input className="input" type="number" value={form.year ?? year} onChange={e => setForm({ ...form, year: e.target.value })} />
+              <NumberInput  type="number" value={form.year ?? year} onChange={e => setForm({ ...form, year: e.target.value })} />
             </Field>
             <Field label="计划编制">
-              <input className="input" type="number" value={form.planned_headcount ?? 0} onChange={e => setForm({ ...form, planned_headcount: e.target.value })} />
+              <NumberInput  type="number" value={form.planned_headcount ?? 0} onChange={e => setForm({ ...form, planned_headcount: e.target.value })} />
             </Field>
             <Field label="批准编制">
-              <input className="input" type="number" value={form.approved_headcount ?? 0} onChange={e => setForm({ ...form, approved_headcount: e.target.value })} />
+              <NumberInput  type="number" value={form.approved_headcount ?? 0} onChange={e => setForm({ ...form, approved_headcount: e.target.value })} />
             </Field>
             <Field label="备注">
-              <input className="input" value={form.notes || ''} onChange={e => setForm({ ...form, notes: e.target.value })} placeholder="编制说明" />
+              <TextInput  value={form.notes || ''} onChange={e => setForm({ ...form, notes: e.target.value })} placeholder="编制说明" />
             </Field>
           </div>
         </Modal>
@@ -292,27 +293,27 @@ export default function HeadcountModule() {
         >
           <div className="fs-form-grid">
             <Field label="规则名称 *">
-              <input className="input" value={form.name || ''} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="例如：研发中心编制上限" />
+              <TextInput  value={form.name || ''} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="例如：研发中心编制上限" />
             </Field>
             <Field label="规则类型">
-              <select className="input" value={form.rule_type || 'control_strategy'} onChange={e => setForm({ ...form, rule_type: e.target.value })}>
+              <SelectInput  value={form.rule_type || 'control_strategy'} onChange={e => setForm({ ...form, rule_type: e.target.value })}>
                 {Object.entries(RULE_TYPES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-              </select>
+              </SelectInput>
             </Field>
             <Field label="适用组织">
-              <select className="input" value={form.org_unit_id || ''} onChange={e => setForm({ ...form, org_unit_id: e.target.value })}>
+              <SelectInput  value={form.org_unit_id || ''} onChange={e => setForm({ ...form, org_unit_id: e.target.value })}>
                 <option value="">全集团</option>
                 {unitList.map(u => <option key={u.id} value={u.id}>{u.name}</option>)}
-              </select>
+              </SelectInput>
             </Field>
             <Field label="上限值">
-              <input className="input" type="number" value={form.max_occupancy ?? 0} onChange={e => setForm({ ...form, max_occupancy: e.target.value })} />
+              <NumberInput  type="number" value={form.max_occupancy ?? 0} onChange={e => setForm({ ...form, max_occupancy: e.target.value })} />
             </Field>
             <Field label="规则条件（JSON）">
-              <textarea className="input" rows={4} value={form.conditionText || '{}'} onChange={e => setForm({ ...form, conditionText: e.target.value })} />
+              <TextArea  rows={4} value={form.conditionText || '{}'} onChange={e => setForm({ ...form, conditionText: e.target.value })} />
             </Field>
             <Field label="描述">
-              <input className="input" value={form.description || ''} onChange={e => setForm({ ...form, description: e.target.value })} placeholder="规则说明" />
+              <TextInput  value={form.description || ''} onChange={e => setForm({ ...form, description: e.target.value })} placeholder="规则说明" />
             </Field>
             <label className="od-checkbox-row">
               <input type="checkbox" checked={!!form.enabled} onChange={e => setForm({ ...form, enabled: e.target.checked })} />

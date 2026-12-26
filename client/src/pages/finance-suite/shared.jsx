@@ -99,10 +99,10 @@ export function Empty({ text = '暂无数据', icon = 'fa-solid fa-inbox' }) {
 
 export function Field({ label, children, hint }) {
   return (
-    <label className="fs-field">
-      <span className="fs-field-label">{label}</span>
+    <label className="ui-field fs-field">
+      <span className="ui-field-label fs-field-label">{label}</span>
       {children}
-      {hint ? <span className="fs-field-hint">{hint}</span> : null}
+      {hint ? <span className="ui-field-hint fs-field-hint">{hint}</span> : null}
     </label>
   )
 }

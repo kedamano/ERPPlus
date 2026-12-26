@@ -6,6 +6,7 @@ import {
   Kpi, Section, Badge, useLoad, ErrorBox, Table, SubTabs, Field,
   STATUS_META, useCanManage, HistoryList, listOf,
 } from './shared'
+import { NumberInput, SelectInput, TextInput } from '../../components/ui/FormControls'
 
 function PositionNode({ node, depth = 0 }) {
   return (
@@ -156,14 +157,14 @@ export default function PositionsModule() {
         >
           <div className="fs-toolbar">
             <Field label="关键字">
-              <input className="input" value={keyword} onChange={e => setKeyword(e.target.value)} placeholder="编码 / 名称 / 组织 / 职位" />
+              <TextInput  value={keyword} onChange={e => setKeyword(e.target.value)} placeholder="编码 / 名称 / 组织 / 职位" />
             </Field>
             <Field label="状态">
-              <select className="input" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
+              <SelectInput  value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
                 <option value="">全部状态</option>
                 <option value="active">启用</option>
                 <option value="inactive">停用</option>
-              </select>
+              </SelectInput>
             </Field>
             <button type="button" className="btn btn-secondary btn-sm" onClick={positions.reload}><i className="fa-solid fa-rotate-right" /> 刷新</button>
           </div>
@@ -224,34 +225,34 @@ export default function PositionsModule() {
         >
           <div className="fs-form-grid">
             <Field label="岗位编码 *">
-              <input className="input" value={form.code || ''} disabled={!!form.id} onChange={e => setForm({ ...form, code: e.target.value })} placeholder="例如：POS-RD-LEAD" />
+              <TextInput  value={form.code || ''} disabled={!!form.id} onChange={e => setForm({ ...form, code: e.target.value })} placeholder="例如：POS-RD-LEAD" />
             </Field>
             <Field label="岗位名称 *">
-              <input className="input" value={form.name || ''} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="例如：研发组长" />
+              <TextInput  value={form.name || ''} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="例如：研发组长" />
             </Field>
             <Field label="所属组织">
-              <select className="input" value={form.org_unit_id || ''} onChange={e => setForm({ ...form, org_unit_id: e.target.value })}>
+              <SelectInput  value={form.org_unit_id || ''} onChange={e => setForm({ ...form, org_unit_id: e.target.value })}>
                 <option value="">请选择组织</option>
                 {unitList.map(u => <option key={u.id} value={u.id}>{u.name}（{u.code}）</option>)}
-              </select>
+              </SelectInput>
             </Field>
             <Field label="对应职位">
-              <select className="input" value={form.job_position_id || ''} onChange={e => setForm({ ...form, job_position_id: e.target.value })}>
+              <SelectInput  value={form.job_position_id || ''} onChange={e => setForm({ ...form, job_position_id: e.target.value })}>
                 <option value="">请选择职位</option>
                 {jobList.map(j => <option key={j.id} value={j.id}>{j.name}（{j.level || '-'}）</option>)}
-              </select>
+              </SelectInput>
             </Field>
             <Field label="汇报岗位">
-              <select className="input" value={form.reports_to_position_id || ''} onChange={e => setForm({ ...form, reports_to_position_id: e.target.value })}>
+              <SelectInput  value={form.reports_to_position_id || ''} onChange={e => setForm({ ...form, reports_to_position_id: e.target.value })}>
                 <option value="">无（顶级岗位）</option>
                 {rows.filter(p => p.id !== form.id).map(p => <option key={p.id} value={p.id}>{p.name}（{p.code}）</option>)}
-              </select>
+              </SelectInput>
             </Field>
             <Field label="岗位编制">
-              <input className="input" type="number" value={form.headcount_limit ?? 0} onChange={e => setForm({ ...form, headcount_limit: e.target.value })} />
+              <NumberInput  type="number" value={form.headcount_limit ?? 0} onChange={e => setForm({ ...form, headcount_limit: e.target.value })} />
             </Field>
             <Field label="岗位职责">
-              <input className="input" value={form.description || ''} onChange={e => setForm({ ...form, description: e.target.value })} placeholder="岗位职责说明" />
+              <TextInput  value={form.description || ''} onChange={e => setForm({ ...form, description: e.target.value })} placeholder="岗位职责说明" />
             </Field>
           </div>
         </Modal>

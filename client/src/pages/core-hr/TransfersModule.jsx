@@ -3,6 +3,7 @@ import api from '../../utils/api'
 import { notifyError, notifySuccess } from '../../utils/feedback'
 import { Kpi, Section, useLoad, ErrorBox, Table, Field, Loading } from '../finance-suite/shared'
 import { Modal, FormGrid, StatusBadge, TRANSFER_TYPES, TRANSFER_STATUS, useEmployees, useDepartments } from './shared'
+import { SearchInput, SelectInput, TextInput } from '../../components/ui/FormControls'
 
 const EMPTY = { employee_id: '', transfer_type: 'internal', to_department_id: '', to_position: '', effective_date: '', reason: '', notes: '' }
 
@@ -86,18 +87,18 @@ export default function TransfersModule() {
         actions={<button type="button" className="btn btn-primary btn-sm" onClick={openCreate}><i className="fa-solid fa-plus" /> 新增调配</button>}
       >
         <div className="fs-toolbar">
-          <Field label="关键字"><input className="input" placeholder="姓名 / 工号 / 目标岗位" value={keyword} onChange={e => setKeyword(e.target.value)} /></Field>
+          <Field label="关键字"><SearchInput placeholder="姓名 / 工号 / 目标岗位" value={keyword} onChange={e => setKeyword(e.target.value)} /></Field>
           <Field label="调配类型">
-            <select className="input" value={typeFilter} onChange={e => setTypeFilter(e.target.value)}>
+            <SelectInput  value={typeFilter} onChange={e => setTypeFilter(e.target.value)}>
               <option value="">全部类型</option>
               {Object.entries(TRANSFER_TYPES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-            </select>
+            </SelectInput>
           </Field>
           <Field label="状态">
-            <select className="input" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
+            <SelectInput  value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
               <option value="">全部状态</option>
               {Object.entries(TRANSFER_STATUS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
-            </select>
+            </SelectInput>
           </Field>
         </div>
         <Table
@@ -134,27 +135,27 @@ export default function TransfersModule() {
           <FormGrid>
             {!editing ? (
               <Field label="员工 *">
-                <select className="input" value={form.employee_id} onChange={e => setForm({ ...form, employee_id: e.target.value })}>
+                <SelectInput  value={form.employee_id} onChange={e => setForm({ ...form, employee_id: e.target.value })}>
                   <option value="">请选择员工</option>
                   {employees.map(e => <option key={e.id} value={e.id}>{e.full_name}（{e.employee_no}）</option>)}
-                </select>
+                </SelectInput>
               </Field>
             ) : null}
             <Field label="调配类型">
-              <select className="input" value={form.transfer_type} onChange={e => setForm({ ...form, transfer_type: e.target.value })}>
+              <SelectInput  value={form.transfer_type} onChange={e => setForm({ ...form, transfer_type: e.target.value })}>
                 {Object.entries(TRANSFER_TYPES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-              </select>
+              </SelectInput>
             </Field>
             <Field label="目标部门">
-              <select className="input" value={form.to_department_id} onChange={e => setForm({ ...form, to_department_id: e.target.value })}>
+              <SelectInput  value={form.to_department_id} onChange={e => setForm({ ...form, to_department_id: e.target.value })}>
                 <option value="">请选择部门</option>
                 {departments.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
-              </select>
+              </SelectInput>
             </Field>
-            <Field label="目标岗位"><input className="input" value={form.to_position} onChange={e => setForm({ ...form, to_position: e.target.value })} /></Field>
-            <Field label="生效日期"><input type="date" className="input" value={form.effective_date} onChange={e => setForm({ ...form, effective_date: e.target.value })} /></Field>
-            <Field label="调配原因"><input className="input" value={form.reason} onChange={e => setForm({ ...form, reason: e.target.value })} /></Field>
-            <Field label="备注"><input className="input" value={form.notes} onChange={e => setForm({ ...form, notes: e.target.value })} /></Field>
+            <Field label="目标岗位"><TextInput  value={form.to_position} onChange={e => setForm({ ...form, to_position: e.target.value })} /></Field>
+            <Field label="生效日期"><TextInput type="date"  value={form.effective_date} onChange={e => setForm({ ...form, effective_date: e.target.value })} /></Field>
+            <Field label="调配原因"><TextInput  value={form.reason} onChange={e => setForm({ ...form, reason: e.target.value })} /></Field>
+            <Field label="备注"><TextInput  value={form.notes} onChange={e => setForm({ ...form, notes: e.target.value })} /></Field>
           </FormGrid>
         </Modal>
       ) : null}

@@ -3,6 +3,7 @@ import api from '../../utils/api'
 import Modal from '../../components/ui/Modal'
 import { notifyError, notifySuccess } from '../../utils/feedback'
 import { Kpi, Section, Badge, useLoad, ErrorBox, Table, Field } from './shared'
+import { NumberInput, SelectInput, TextInput } from '../../components/ui/FormControls'
 
 const STATUS = {
   online: { label: '在线', tone: 'success' },
@@ -180,18 +181,18 @@ export default function DigitalEmployeesModule() {
           )}
         >
           <div className="fs-form-grid">
-            <Field label="名称 *"><input className="input" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="例如：发票审核机器人" /></Field>
+            <Field label="名称 *"><TextInput  value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="例如：发票审核机器人" /></Field>
             <Field label="类型">
-              <select className="input" value={form.type} onChange={e => setForm({ ...form, type: e.target.value })}>
+              <SelectInput  value={form.type} onChange={e => setForm({ ...form, type: e.target.value })}>
                 <option value="rpa">RPA 机器人</option>
                 <option value="ai_agent">AI 智能体</option>
                 <option value="assistant">分析助手</option>
-              </select>
+              </SelectInput>
             </Field>
-            <Field label="岗位角色"><input className="input" value={form.role} onChange={e => setForm({ ...form, role: e.target.value })} placeholder="例如：应收会计" /></Field>
-            <Field label="工作时间"><input className="input" value={form.schedule} onChange={e => setForm({ ...form, schedule: e.target.value })} /></Field>
-            <Field label="技能" hint="多个技能用逗号分隔"><input className="input" value={form.skills} onChange={e => setForm({ ...form, skills: e.target.value })} placeholder="发票识别, 三单匹配" /></Field>
-            <Field label="描述"><input className="input" value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} /></Field>
+            <Field label="岗位角色"><TextInput  value={form.role} onChange={e => setForm({ ...form, role: e.target.value })} placeholder="例如：应收会计" /></Field>
+            <Field label="工作时间"><TextInput  value={form.schedule} onChange={e => setForm({ ...form, schedule: e.target.value })} /></Field>
+            <Field label="技能" hint="多个技能用逗号分隔"><TextInput  value={form.skills} onChange={e => setForm({ ...form, skills: e.target.value })} placeholder="发票识别, 三单匹配" /></Field>
+            <Field label="描述"><TextInput  value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} /></Field>
           </div>
         </Modal>
       ) : null}
@@ -207,17 +208,17 @@ export default function DigitalEmployeesModule() {
             </>
           )}
         >
-          <Field label="任务标题"><input className="input" value={runForm.title} onChange={e => setRunForm({ ...runForm, title: e.target.value })} placeholder="例如：复核 12 张销售发票" /></Field>
+          <Field label="任务标题"><TextInput  value={runForm.title} onChange={e => setRunForm({ ...runForm, title: e.target.value })} placeholder="例如：复核 12 张销售发票" /></Field>
           <Field label="任务类型">
-            <select className="input" value={runForm.type} onChange={e => setRunForm({ ...runForm, type: e.target.value })}>
+            <SelectInput  value={runForm.type} onChange={e => setRunForm({ ...runForm, type: e.target.value })}>
               <option value="manual">手工任务</option>
               <option value="invoice_review">发票复核</option>
               <option value="expense_audit">费用审核</option>
               <option value="ar_collection">应收催收</option>
               <option value="report">报表生成</option>
-            </select>
+            </SelectInput>
           </Field>
-          <Field label="处理数量"><input className="input" type="number" value={runForm.count} onChange={e => setRunForm({ ...runForm, count: e.target.value })} /></Field>
+          <Field label="处理数量"><NumberInput  type="number" value={runForm.count} onChange={e => setRunForm({ ...runForm, count: e.target.value })} /></Field>
         </Modal>
       ) : null}
 

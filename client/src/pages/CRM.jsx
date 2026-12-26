@@ -7,6 +7,7 @@ import { EmptyState } from '../components/ui/StateView'
 import ImportWizard from '../components/ImportWizard'
 import { useQueryState } from '../hooks/useQueryState'
 import { notifyError, notifySuccess } from '../utils/feedback'
+import { NumberInput, SearchInput, SelectInput, TextArea, TextInput } from '../components/ui/FormControls'
 
 const COLORS = ['#4f46e5', '#6366f1', '#0ea5e9', '#f59e0b', '#ef4444', '#8b5cf6']
 const STAGE_LABEL = { lead: '线索', qualified: '意向客户', proposal: '方案制定', negotiation: '商务谈判', won: '赢单', lost: '失单' }
@@ -307,16 +308,16 @@ export default function CRMPage() {
       {tab !== 'analysis' && (
         <div className="search-bar">
           {tab === 'customers' && (
-            <input className="form-control search-input" placeholder="搜索客户名称 / 联系人 / 电话，回车确认" value={search}
+            <SearchInput className="search-input" placeholder="搜索客户名称 / 联系人 / 电话，回车确认" value={search}
               onChange={e => setSearch(e.target.value)}
-              onKeyDown={e => { if (e.key === 'Enter') applySearch(search) }}
+              onSearch={() => applySearch(search)}
               aria-label="搜索客户" />
           )}
           {tab === 'leads' && (
-            <select className="form-control" style={{ width: 150 }} value={stage} onChange={e => setParams({ stage: e.target.value, page: 1 })} aria-label="按阶段筛选">
+            <SelectInput  style={{ width: 150 }} value={stage} onChange={e => setParams({ stage: e.target.value, page: 1 })} aria-label="按阶段筛选">
               <option value="">全部阶段</option>
               {Object.entries(STAGE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-            </select>
+            </SelectInput>
           )}
           <div style={{ flex: 1 }} />
           {tab === 'customers' && <button className="btn btn-secondary" onClick={() => setImportOpen(true)}><i className="fa-solid fa-file-import" style={{ marginRight: 6 }} />批量导入</button>}
@@ -423,18 +424,18 @@ export default function CRMPage() {
       >
         {modalError && <div role="alert" style={{ color: 'var(--danger)', marginBottom: 10 }}>{modalError}</div>}
         <div className="grid-2">
-          <div className="form-group" style={{ gridColumn: '1/-1' }}><label className="form-label" htmlFor="cust-name">客户名称 *</label><input id="cust-name" className="form-control" value={form.name || ''} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} /></div>
-          <div className="form-group"><label className="form-label" htmlFor="cust-industry">行业</label><input id="cust-industry" className="form-control" value={form.industry || ''} onChange={e => setForm(f => ({ ...f, industry: e.target.value }))} /></div>
+          <div className="form-group" style={{ gridColumn: '1/-1' }}><label className="form-label" htmlFor="cust-name">客户名称 *</label><TextInput id="cust-name"  value={form.name || ''} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} /></div>
+          <div className="form-group"><label className="form-label" htmlFor="cust-industry">行业</label><TextInput id="cust-industry"  value={form.industry || ''} onChange={e => setForm(f => ({ ...f, industry: e.target.value }))} /></div>
           <div className="form-group"><label className="form-label" htmlFor="cust-credit">信用等级</label>
-            <select id="cust-credit" className="form-control" value={form.credit_level || 'B'} onChange={e => setForm(f => ({ ...f, credit_level: e.target.value }))}>
+            <SelectInput id="cust-credit"  value={form.credit_level || 'B'} onChange={e => setForm(f => ({ ...f, credit_level: e.target.value }))}>
               <option value="A">A级</option><option value="B">B级</option><option value="C">C级</option>
-            </select>
+            </SelectInput>
           </div>
-          <div className="form-group"><label className="form-label" htmlFor="cust-contact">联系人</label><input id="cust-contact" className="form-control" value={form.contact_person || ''} onChange={e => setForm(f => ({ ...f, contact_person: e.target.value }))} /></div>
-          <div className="form-group"><label className="form-label" htmlFor="cust-phone">联系电话</label><input id="cust-phone" className="form-control" value={form.contact_phone || ''} onChange={e => setForm(f => ({ ...f, contact_phone: e.target.value }))} /></div>
-          <div className="form-group"><label className="form-label" htmlFor="cust-province">省份</label><input id="cust-province" className="form-control" value={form.province || ''} onChange={e => setForm(f => ({ ...f, province: e.target.value }))} /></div>
-          <div className="form-group"><label className="form-label" htmlFor="cust-city">城市</label><input id="cust-city" className="form-control" value={form.city || ''} onChange={e => setForm(f => ({ ...f, city: e.target.value }))} /></div>
-          <div className="form-group"><label className="form-label" htmlFor="cust-value">年度价值</label><input id="cust-value" className="form-control" type="number" value={form.annual_value || ''} onChange={e => setForm(f => ({ ...f, annual_value: e.target.value }))} /></div>
+          <div className="form-group"><label className="form-label" htmlFor="cust-contact">联系人</label><TextInput id="cust-contact"  value={form.contact_person || ''} onChange={e => setForm(f => ({ ...f, contact_person: e.target.value }))} /></div>
+          <div className="form-group"><label className="form-label" htmlFor="cust-phone">联系电话</label><TextInput id="cust-phone"  value={form.contact_phone || ''} onChange={e => setForm(f => ({ ...f, contact_phone: e.target.value }))} /></div>
+          <div className="form-group"><label className="form-label" htmlFor="cust-province">省份</label><TextInput id="cust-province"  value={form.province || ''} onChange={e => setForm(f => ({ ...f, province: e.target.value }))} /></div>
+          <div className="form-group"><label className="form-label" htmlFor="cust-city">城市</label><TextInput id="cust-city"  value={form.city || ''} onChange={e => setForm(f => ({ ...f, city: e.target.value }))} /></div>
+          <div className="form-group"><label className="form-label" htmlFor="cust-value">年度价值</label><NumberInput id="cust-value"  type="number" value={form.annual_value || ''} onChange={e => setForm(f => ({ ...f, annual_value: e.target.value }))} /></div>
         </div>
       </Modal>
 
@@ -452,19 +453,19 @@ export default function CRMPage() {
         )}
       >
         {modalError && <div role="alert" style={{ color: 'var(--danger)', marginBottom: 10 }}>{modalError}</div>}
-        <div className="form-group"><label className="form-label" htmlFor="lead-title">线索标题 *</label><input id="lead-title" className="form-control" value={form.title || ''} onChange={e => setForm(f => ({ ...f, title: e.target.value }))} /></div>
-        <div className="form-group"><label className="form-label" htmlFor="lead-customer">客户名称</label><input id="lead-customer" className="form-control" value={form.customer_name || ''} onChange={e => setForm(f => ({ ...f, customer_name: e.target.value }))} /></div>
+        <div className="form-group"><label className="form-label" htmlFor="lead-title">线索标题 *</label><TextInput id="lead-title"  value={form.title || ''} onChange={e => setForm(f => ({ ...f, title: e.target.value }))} /></div>
+        <div className="form-group"><label className="form-label" htmlFor="lead-customer">客户名称</label><TextInput id="lead-customer"  value={form.customer_name || ''} onChange={e => setForm(f => ({ ...f, customer_name: e.target.value }))} /></div>
         <div className="grid-2">
-          <div className="form-group"><label className="form-label" htmlFor="lead-amount">金额</label><input id="lead-amount" className="form-control" type="number" value={form.amount || ''} onChange={e => setForm(f => ({ ...f, amount: e.target.value }))} /></div>
+          <div className="form-group"><label className="form-label" htmlFor="lead-amount">金额</label><NumberInput id="lead-amount"  type="number" value={form.amount || ''} onChange={e => setForm(f => ({ ...f, amount: e.target.value }))} /></div>
           <div className="form-group"><label className="form-label" htmlFor="lead-stage">阶段</label>
-            <select id="lead-stage" className="form-control" value={form.stage || 'lead'} onChange={e => setForm(f => ({ ...f, stage: e.target.value }))}>
+            <SelectInput id="lead-stage"  value={form.stage || 'lead'} onChange={e => setForm(f => ({ ...f, stage: e.target.value }))}>
               {Object.entries(STAGE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-            </select>
+            </SelectInput>
           </div>
-          <div className="form-group"><label className="form-label" htmlFor="lead-probability">赢单率(%)</label><input id="lead-probability" className="form-control" type="number" min={0} max={100} value={form.probability ?? 20} onChange={e => setForm(f => ({ ...f, probability: e.target.value }))} /></div>
-          <div className="form-group"><label className="form-label" htmlFor="lead-date">预计成交</label><input id="lead-date" className="form-control" type="date" value={form.expected_close || ''} onChange={e => setForm(f => ({ ...f, expected_close: e.target.value }))} /></div>
+          <div className="form-group"><label className="form-label" htmlFor="lead-probability">赢单率(%)</label><NumberInput id="lead-probability"  type="number" min={0} max={100} value={form.probability ?? 20} onChange={e => setForm(f => ({ ...f, probability: e.target.value }))} /></div>
+          <div className="form-group"><label className="form-label" htmlFor="lead-date">预计成交</label><TextInput id="lead-date"  type="date" value={form.expected_close || ''} onChange={e => setForm(f => ({ ...f, expected_close: e.target.value }))} /></div>
         </div>
-        <div className="form-group"><label className="form-label" htmlFor="lead-notes">备注</label><textarea id="lead-notes" className="form-control" rows={2} value={form.notes || ''} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} /></div>
+        <div className="form-group"><label className="form-label" htmlFor="lead-notes">备注</label><TextArea id="lead-notes"  rows={2} value={form.notes || ''} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} /></div>
       </Modal>
 
       {/* 新建/编辑工单弹窗 */}
@@ -485,51 +486,51 @@ export default function CRMPage() {
         {modalError && <div role="alert" style={{ color: 'var(--danger)', marginBottom: 10 }}>{modalError}</div>}
         <div className="form-group">
           <label className="form-label" htmlFor="svc-title">工单标题 *</label>
-          <input id="svc-title" className="form-control" placeholder="请简要描述问题或需求" value={form.title || ''} onChange={e => setForm(f => ({ ...f, title: e.target.value }))} />
+          <TextInput id="svc-title"  placeholder="请简要描述问题或需求" value={form.title || ''} onChange={e => setForm(f => ({ ...f, title: e.target.value }))} />
         </div>
         <div className="grid-2">
           <div className="form-group">
             <label className="form-label" htmlFor="svc-customer">关联客户</label>
-            <select id="svc-customer" className="form-control" value={form.customer_id || ''} onChange={e => setForm(f => ({ ...f, customer_id: e.target.value }))}>
+            <SelectInput id="svc-customer"  value={form.customer_id || ''} onChange={e => setForm(f => ({ ...f, customer_id: e.target.value }))}>
               <option value="">-- 请选择客户 --</option>
               {customerOptions.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-            </select>
+            </SelectInput>
           </div>
           <div className="form-group">
             <label className="form-label" htmlFor="svc-type">工单类型</label>
-            <select id="svc-type" className="form-control" value={form.type || 'support'} onChange={e => setForm(f => ({ ...f, type: e.target.value }))}>
+            <SelectInput id="svc-type"  value={form.type || 'support'} onChange={e => setForm(f => ({ ...f, type: e.target.value }))}>
               <option value="support">技术支持</option>
               <option value="complaint">投诉</option>
               <option value="consult">咨询</option>
-            </select>
+            </SelectInput>
           </div>
           <div className="form-group">
             <label className="form-label" htmlFor="svc-priority">优先级</label>
-            <select id="svc-priority" className="form-control" value={form.priority || 'medium'} onChange={e => setForm(f => ({ ...f, priority: e.target.value }))}>
+            <SelectInput id="svc-priority"  value={form.priority || 'medium'} onChange={e => setForm(f => ({ ...f, priority: e.target.value }))}>
               <option value="low">低</option>
               <option value="medium">中</option>
               <option value="high">高</option>
-            </select>
+            </SelectInput>
           </div>
           <div className="form-group">
             <label className="form-label" htmlFor="svc-assignee">指派负责人</label>
-            <select id="svc-assignee" className="form-control" value={form.assignee_id || ''} onChange={e => setForm(f => ({ ...f, assignee_id: e.target.value }))}>
+            <SelectInput id="svc-assignee"  value={form.assignee_id || ''} onChange={e => setForm(f => ({ ...f, assignee_id: e.target.value }))}>
               <option value="">-- 请选择负责人 --</option>
               {users.filter(u => u.status === 'active').map(u => <option key={u.id} value={u.id}>{u.full_name} ({u.role_name || u.username})</option>)}
-            </select>
+            </SelectInput>
           </div>
         </div>
         {form.id && (
           <div className="form-group">
             <label className="form-label" htmlFor="svc-status">当前状态</label>
-            <select id="svc-status" className="form-control" value={form.status || 'open'} onChange={e => setForm(f => ({ ...f, status: e.target.value }))}>
+            <SelectInput id="svc-status"  value={form.status || 'open'} onChange={e => setForm(f => ({ ...f, status: e.target.value }))}>
               {Object.entries(STATUS_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-            </select>
+            </SelectInput>
           </div>
         )}
         <div className="form-group">
           <label className="form-label" htmlFor="svc-desc">问题描述</label>
-          <textarea id="svc-desc" className="form-control" rows={4} placeholder="请详细描述问题现象、影响范围、期望解决方式等" value={form.description || ''} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} />
+          <TextArea id="svc-desc"  rows={4} placeholder="请详细描述问题现象、影响范围、期望解决方式等" value={form.description || ''} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} />
         </div>
       </Modal>
 

@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react'
 import api from '../utils/api'
 import Pagination from '../components/Pagination'
 import ImportWizard from '../components/ImportWizard'
+import { NumberInput, SearchInput, SelectInput, TextArea, TextInput } from '../components/ui/FormControls'
 
 const STAGE_MAP = { applied: '已投递', screening: '筛选中', interview: '面试中', offer: '已发Offer', hired: '已录用', rejected: '已拒绝' }
 const STAGE_COLOR = { applied: 'badge-secondary', screening: 'badge-info', interview: 'badge-primary', offer: 'badge-warning', hired: 'badge-success', rejected: 'badge-danger' }
@@ -130,7 +131,7 @@ export default function HRPage() {
 
       {/* 搜索栏 */}
       <div className="search-bar">
-        <input className="form-control search-input" placeholder="搜索..." value={search} onChange={handleSearch} />
+        <SearchInput className="search-input" placeholder="搜索..." value={search} onChange={handleSearch} />
         {tab === 'employees' && <button className="btn btn-primary" onClick={() => openModal('employee')}><i className="fa-solid fa-user-plus"/>新增员工</button>}
         {tab === 'employees' && <button className="btn btn-secondary" onClick={() => setImportOpen(true)}><i className="fa-solid fa-file-import"/>批量导入</button>}
         {tab === 'jobs' && <button className="btn btn-primary" onClick={() => openModal('job')}><i className="fa-solid fa-plus"/>发布岗位</button>}
@@ -279,23 +280,23 @@ export default function HRPage() {
             <div className="modal-header"><h2>{form.id ? '编辑员工' : '新增员工'}</h2><button className="modal-close" onClick={closeModal}><i className="fa-solid fa-xmark"/></button></div>
             <div className="modal-body">
               <div className="grid-2">
-                <div className="form-group"><label className="form-label">姓名 *</label><input className="form-control" value={form.full_name || ''} onChange={e => setForm(f => ({ ...f, full_name: e.target.value }))} /></div>
+                <div className="form-group"><label className="form-label">姓名 *</label><TextInput  value={form.full_name || ''} onChange={e => setForm(f => ({ ...f, full_name: e.target.value }))} /></div>
                 <div className="form-group"><label className="form-label">性别</label>
-                  <select className="form-control" value={form.gender || ''} onChange={e => setForm(f => ({ ...f, gender: e.target.value }))}>
+                  <SelectInput  value={form.gender || ''} onChange={e => setForm(f => ({ ...f, gender: e.target.value }))}>
                     <option value="">请选择</option><option value="男">男</option><option value="女">女</option>
-                  </select>
+                  </SelectInput>
                 </div>
-                <div className="form-group"><label className="form-label">手机</label><input className="form-control" value={form.phone || ''} onChange={e => setForm(f => ({ ...f, phone: e.target.value }))} /></div>
-                <div className="form-group"><label className="form-label">邮箱</label><input className="form-control" type="email" value={form.email || ''} onChange={e => setForm(f => ({ ...f, email: e.target.value }))} /></div>
+                <div className="form-group"><label className="form-label">手机</label><TextInput  value={form.phone || ''} onChange={e => setForm(f => ({ ...f, phone: e.target.value }))} /></div>
+                <div className="form-group"><label className="form-label">邮箱</label><TextInput  type="email" value={form.email || ''} onChange={e => setForm(f => ({ ...f, email: e.target.value }))} /></div>
                 <div className="form-group"><label className="form-label">部门</label>
-                  <select className="form-control" value={form.department_id || ''} onChange={e => setForm(f => ({ ...f, department_id: e.target.value }))}>
+                  <SelectInput  value={form.department_id || ''} onChange={e => setForm(f => ({ ...f, department_id: e.target.value }))}>
                     <option value="">请选择</option>
                     {depts.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
-                  </select>
+                  </SelectInput>
                 </div>
-                <div className="form-group"><label className="form-label">职位</label><input className="form-control" value={form.position || ''} onChange={e => setForm(f => ({ ...f, position: e.target.value }))} /></div>
-                <div className="form-group"><label className="form-label">入职日期</label><input className="form-control" type="date" value={form.hire_date || ''} onChange={e => setForm(f => ({ ...f, hire_date: e.target.value }))} /></div>
-                <div className="form-group"><label className="form-label">薪资</label><input className="form-control" type="number" value={form.salary || ''} onChange={e => setForm(f => ({ ...f, salary: e.target.value }))} /></div>
+                <div className="form-group"><label className="form-label">职位</label><TextInput  value={form.position || ''} onChange={e => setForm(f => ({ ...f, position: e.target.value }))} /></div>
+                <div className="form-group"><label className="form-label">入职日期</label><TextInput  type="date" value={form.hire_date || ''} onChange={e => setForm(f => ({ ...f, hire_date: e.target.value }))} /></div>
+                <div className="form-group"><label className="form-label">薪资</label><NumberInput  type="number" value={form.salary || ''} onChange={e => setForm(f => ({ ...f, salary: e.target.value }))} /></div>
               </div>
             </div>
             <div className="modal-footer">
@@ -312,19 +313,19 @@ export default function HRPage() {
           <div className="modal" style={{ maxWidth: 480 }} onClick={e => e.stopPropagation()}>
             <div className="modal-header"><h2>{form.id ? '编辑岗位' : '发布招聘岗位'}</h2><button className="modal-close" onClick={closeModal}><i className="fa-solid fa-xmark"/></button></div>
             <div className="modal-body">
-              <div className="form-group"><label className="form-label">职位名称 *</label><input className="form-control" value={form.title || ''} onChange={e => setForm(f => ({ ...f, title: e.target.value }))} /></div>
+              <div className="form-group"><label className="form-label">职位名称 *</label><TextInput  value={form.title || ''} onChange={e => setForm(f => ({ ...f, title: e.target.value }))} /></div>
               <div className="grid-2">
                 <div className="form-group"><label className="form-label">招聘部门</label>
-                  <select className="form-control" value={form.department_id || ''} onChange={e => setForm(f => ({ ...f, department_id: e.target.value }))}>
+                  <SelectInput  value={form.department_id || ''} onChange={e => setForm(f => ({ ...f, department_id: e.target.value }))}>
                     <option value="">请选择</option>
                     {depts.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
-                  </select>
+                  </SelectInput>
                 </div>
-                <div className="form-group"><label className="form-label">招聘人数</label><input className="form-control" type="number" value={form.headcount || 1} onChange={e => setForm(f => ({ ...f, headcount: e.target.value }))} /></div>
-                <div className="form-group"><label className="form-label">最低薪资</label><input className="form-control" type="number" value={form.salary_min || ''} onChange={e => setForm(f => ({ ...f, salary_min: e.target.value }))} /></div>
-                <div className="form-group"><label className="form-label">最高薪资</label><input className="form-control" type="number" value={form.salary_max || ''} onChange={e => setForm(f => ({ ...f, salary_max: e.target.value }))} /></div>
+                <div className="form-group"><label className="form-label">招聘人数</label><NumberInput  type="number" value={form.headcount || 1} onChange={e => setForm(f => ({ ...f, headcount: e.target.value }))} /></div>
+                <div className="form-group"><label className="form-label">最低薪资</label><NumberInput  type="number" value={form.salary_min || ''} onChange={e => setForm(f => ({ ...f, salary_min: e.target.value }))} /></div>
+                <div className="form-group"><label className="form-label">最高薪资</label><NumberInput  type="number" value={form.salary_max || ''} onChange={e => setForm(f => ({ ...f, salary_max: e.target.value }))} /></div>
               </div>
-              <div className="form-group"><label className="form-label">岗位要求</label><textarea className="form-control" rows={3} value={form.requirements || ''} onChange={e => setForm(f => ({ ...f, requirements: e.target.value }))} /></div>
+              <div className="form-group"><label className="form-label">岗位要求</label><TextArea  rows={3} value={form.requirements || ''} onChange={e => setForm(f => ({ ...f, requirements: e.target.value }))} /></div>
             </div>
             <div className="modal-footer">
               <button className="btn btn-secondary" onClick={closeModal}>取消</button>
@@ -340,18 +341,18 @@ export default function HRPage() {
           <div className="modal" style={{ maxWidth: 480 }} onClick={e => e.stopPropagation()}>
             <div className="modal-header"><h2>新建培训计划</h2><button className="modal-close" onClick={closeModal}><i className="fa-solid fa-xmark"/></button></div>
             <div className="modal-body">
-              <div className="form-group"><label className="form-label">培训名称 *</label><input className="form-control" value={form.title || ''} onChange={e => setForm(f => ({ ...f, title: e.target.value }))} /></div>
+              <div className="form-group"><label className="form-label">培训名称 *</label><TextInput  value={form.title || ''} onChange={e => setForm(f => ({ ...f, title: e.target.value }))} /></div>
               <div className="grid-2">
                 <div className="form-group"><label className="form-label">培训类型</label>
-                  <select className="form-control" value={form.type || ''} onChange={e => setForm(f => ({ ...f, type: e.target.value }))}>
+                  <SelectInput  value={form.type || ''} onChange={e => setForm(f => ({ ...f, type: e.target.value }))}>
                     <option>技能培训</option><option>安全培训</option><option>管理培训</option><option>入职培训</option>
-                  </select>
+                  </SelectInput>
                 </div>
-                <div className="form-group"><label className="form-label">讲师</label><input className="form-control" value={form.trainer || ''} onChange={e => setForm(f => ({ ...f, trainer: e.target.value }))} /></div>
-                <div className="form-group"><label className="form-label">开始日期</label><input className="form-control" type="date" value={form.start_date || ''} onChange={e => setForm(f => ({ ...f, start_date: e.target.value }))} /></div>
-                <div className="form-group"><label className="form-label">结束日期</label><input className="form-control" type="date" value={form.end_date || ''} onChange={e => setForm(f => ({ ...f, end_date: e.target.value }))} /></div>
-                <div className="form-group"><label className="form-label">地点</label><input className="form-control" value={form.location || ''} onChange={e => setForm(f => ({ ...f, location: e.target.value }))} /></div>
-                <div className="form-group"><label className="form-label">培训费用</label><input className="form-control" type="number" value={form.cost || ''} onChange={e => setForm(f => ({ ...f, cost: e.target.value }))} /></div>
+                <div className="form-group"><label className="form-label">讲师</label><TextInput  value={form.trainer || ''} onChange={e => setForm(f => ({ ...f, trainer: e.target.value }))} /></div>
+                <div className="form-group"><label className="form-label">开始日期</label><TextInput  type="date" value={form.start_date || ''} onChange={e => setForm(f => ({ ...f, start_date: e.target.value }))} /></div>
+                <div className="form-group"><label className="form-label">结束日期</label><TextInput  type="date" value={form.end_date || ''} onChange={e => setForm(f => ({ ...f, end_date: e.target.value }))} /></div>
+                <div className="form-group"><label className="form-label">地点</label><TextInput  value={form.location || ''} onChange={e => setForm(f => ({ ...f, location: e.target.value }))} /></div>
+                <div className="form-group"><label className="form-label">培训费用</label><NumberInput  type="number" value={form.cost || ''} onChange={e => setForm(f => ({ ...f, cost: e.target.value }))} /></div>
               </div>
             </div>
             <div className="modal-footer">

@@ -3,6 +3,7 @@ import api from '../../utils/api'
 import { notifyError, notifySuccess } from '../../utils/feedback'
 import { Kpi, Section, useLoad, ErrorBox, Table, Field, Loading, Badge } from '../finance-suite/shared'
 import { Modal, FormGrid, StatusBadge, REQUEST_TYPES, REQUEST_STATUS, useDepartments, formatDateTime } from './shared'
+import { SelectInput, TextArea, TextInput } from '../../components/ui/FormControls'
 
 const TYPE_ICONS = {
   regularization: 'fa-solid fa-hourglass-half',
@@ -145,32 +146,32 @@ export default function SelfServiceModule({ canManage = false }) {
           footer={<><button type="button" className="btn btn-secondary" onClick={() => setModalType(null)}>取消</button><button type="button" className="btn btn-primary" disabled={saving} onClick={submit}>提交申请</button></>}
         >
           {modalType === 'regularization' ? (
-            <Field label="转正说明"><textarea className="input" rows={3} value={form.evaluation_notes || ''} onChange={e => setForm({ ...form, evaluation_notes: e.target.value })} /></Field>
+            <Field label="转正说明"><TextArea  rows={3} value={form.evaluation_notes || ''} onChange={e => setForm({ ...form, evaluation_notes: e.target.value })} /></Field>
           ) : null}
           {modalType === 'transfer' ? (
             <FormGrid>
               <Field label="目标部门">
-                <select className="input" value={form.to_department_id || ''} onChange={e => setForm({ ...form, to_department_id: e.target.value })}>
+                <SelectInput  value={form.to_department_id || ''} onChange={e => setForm({ ...form, to_department_id: e.target.value })}>
                   <option value="">请选择部门</option>
                   {departments.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
-                </select>
+                </SelectInput>
               </Field>
-              <Field label="目标岗位"><input className="input" value={form.to_position || ''} onChange={e => setForm({ ...form, to_position: e.target.value })} /></Field>
-              <Field label="期望生效日期"><input type="date" className="input" value={form.effective_date || ''} onChange={e => setForm({ ...form, effective_date: e.target.value })} /></Field>
-              <Field label="申请原因"><input className="input" value={form.reason || ''} onChange={e => setForm({ ...form, reason: e.target.value })} /></Field>
+              <Field label="目标岗位"><TextInput  value={form.to_position || ''} onChange={e => setForm({ ...form, to_position: e.target.value })} /></Field>
+              <Field label="期望生效日期"><TextInput type="date"  value={form.effective_date || ''} onChange={e => setForm({ ...form, effective_date: e.target.value })} /></Field>
+              <Field label="申请原因"><TextInput  value={form.reason || ''} onChange={e => setForm({ ...form, reason: e.target.value })} /></Field>
             </FormGrid>
           ) : null}
           {modalType === 'resignation' ? (
             <FormGrid>
-              <Field label="最后工作日 *"><input type="date" className="input" value={form.last_working_date || ''} onChange={e => setForm({ ...form, last_working_date: e.target.value })} /></Field>
-              <Field label="离职原因"><input className="input" value={form.reason || ''} onChange={e => setForm({ ...form, reason: e.target.value })} /></Field>
+              <Field label="最后工作日 *"><TextInput type="date"  value={form.last_working_date || ''} onChange={e => setForm({ ...form, last_working_date: e.target.value })} /></Field>
+              <Field label="离职原因"><TextInput  value={form.reason || ''} onChange={e => setForm({ ...form, reason: e.target.value })} /></Field>
             </FormGrid>
           ) : null}
           {modalType === 'info_change' ? (
             <FormGrid>
-              <Field label="新手机号"><input className="input" value={form.phone || ''} onChange={e => setForm({ ...form, phone: e.target.value })} /></Field>
-              <Field label="新邮箱"><input className="input" value={form.email || ''} onChange={e => setForm({ ...form, email: e.target.value })} /></Field>
-              <Field label="新住址"><input className="input" value={form.address || ''} onChange={e => setForm({ ...form, address: e.target.value })} /></Field>
+              <Field label="新手机号"><TextInput  value={form.phone || ''} onChange={e => setForm({ ...form, phone: e.target.value })} /></Field>
+              <Field label="新邮箱"><TextInput  value={form.email || ''} onChange={e => setForm({ ...form, email: e.target.value })} /></Field>
+              <Field label="新住址"><TextInput  value={form.address || ''} onChange={e => setForm({ ...form, address: e.target.value })} /></Field>
             </FormGrid>
           ) : null}
         </Modal>

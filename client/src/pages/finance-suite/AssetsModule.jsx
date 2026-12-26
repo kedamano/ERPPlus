@@ -3,6 +3,7 @@ import api from '../../utils/api'
 import Modal from '../../components/ui/Modal'
 import { notifyError, notifySuccess } from '../../utils/feedback'
 import { Kpi, Section, Badge, Money, useLoad, ErrorBox, Table, SubTabs, Field } from './shared'
+import { NumberInput, SelectInput, TextInput } from '../../components/ui/FormControls'
 
 const STATUS = {
   in_use: { label: '在用', tone: 'success' },
@@ -207,28 +208,28 @@ export default function AssetsModule() {
         >
           <div className="fs-form-grid">
             <Field label="资产名称 *">
-              <input className="input" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="例如：研发服务器" />
+              <TextInput  value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="例如：研发服务器" />
             </Field>
             <Field label="资产分类">
-              <select className="input" value={form.category_id} onChange={e => setForm({ ...form, category_id: e.target.value })}>
+              <SelectInput  value={form.category_id} onChange={e => setForm({ ...form, category_id: e.target.value })}>
                 <option value="">请选择分类</option>
                 {catRows.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-              </select>
+              </SelectInput>
             </Field>
             <Field label="资产原值 *">
-              <input className="input" type="number" value={form.original_value} onChange={e => setForm({ ...form, original_value: e.target.value })} placeholder="0.00" />
+              <NumberInput  type="number" value={form.original_value} onChange={e => setForm({ ...form, original_value: e.target.value })} placeholder="0.00" />
             </Field>
             <Field label="使用年限（月）">
-              <input className="input" type="number" value={form.useful_life_months} onChange={e => setForm({ ...form, useful_life_months: e.target.value })} placeholder="默认按分类" />
+              <NumberInput  type="number" value={form.useful_life_months} onChange={e => setForm({ ...form, useful_life_months: e.target.value })} placeholder="默认按分类" />
             </Field>
             <Field label="残值率">
-              <input className="input" type="number" step="0.01" value={form.residual_rate} onChange={e => setForm({ ...form, residual_rate: e.target.value })} />
+              <NumberInput  type="number" step="0.01" value={form.residual_rate} onChange={e => setForm({ ...form, residual_rate: e.target.value })} />
             </Field>
             <Field label="保管人">
-              <input className="input" value={form.custodian} onChange={e => setForm({ ...form, custodian: e.target.value })} placeholder="保管人姓名" />
+              <TextInput  value={form.custodian} onChange={e => setForm({ ...form, custodian: e.target.value })} placeholder="保管人姓名" />
             </Field>
             <Field label="存放地点">
-              <input className="input" value={form.location} onChange={e => setForm({ ...form, location: e.target.value })} placeholder="例如：上海张江" />
+              <TextInput  value={form.location} onChange={e => setForm({ ...form, location: e.target.value })} placeholder="例如：上海张江" />
             </Field>
           </div>
         </Modal>
@@ -246,7 +247,7 @@ export default function AssetsModule() {
           )}
         >
           <Field label={actionTarget.type === 'transfer' ? '调拨原因' : '处置原因'}>
-            <input className="input" value={reason} onChange={e => setReason(e.target.value)} placeholder={actionTarget.type === 'transfer' ? '例如：部门调整' : '例如：设备老化报废'} />
+            <TextInput  value={reason} onChange={e => setReason(e.target.value)} placeholder={actionTarget.type === 'transfer' ? '例如：部门调整' : '例如：设备老化报废'} />
           </Field>
         </Modal>
       ) : null}

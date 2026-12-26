@@ -9,6 +9,7 @@ import { notifyError, notifySuccess } from '../utils/feedback'
 import DocumentOcrModal from '../components/DocumentOcrModal'
 import { matchByName } from '../utils/ocrMatch'
 import { formatMoney, normalizeCurrencyList } from '../utils/currency'
+import { NumberInput, SelectInput, TextInput } from '../components/ui/FormControls'
 
 const ACCOUNT_TYPE = {
   asset: { label: '资产', cls: 'badge-primary' },
@@ -437,11 +438,11 @@ export default function FinancePage() {
       {tab === 'vouchers' && (
         <>
           <div className="search-bar">
-            <select className="form-control" style={{ width: 150 }} value={vstatus} onChange={e => setParams({ vstatus: e.target.value, page: 1 })} aria-label="按凭证状态筛选">
+            <SelectInput  style={{ width: 150 }} value={vstatus} onChange={e => setParams({ vstatus: e.target.value, page: 1 })} aria-label="按凭证状态筛选">
               <option value="">全部状态</option>
               <option value="draft">草稿</option>
               <option value="posted">已过账</option>
-            </select>
+            </SelectInput>
             <div style={{ flex: 1 }} />
             <button className="btn btn-primary" onClick={() => openModal('voucher')}><i className="fa-solid fa-plus" />新增凭证</button>
           </div>
@@ -460,12 +461,12 @@ export default function FinancePage() {
       {(tab === 'sales' || tab === 'purchase') && (
         <>
           <div className="search-bar">
-            <select className="form-control" style={{ width: 150 }} value={istatus} onChange={e => setParams({ istatus: e.target.value, page: 1 })} aria-label="按发票状态筛选">
+            <SelectInput  style={{ width: 150 }} value={istatus} onChange={e => setParams({ istatus: e.target.value, page: 1 })} aria-label="按发票状态筛选">
               <option value="">全部状态</option>
               <option value="unpaid">未付款</option>
               <option value="partial">部分付款</option>
               <option value="paid">已付清</option>
-            </select>
+            </SelectInput>
             <div style={{ flex: 1 }} />
             <button className="btn btn-secondary" onClick={() => setOcrOpen(true)}>
               <i className="fa-solid fa-wand-magic-sparkles" /> AI 识别单据
@@ -510,13 +511,13 @@ export default function FinancePage() {
       >
         {modalError && <div role="alert" style={{ color: 'var(--danger)', marginBottom: 10 }}>{modalError}</div>}
         <div className="grid-2">
-          <div className="form-group"><label className="form-label">日期</label><input className="form-control" type="date" value={form.date || ''} onChange={e => setForm(f => ({ ...f, date: e.target.value }))} /></div>
+          <div className="form-group"><label className="form-label">日期</label><TextInput  type="date" value={form.date || ''} onChange={e => setForm(f => ({ ...f, date: e.target.value }))} /></div>
           <div className="form-group"><label className="form-label">凭证类型</label>
-            <select className="form-control" value={form.type || 'general'} onChange={e => setForm(f => ({ ...f, type: e.target.value }))}>
+            <SelectInput  value={form.type || 'general'} onChange={e => setForm(f => ({ ...f, type: e.target.value }))}>
               <option value="general">普通凭证</option><option value="payment">付款凭证</option><option value="receipt">收款凭证</option>
-            </select>
+            </SelectInput>
           </div>
-          <div className="form-group" style={{ gridColumn: '1/-1' }}><label className="form-label">摘要</label><input className="form-control" value={form.description || ''} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} /></div>
+          <div className="form-group" style={{ gridColumn: '1/-1' }}><label className="form-label">摘要</label><TextInput  value={form.description || ''} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} /></div>
         </div>
 
         <label className="form-label">凭证明细（借贷平衡）</label>
@@ -526,19 +527,19 @@ export default function FinancePage() {
             {voucherItems.map((item, i) => (
               <tr key={i}>
                 <td style={{ padding: '4px 4px' }}>
-                  <select className="form-control" value={item.account_id} onChange={e => { const ni = [...voucherItems]; ni[i] = { ...ni[i], account_id: e.target.value }; setVoucherItems(ni) }}>
+                  <SelectInput  value={item.account_id} onChange={e => { const ni = [...voucherItems]; ni[i] = { ...ni[i], account_id: e.target.value }; setVoucherItems(ni) }}>
                     <option value="">选择科目</option>
                     {accounts.map(a => <option key={a.id} value={a.id}>{a.code} {a.name}</option>)}
-                  </select>
+                  </SelectInput>
                 </td>
                 <td style={{ padding: '4px 4px' }}>
-                  <input className="form-control" placeholder="摘要" value={item.description} onChange={e => { const ni = [...voucherItems]; ni[i] = { ...ni[i], description: e.target.value }; setVoucherItems(ni) }} />
+                  <TextInput  placeholder="摘要" value={item.description} onChange={e => { const ni = [...voucherItems]; ni[i] = { ...ni[i], description: e.target.value }; setVoucherItems(ni) }} />
                 </td>
                 <td style={{ padding: '4px 4px' }}>
-                  <input className="form-control" type="number" placeholder="0.00" value={item.debit || ''} onChange={e => { const ni = [...voucherItems]; ni[i] = { ...ni[i], debit: Number(e.target.value), credit: 0 }; setVoucherItems(ni) }} />
+                  <NumberInput  type="number" placeholder="0.00" value={item.debit || ''} onChange={e => { const ni = [...voucherItems]; ni[i] = { ...ni[i], debit: Number(e.target.value), credit: 0 }; setVoucherItems(ni) }} />
                 </td>
                 <td style={{ padding: '4px 4px' }}>
-                  <input className="form-control" type="number" placeholder="0.00" value={item.credit || ''} onChange={e => { const ni = [...voucherItems]; ni[i] = { ...ni[i], credit: Number(e.target.value), debit: 0 }; setVoucherItems(ni) }} />
+                  <NumberInput  type="number" placeholder="0.00" value={item.credit || ''} onChange={e => { const ni = [...voucherItems]; ni[i] = { ...ni[i], credit: Number(e.target.value), debit: 0 }; setVoucherItems(ni) }} />
                 </td>
                 <td><button className="btn btn-danger btn-sm" onClick={() => setVoucherItems(items => items.filter((_, j) => j !== i))} aria-label="删除明细"><i className="fa-solid fa-xmark" /></button></td>
               </tr>
@@ -572,9 +573,8 @@ export default function FinancePage() {
         <div className="grid-2">
           <div className="form-group" style={{ gridColumn: '1/-1' }}>
             <label className="form-label" htmlFor="invoice-party">{invoiceType === 'sales' ? '关联客户' : '关联供应商'}</label>
-            <select
+            <SelectInput
               id="invoice-party"
-              className="form-control"
               aria-required="true"
               value={invoiceType === 'sales' ? (form.customer_id || '') : (form.supplier_id || '')}
               onChange={e => setForm(f => invoiceType === 'sales'
@@ -585,27 +585,27 @@ export default function FinancePage() {
               {(invoiceType === 'sales' ? customers : suppliers).map(p => (
                 <option key={p.id} value={p.id}>{p.name}</option>
               ))}
-            </select>
+            </SelectInput>
             {(invoiceType === 'sales' ? customers : suppliers).length === 0 && (
               <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 4 }}>
                 暂无可选{invoiceType === 'sales' ? '客户，请先在 CRM 模块新增客户' : '供应商，请先在供应链模块新增供应商'}
               </div>
             )}
           </div>
-          <div className="form-group"><label className="form-label" htmlFor="invoice-amount">发票金额 *</label><input id="invoice-amount" className="form-control" type="number" min="0" step="0.01" value={form.amount || ''} onChange={e => setForm(f => ({ ...f, amount: e.target.value }))} /></div>
+          <div className="form-group"><label className="form-label" htmlFor="invoice-amount">发票金额 *</label><NumberInput id="invoice-amount"  type="number" min="0" step="0.01" value={form.amount || ''} onChange={e => setForm(f => ({ ...f, amount: e.target.value }))} /></div>
           <div className="form-group"><label className="form-label" htmlFor="invoice-currency">币种</label>
-            <select id="invoice-currency" className="form-control" value={form.currency || 'CNY'} onChange={e => setForm(f => ({ ...f, currency: e.target.value }))}>
+            <SelectInput id="invoice-currency"  value={form.currency || 'CNY'} onChange={e => setForm(f => ({ ...f, currency: e.target.value }))}>
               {(currencies.length > 0 ? currencies : [{ code: 'CNY', name: '人民币' }]).map(c => (
                 <option key={c.code} value={c.code}>{c.code} · {c.name}</option>
               ))}
-            </select>
+            </SelectInput>
           </div>
           <div className="form-group"><label className="form-label" htmlFor="invoice-tax-rate">税率</label>
-            <select id="invoice-tax-rate" className="form-control" value={form.tax_rate ?? 0.13} onChange={e => setForm(f => ({ ...f, tax_rate: Number(e.target.value) }))}>
+            <SelectInput id="invoice-tax-rate"  value={form.tax_rate ?? 0.13} onChange={e => setForm(f => ({ ...f, tax_rate: Number(e.target.value) }))}>
               <option value={0.13}>13%</option><option value={0.09}>9%</option><option value={0.06}>6%</option><option value={0.03}>3%</option><option value={0}>0%</option>
-            </select>
+            </SelectInput>
           </div>
-          <div className="form-group"><label className="form-label" htmlFor="invoice-due-date">到期日</label><input id="invoice-due-date" className="form-control" type="date" value={form.due_date || ''} onChange={e => setForm(f => ({ ...f, due_date: e.target.value }))} /></div>
+          <div className="form-group"><label className="form-label" htmlFor="invoice-due-date">到期日</label><TextInput id="invoice-due-date"  type="date" value={form.due_date || ''} onChange={e => setForm(f => ({ ...f, due_date: e.target.value }))} /></div>
         </div>
         {Number(form.amount) > 0 && (() => {
           const cur = form.currency || 'CNY'
@@ -654,7 +654,7 @@ export default function FinancePage() {
             </div>
             <div className="form-group">
               <label className="form-label" htmlFor="pay-amount">本次付款金额（留空表示全部付清）</label>
-              <input id="pay-amount" className="form-control" type="number" min="0" step="0.01" value={payAmount} onChange={e => setPayAmount(e.target.value)} placeholder="留空 = 全部付清" />
+              <NumberInput id="pay-amount"  type="number" min="0" step="0.01" value={payAmount} onChange={e => setPayAmount(e.target.value)} placeholder="留空 = 全部付清" />
             </div>
           </>
         )}

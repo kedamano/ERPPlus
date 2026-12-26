@@ -3,6 +3,7 @@ import api from '../../utils/api'
 import Modal from '../../components/ui/Modal'
 import { notifyError, notifySuccess } from '../../utils/feedback'
 import { Kpi, Section, Badge, Money, useLoad, ErrorBox, Table, SubTabs, Field } from './shared'
+import { NumberInput, SelectInput, TextInput } from '../../components/ui/FormControls'
 
 const currentPeriod = () => {
   const d = new Date()
@@ -77,7 +78,7 @@ export default function InventoryAccountingModule() {
 
       <div className="fs-toolbar">
         <Field label="核算期间">
-          <input className="input" type="month" value={period} onChange={e => setPeriod(e.target.value)} />
+          <TextInput  type="month" value={period} onChange={e => setPeriod(e.target.value)} />
         </Field>
         <button type="button" className="btn btn-primary" onClick={() => setQueryPeriod(period)}><i className="fa-solid fa-magnifying-glass" /> 查询</button>
         <button type="button" className="btn btn-secondary" onClick={calculate}><i className="fa-solid fa-calculator" /> 计算本期成本</button>
@@ -181,20 +182,20 @@ export default function InventoryAccountingModule() {
           )}
         >
           <Field label="产品 *">
-            <select className="input" value={form.product_id} onChange={e => setForm({ ...form, product_id: e.target.value })}>
+            <SelectInput  value={form.product_id} onChange={e => setForm({ ...form, product_id: e.target.value })}>
               <option value="">请选择产品</option>
               {productList.map(p => <option key={p.id} value={p.id}>{p.code} · {p.name}</option>)}
-            </select>
+            </SelectInput>
           </Field>
-          <Field label="期间"><input className="input" type="month" value={form.period} onChange={e => setForm({ ...form, period: e.target.value })} /></Field>
+          <Field label="期间"><TextInput  type="month" value={form.period} onChange={e => setForm({ ...form, period: e.target.value })} /></Field>
           <Field label="调整类型">
-            <select className="input" value={form.type} onChange={e => setForm({ ...form, type: e.target.value })}>
+            <SelectInput  value={form.type} onChange={e => setForm({ ...form, type: e.target.value })}>
               <option value="adjust">成本调整</option>
               <option value="impairment">跌价准备</option>
-            </select>
+            </SelectInput>
           </Field>
-          <Field label="调整金额 *"><input className="input" type="number" value={form.amount} onChange={e => setForm({ ...form, amount: e.target.value })} placeholder="0.00" /></Field>
-          <Field label="调整原因"><input className="input" value={form.reason} onChange={e => setForm({ ...form, reason: e.target.value })} /></Field>
+          <Field label="调整金额 *"><NumberInput  type="number" value={form.amount} onChange={e => setForm({ ...form, amount: e.target.value })} placeholder="0.00" /></Field>
+          <Field label="调整原因"><TextInput  value={form.reason} onChange={e => setForm({ ...form, reason: e.target.value })} /></Field>
         </Modal>
       ) : null}
     </div>

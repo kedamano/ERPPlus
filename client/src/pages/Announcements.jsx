@@ -4,6 +4,7 @@ import api from '../utils/api'
 import Modal from '../components/ui/Modal'
 import { notifyError, notifySuccess } from '../utils/feedback'
 import './SharedPages.css'
+import { SelectInput, TextArea, TextInput } from '../components/ui/FormControls'
 
 const TYPE_LABELS = { notice: '通知', news: '新闻', alert: '紧急', maintenance: '维护' }
 const PRIORITY_LABELS = { low: '低', normal: '普通', high: '高', urgent: '紧急' }
@@ -97,37 +98,37 @@ export default function Announcements() {
         <form id="announcement-form" onSubmit={handleSubmit}>
           <div className="form-group">
             <label className="form-label" htmlFor="ann-title">标题</label>
-            <input id="ann-title" className="form-control" value={form.title} onChange={e => setForm(f => ({ ...f, title: e.target.value }))} required />
+            <TextInput id="ann-title"  value={form.title} onChange={e => setForm(f => ({ ...f, title: e.target.value }))} required />
           </div>
           <div className="form-group">
             <label className="form-label" htmlFor="ann-content">内容</label>
-            <textarea id="ann-content" className="form-control" rows={5} value={form.content} onChange={e => setForm(f => ({ ...f, content: e.target.value }))} />
+            <TextArea id="ann-content"  rows={5} value={form.content} onChange={e => setForm(f => ({ ...f, content: e.target.value }))} />
           </div>
           <div className="form-row" style={{ gridTemplateColumns: '1fr 1fr 1fr' }}>
             <div className="form-group">
               <label className="form-label" htmlFor="ann-type">类型</label>
-              <select id="ann-type" className="form-control" value={form.type} onChange={e => setForm(f => ({ ...f, type: e.target.value }))}>
+              <SelectInput id="ann-type"  value={form.type} onChange={e => setForm(f => ({ ...f, type: e.target.value }))}>
                 <option value="notice">通知</option>
                 <option value="news">新闻</option>
                 <option value="alert">紧急</option>
                 <option value="maintenance">维护</option>
-              </select>
+              </SelectInput>
             </div>
             <div className="form-group">
               <label className="form-label" htmlFor="ann-priority">优先级</label>
-              <select id="ann-priority" className="form-control" value={form.priority} onChange={e => setForm(f => ({ ...f, priority: e.target.value }))}>
+              <SelectInput id="ann-priority"  value={form.priority} onChange={e => setForm(f => ({ ...f, priority: e.target.value }))}>
                 <option value="low">低</option>
                 <option value="normal">普通</option>
                 <option value="high">高</option>
                 <option value="urgent">紧急</option>
-              </select>
+              </SelectInput>
             </div>
             <div className="form-group">
               <label className="form-label" htmlFor="ann-status">状态</label>
-              <select id="ann-status" className="form-control" value={form.status} onChange={e => setForm(f => ({ ...f, status: e.target.value }))}>
+              <SelectInput id="ann-status"  value={form.status} onChange={e => setForm(f => ({ ...f, status: e.target.value }))}>
                 <option value="published">立即发布</option>
                 <option value="draft">草稿</option>
-              </select>
+              </SelectInput>
             </div>
           </div>
         </form>

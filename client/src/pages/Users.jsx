@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import api from '../utils/api'
 import Pagination from '../components/Pagination'
+import { SearchInput, SelectInput, TextInput } from '../components/ui/FormControls'
 
 function safeParse(value, fallback) {
   if (value === null || value === undefined || value === '') return fallback
@@ -187,7 +188,7 @@ export default function UsersPage() {
       {tab === 'users' && (
         <>
           <div className="search-bar">
-            <input className="form-control search-input" placeholder="搜索用户..." value={search} onChange={handleSearch} />
+            <SearchInput className="search-input" placeholder="搜索用户..." value={search} onChange={handleSearch} />
             <button className="btn btn-primary" onClick={() => openModal('user')}><i className="fa-solid fa-user-plus"/>新增用户</button>
           </div>
           {loading ? <div className="loading"><div className="spinner" /></div> : (
@@ -327,32 +328,32 @@ export default function UsersPage() {
             <div className="modal-header"><h2>{form.id ? '编辑用户' : '新增用户'}</h2><button className="modal-close" onClick={closeModal}><i className="fa-solid fa-xmark"/></button></div>
             <div className="modal-body">
               <div className="grid-2">
-                <div className="form-group"><label className="form-label">用户名 *</label><input className="form-control" value={form.username || ''} onChange={e => setForm(f => ({ ...f, username: e.target.value }))} disabled={!!form.id} /></div>
-                <div className="form-group"><label className="form-label">姓名 *</label><input className="form-control" value={form.full_name || ''} onChange={e => setForm(f => ({ ...f, full_name: e.target.value }))} /></div>
-                <div className="form-group"><label className="form-label">邮箱 *</label><input className="form-control" type="email" value={form.email || ''} onChange={e => setForm(f => ({ ...f, email: e.target.value }))} /></div>
-                <div className="form-group"><label className="form-label">手机</label><input className="form-control" value={form.phone || ''} onChange={e => setForm(f => ({ ...f, phone: e.target.value }))} /></div>
+                <div className="form-group"><label className="form-label">用户名 *</label><TextInput  value={form.username || ''} onChange={e => setForm(f => ({ ...f, username: e.target.value }))} disabled={!!form.id} /></div>
+                <div className="form-group"><label className="form-label">姓名 *</label><TextInput  value={form.full_name || ''} onChange={e => setForm(f => ({ ...f, full_name: e.target.value }))} /></div>
+                <div className="form-group"><label className="form-label">邮箱 *</label><TextInput  type="email" value={form.email || ''} onChange={e => setForm(f => ({ ...f, email: e.target.value }))} /></div>
+                <div className="form-group"><label className="form-label">手机</label><TextInput  value={form.phone || ''} onChange={e => setForm(f => ({ ...f, phone: e.target.value }))} /></div>
                 <div className="form-group"><label className="form-label">部门</label>
-                  <select className="form-control" value={form.department_id || ''} onChange={e => setForm(f => ({ ...f, department_id: e.target.value }))}>
+                  <SelectInput  value={form.department_id || ''} onChange={e => setForm(f => ({ ...f, department_id: e.target.value }))}>
                     <option value="">请选择</option>
                     {depts.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
-                  </select>
+                  </SelectInput>
                 </div>
                 <div className="form-group"><label className="form-label">角色</label>
-                  <select className="form-control" value={form.role_id || ''} onChange={e => setForm(f => ({ ...f, role_id: e.target.value }))}>
+                  <SelectInput  value={form.role_id || ''} onChange={e => setForm(f => ({ ...f, role_id: e.target.value }))}>
                     <option value="">请选择</option>
                     {roles.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}
-                  </select>
+                  </SelectInput>
                 </div>
                 {!form.id && (
                   <div className="form-group" style={{ gridColumn: '1/-1' }}>
                     <label className="form-label">初始密码</label>
-                    <input className="form-control" type="password" placeholder="默认：Admin@123" value={form.password || ''} onChange={e => setForm(f => ({ ...f, password: e.target.value }))} />
+                    <TextInput  type="password" placeholder="默认：Admin@123" value={form.password || ''} onChange={e => setForm(f => ({ ...f, password: e.target.value }))} />
                   </div>
                 )}
                 <div className="form-group"><label className="form-label">状态</label>
-                  <select className="form-control" value={form.status || 'active'} onChange={e => setForm(f => ({ ...f, status: e.target.value }))}>
+                  <SelectInput  value={form.status || 'active'} onChange={e => setForm(f => ({ ...f, status: e.target.value }))}>
                     <option value="active">启用</option><option value="inactive">禁用</option>
-                  </select>
+                  </SelectInput>
                 </div>
               </div>
             </div>
@@ -412,18 +413,18 @@ export default function UsersPage() {
               <div className="grid-2">
                 <div className="form-group">
                   <label className="form-label" htmlFor="role-name">角色名称 *</label>
-                  <input id="role-name" className="form-control" value={roleForm.name} onChange={e => setRoleForm(f => ({ ...f, name: e.target.value }))} />
+                  <TextInput id="role-name"  value={roleForm.name} onChange={e => setRoleForm(f => ({ ...f, name: e.target.value }))} />
                 </div>
                 <div className="form-group">
                   <label className="form-label" htmlFor="role-scope">数据范围</label>
-                  <select id="role-scope" className="form-control" value={roleForm.data_scope} onChange={e => setRoleForm(f => ({ ...f, data_scope: e.target.value }))}>
+                  <SelectInput id="role-scope"  value={roleForm.data_scope} onChange={e => setRoleForm(f => ({ ...f, data_scope: e.target.value }))}>
                     {SCOPE_OPTIONS.map(s => <option key={s.key} value={s.key}>{s.label}</option>)}
-                  </select>
+                  </SelectInput>
                 </div>
               </div>
               <div className="form-group">
                 <label className="form-label" htmlFor="role-desc">描述</label>
-                <input id="role-desc" className="form-control" value={roleForm.description} onChange={e => setRoleForm(f => ({ ...f, description: e.target.value }))} />
+                <TextInput id="role-desc"  value={roleForm.description} onChange={e => setRoleForm(f => ({ ...f, description: e.target.value }))} />
               </div>
 
               <div className="form-group" data-testid="role-perms">

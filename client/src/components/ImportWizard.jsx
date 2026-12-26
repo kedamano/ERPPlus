@@ -1,5 +1,6 @@
-import { useState, useRef } from 'react'
+import { useState } from 'react'
 import api from '../utils/api'
+import { AttachmentPanel } from './ui/FormControls'
 
 /**
  * 批量导入向导（弹窗）
@@ -21,7 +22,6 @@ export default function ImportWizard({ entity, label, onClose, onDone }) {
   const [result, setResult] = useState(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
-  const fileRef = useRef(null)
 
   const downloadTemplate = async (format) => {
     setError('')
@@ -88,7 +88,7 @@ export default function ImportWizard({ entity, label, onClose, onDone }) {
 
   return (
     <div className="modal-overlay" onClick={(e) => { if (e.target === e.currentTarget && !loading) onClose() }}>
-      <div className="modal" style={{ maxWidth: 980, width: '94%' }} onClick={e => e.stopPropagation()}>
+      <div className="modal" role="dialog" aria-modal="true" aria-label={`批量导入${label}`} style={{ maxWidth: 980, width: '94%' }} onClick={e => e.stopPropagation()}>
         <div className="modal-header">
           <h2><i className="fa-solid fa-file-import" style={{ marginRight: 8, color: 'var(--primary)' }} />批量导入{label}</h2>
           <button className="modal-close" onClick={onClose} disabled={loading} aria-label="关闭">×</button>
@@ -132,22 +132,18 @@ export default function ImportWizard({ entity, label, onClose, onDone }) {
                 </div>
               </div>
 
-              <div className="form-group">
-                <label className="form-label">选择文件（.xlsx / .xls / .csv，单次最多 5000 行）</label>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 6 }}>
-                  <input
-                    ref={fileRef}
-                    type="file"
-                    accept=".xlsx,.xls,.csv"
-                    onChange={e => pickFile(e.target.files?.[0])}
-                    style={{ display: 'none' }}
-                  />
-                  <button className="btn btn-secondary" onClick={() => fileRef.current?.click()}>选择文件</button>
-                  <span style={{ fontSize: 13, color: file ? 'var(--text)' : 'var(--text-muted)' }}>
-                    {file ? file.name : '尚未选择文件'}
-                  </span>
-                </div>
-              </div>
+              <AttachmentPanel
+                value={file ? [{ id: file.name, name: file.name, size: file.size, type: file.type }] : []}
+                onChange={next => { if (!next.length) pickFile(null) }}
+                onFilesSelected={files => pickFile(files[0])}
+                accept=".xlsx,.xls,.csv"
+                multiple={false}
+                maxFiles={1}
+                maxSizeMB={50}
+                title="导入文件"
+                hint="支持 .xlsx / .xls / .csv，单次最多 5000 行"
+                emptyText="点击或拖拽上传 Excel / CSV 文件"
+              />
             </>
           )}
 

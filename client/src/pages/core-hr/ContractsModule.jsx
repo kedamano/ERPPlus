@@ -3,6 +3,7 @@ import api from '../../utils/api'
 import { notifyError, notifySuccess } from '../../utils/feedback'
 import { Kpi, Section, useLoad, ErrorBox, Table, Field, Loading, SubTabs, Badge } from '../finance-suite/shared'
 import { Modal, FormGrid, StatusBadge, CONTRACT_TYPES, CONTRACT_STATUS, useEmployees } from './shared'
+import { MasterDataSelect, SearchInput, SelectInput, TextArea, TextInput } from '../../components/ui/FormControls'
 
 const EMPTY_CONTRACT = { employee_id: '', contract_type: 'employee_labor', template_id: '', start_date: '', end_date: '', notes: '' }
 const EMPTY_TEMPLATE = { code: '', name: '', contract_type: 'employee_labor', content: '', status: 'active' }
@@ -153,18 +154,18 @@ export default function ContractsModule() {
             actions={<button type="button" className="btn btn-primary btn-sm" onClick={openCreate}><i className="fa-solid fa-plus" /> 新增合同</button>}
           >
             <div className="fs-toolbar">
-              <Field label="关键字"><input className="input" placeholder="姓名 / 工号 / 合同编号" value={keyword} onChange={e => setKeyword(e.target.value)} /></Field>
+              <Field label="关键字"><SearchInput placeholder="姓名 / 工号 / 合同编号" value={keyword} onChange={e => setKeyword(e.target.value)} /></Field>
               <Field label="合同类型">
-                <select className="input" value={typeFilter} onChange={e => setTypeFilter(e.target.value)}>
+                <SelectInput  value={typeFilter} onChange={e => setTypeFilter(e.target.value)}>
                   <option value="">全部类型</option>
                   {Object.entries(CONTRACT_TYPES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-                </select>
+                </SelectInput>
               </Field>
               <Field label="状态">
-                <select className="input" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
+                <SelectInput  value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
                   <option value="">全部状态</option>
                   {Object.entries(CONTRACT_STATUS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
-                </select>
+                </SelectInput>
               </Field>
             </div>
             <Table
@@ -233,26 +234,29 @@ export default function ContractsModule() {
           <FormGrid>
             {!editing ? (
               <Field label="员工 *">
-                <select className="input" value={form.employee_id} onChange={e => setForm({ ...form, employee_id: e.target.value })}>
-                  <option value="">请选择员工</option>
-                  {employees.map(e => <option key={e.id} value={e.id}>{e.full_name}（{e.employee_no}）</option>)}
-                </select>
+                <MasterDataSelect
+                  value={form.employee_id}
+                  onChange={value => setForm({ ...form, employee_id: value })}
+                  options={employees.map(e => ({ value: e.id, label: e.full_name, code: e.employee_no, description: [e.position, e.dept_name].filter(Boolean).join(' · ') }))}
+                  placeholder="请选择员工"
+                  searchPlaceholder="搜索姓名 / 工号 / 岗位"
+                />
               </Field>
             ) : null}
             <Field label="合同类型">
-              <select className="input" value={form.contract_type} onChange={e => setForm({ ...form, contract_type: e.target.value })}>
+              <SelectInput  value={form.contract_type} onChange={e => setForm({ ...form, contract_type: e.target.value })}>
                 {Object.entries(CONTRACT_TYPES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-              </select>
+              </SelectInput>
             </Field>
             <Field label="合同模板">
-              <select className="input" value={form.template_id} onChange={e => setForm({ ...form, template_id: e.target.value })}>
+              <SelectInput  value={form.template_id} onChange={e => setForm({ ...form, template_id: e.target.value })}>
                 <option value="">不使用模板</option>
                 {tplList.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
-              </select>
+              </SelectInput>
             </Field>
-            <Field label="开始日期"><input type="date" className="input" value={form.start_date} onChange={e => setForm({ ...form, start_date: e.target.value })} /></Field>
-            <Field label="结束日期"><input type="date" className="input" value={form.end_date} onChange={e => setForm({ ...form, end_date: e.target.value })} /></Field>
-            <Field label="备注"><input className="input" value={form.notes} onChange={e => setForm({ ...form, notes: e.target.value })} /></Field>
+            <Field label="开始日期"><TextInput type="date"  value={form.start_date} onChange={e => setForm({ ...form, start_date: e.target.value })} /></Field>
+            <Field label="结束日期"><TextInput type="date"  value={form.end_date} onChange={e => setForm({ ...form, end_date: e.target.value })} /></Field>
+            <Field label="备注"><TextInput  value={form.notes} onChange={e => setForm({ ...form, notes: e.target.value })} /></Field>
           </FormGrid>
         </Modal>
       ) : null}
@@ -266,21 +270,21 @@ export default function ContractsModule() {
           <p className="fs-muted">合同：{action.row.contract_no} · {action.row.employee_name}</p>
           {action.type === 'change' ? (
             <FormGrid>
-              <Field label="变更后结束日期"><input type="date" className="input" value={actionForm.end_date || ''} onChange={e => setActionForm({ ...actionForm, end_date: e.target.value })} /></Field>
-              <Field label="变更说明"><input className="input" value={actionForm.notes || ''} onChange={e => setActionForm({ ...actionForm, notes: e.target.value })} /></Field>
+              <Field label="变更后结束日期"><TextInput type="date"  value={actionForm.end_date || ''} onChange={e => setActionForm({ ...actionForm, end_date: e.target.value })} /></Field>
+              <Field label="变更说明"><TextInput  value={actionForm.notes || ''} onChange={e => setActionForm({ ...actionForm, notes: e.target.value })} /></Field>
             </FormGrid>
           ) : null}
           {action.type === 'renew' ? (
             <FormGrid>
-              <Field label="续签开始日期"><input type="date" className="input" value={actionForm.start_date || ''} onChange={e => setActionForm({ ...actionForm, start_date: e.target.value })} /></Field>
-              <Field label="续签结束日期 *"><input type="date" className="input" value={actionForm.end_date || ''} onChange={e => setActionForm({ ...actionForm, end_date: e.target.value })} /></Field>
-              <Field label="备注"><input className="input" value={actionForm.notes || ''} onChange={e => setActionForm({ ...actionForm, notes: e.target.value })} /></Field>
+              <Field label="续签开始日期"><TextInput type="date"  value={actionForm.start_date || ''} onChange={e => setActionForm({ ...actionForm, start_date: e.target.value })} /></Field>
+              <Field label="续签结束日期 *"><TextInput type="date"  value={actionForm.end_date || ''} onChange={e => setActionForm({ ...actionForm, end_date: e.target.value })} /></Field>
+              <Field label="备注"><TextInput  value={actionForm.notes || ''} onChange={e => setActionForm({ ...actionForm, notes: e.target.value })} /></Field>
             </FormGrid>
           ) : null}
           {action.type === 'terminate' ? (
             <FormGrid>
-              <Field label="终止日期"><input type="date" className="input" value={actionForm.end_date || ''} onChange={e => setActionForm({ ...actionForm, end_date: e.target.value })} /></Field>
-              <Field label="终止说明"><input className="input" value={actionForm.notes || ''} onChange={e => setActionForm({ ...actionForm, notes: e.target.value })} /></Field>
+              <Field label="终止日期"><TextInput type="date"  value={actionForm.end_date || ''} onChange={e => setActionForm({ ...actionForm, end_date: e.target.value })} /></Field>
+              <Field label="终止说明"><TextInput  value={actionForm.notes || ''} onChange={e => setActionForm({ ...actionForm, notes: e.target.value })} /></Field>
             </FormGrid>
           ) : null}
           {['sign', 'esign'].includes(action.type) ? <p>确认执行「{action.type === 'sign' ? '合同签署' : '电子签署'}」？</p> : null}
@@ -294,21 +298,21 @@ export default function ContractsModule() {
           footer={<><button type="button" className="btn btn-secondary" onClick={() => setTplOpen(false)}>取消</button><button type="button" className="btn btn-primary" disabled={saving} onClick={saveTpl}>保存</button></>}
         >
           <FormGrid>
-            <Field label="模板编码 *"><input className="input" value={tplForm.code} disabled={!!tplEditing} onChange={e => setTplForm({ ...tplForm, code: e.target.value })} /></Field>
-            <Field label="模板名称 *"><input className="input" value={tplForm.name} onChange={e => setTplForm({ ...tplForm, name: e.target.value })} /></Field>
+            <Field label="模板编码 *"><TextInput  value={tplForm.code} disabled={!!tplEditing} onChange={e => setTplForm({ ...tplForm, code: e.target.value })} /></Field>
+            <Field label="模板名称 *"><TextInput  value={tplForm.name} onChange={e => setTplForm({ ...tplForm, name: e.target.value })} /></Field>
             <Field label="合同类型">
-              <select className="input" value={tplForm.contract_type} onChange={e => setTplForm({ ...tplForm, contract_type: e.target.value })}>
+              <SelectInput  value={tplForm.contract_type} onChange={e => setTplForm({ ...tplForm, contract_type: e.target.value })}>
                 {Object.entries(CONTRACT_TYPES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-              </select>
+              </SelectInput>
             </Field>
             <Field label="状态">
-              <select className="input" value={tplForm.status} onChange={e => setTplForm({ ...tplForm, status: e.target.value })}>
+              <SelectInput  value={tplForm.status} onChange={e => setTplForm({ ...tplForm, status: e.target.value })}>
                 <option value="active">启用</option>
                 <option value="inactive">停用</option>
-              </select>
+              </SelectInput>
             </Field>
           </FormGrid>
-          <Field label="模板内容"><textarea className="input" rows={5} value={tplForm.content} onChange={e => setTplForm({ ...tplForm, content: e.target.value })} /></Field>
+          <Field label="模板内容"><TextArea  rows={5} value={tplForm.content} onChange={e => setTplForm({ ...tplForm, content: e.target.value })} /></Field>
         </Modal>
       ) : null}
     </div>

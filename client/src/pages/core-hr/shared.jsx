@@ -188,7 +188,7 @@ export function Modal({ title, onClose, children, footer, width = 720 }) {
 }
 
 export function FormGrid({ children }) {
-  return <div className="fs-form-grid chr-form-grid">{children}</div>
+  return <div className="ui-form-grid fs-form-grid chr-form-grid">{children}</div>
 }
 
 export function ProgressBar({ value, max = 100, tone = '' }) {

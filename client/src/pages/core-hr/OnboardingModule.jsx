@@ -3,6 +3,7 @@ import api from '../../utils/api'
 import { notifyError, notifySuccess } from '../../utils/feedback'
 import { Kpi, Section, useLoad, ErrorBox, Table, Field, Loading } from '../finance-suite/shared'
 import { Modal, FormGrid, StatusBadge, ONBOARDING_STATUS, INFO_STATUS, useDepartments, formatDateTime } from './shared'
+import { MasterDataSelect, NumberInput, SearchInput, SelectInput, TextInput } from '../../components/ui/FormControls'
 
 const EMPTY_FORM = { name: '', phone: '', email: '', department_id: '', position: '', planned_hire_date: '', notes: '' }
 
@@ -117,13 +118,13 @@ export default function OnboardingModule() {
       >
         <div className="fs-toolbar">
           <Field label="关键字">
-            <input className="input" placeholder="姓名 / 手机 / 邮箱 / 岗位" value={keyword} onChange={e => setKeyword(e.target.value)} />
+            <SearchInput placeholder="姓名 / 手机 / 邮箱 / 岗位" value={keyword} onChange={e => setKeyword(e.target.value)} />
           </Field>
           <Field label="状态">
-            <select className="input" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
+            <SelectInput  value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
               <option value="">全部状态</option>
               {Object.entries(ONBOARDING_STATUS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
-            </select>
+            </SelectInput>
           </Field>
         </div>
         <Table
@@ -161,18 +162,21 @@ export default function OnboardingModule() {
           footer={<><button type="button" className="btn btn-secondary" onClick={() => setCreateOpen(false)}>取消</button><button type="button" className="btn btn-primary" disabled={saving} onClick={submitCreate}>保存</button></>}
         >
           <FormGrid>
-            <Field label="姓名 *"><input className="input" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} /></Field>
-            <Field label="手机"><input className="input" value={form.phone} onChange={e => setForm({ ...form, phone: e.target.value })} /></Field>
-            <Field label="邮箱"><input className="input" value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} /></Field>
+            <Field label="姓名 *"><TextInput  value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} /></Field>
+            <Field label="手机"><TextInput  value={form.phone} onChange={e => setForm({ ...form, phone: e.target.value })} /></Field>
+            <Field label="邮箱"><TextInput  value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} /></Field>
             <Field label="部门">
-              <select className="input" value={form.department_id} onChange={e => setForm({ ...form, department_id: e.target.value })}>
-                <option value="">请选择部门</option>
-                {departments.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
-              </select>
+              <MasterDataSelect
+                value={form.department_id}
+                onChange={value => setForm({ ...form, department_id: value })}
+                options={departments.map(d => ({ value: d.id, label: d.name, code: d.code || '' }))}
+                placeholder="请选择部门"
+                searchPlaceholder="搜索部门名称"
+              />
             </Field>
-            <Field label="岗位"><input className="input" value={form.position} onChange={e => setForm({ ...form, position: e.target.value })} /></Field>
-            <Field label="预计入职日期"><input type="date" className="input" value={form.planned_hire_date} onChange={e => setForm({ ...form, planned_hire_date: e.target.value })} /></Field>
-            <Field label="备注"><input className="input" value={form.notes} onChange={e => setForm({ ...form, notes: e.target.value })} /></Field>
+            <Field label="岗位"><TextInput  value={form.position} onChange={e => setForm({ ...form, position: e.target.value })} /></Field>
+            <Field label="预计入职日期"><TextInput type="date"  value={form.planned_hire_date} onChange={e => setForm({ ...form, planned_hire_date: e.target.value })} /></Field>
+            <Field label="备注"><TextInput  value={form.notes} onChange={e => setForm({ ...form, notes: e.target.value })} /></Field>
           </FormGrid>
         </Modal>
       ) : null}
@@ -186,36 +190,36 @@ export default function OnboardingModule() {
           <p className="fs-muted">入职人员：{action.row.name} · {action.row.position || '-'}</p>
           {action.type === 'appointment' ? (
             <FormGrid>
-              <Field label="预约日期"><input type="date" className="input" value={actionForm.appointment_date || ''} onChange={e => setActionForm({ ...actionForm, appointment_date: e.target.value })} /></Field>
-              <Field label="预约时间"><input className="input" value={actionForm.appointment_time || ''} onChange={e => setActionForm({ ...actionForm, appointment_time: e.target.value })} /></Field>
-              <Field label="预约地点"><input className="input" value={actionForm.appointment_location || ''} onChange={e => setActionForm({ ...actionForm, appointment_location: e.target.value })} /></Field>
+              <Field label="预约日期"><TextInput type="date"  value={actionForm.appointment_date || ''} onChange={e => setActionForm({ ...actionForm, appointment_date: e.target.value })} /></Field>
+              <Field label="预约时间"><TextInput  value={actionForm.appointment_time || ''} onChange={e => setActionForm({ ...actionForm, appointment_time: e.target.value })} /></Field>
+              <Field label="预约地点"><TextInput  value={actionForm.appointment_location || ''} onChange={e => setActionForm({ ...actionForm, appointment_location: e.target.value })} /></Field>
             </FormGrid>
           ) : null}
           {action.type === 'collect' ? (
             <FormGrid>
-              <Field label="性别"><select className="input" value={actionForm.gender || ''} onChange={e => setActionForm({ ...actionForm, gender: e.target.value })}><option value="">请选择</option><option value="男">男</option><option value="女">女</option></select></Field>
-              <Field label="身份证号"><input className="input" value={actionForm.id_card || ''} onChange={e => setActionForm({ ...actionForm, id_card: e.target.value })} /></Field>
-              <Field label="学历"><input className="input" value={actionForm.education || ''} onChange={e => setActionForm({ ...actionForm, education: e.target.value })} /></Field>
-              <Field label="薪资"><input type="number" className="input" value={actionForm.salary || ''} onChange={e => setActionForm({ ...actionForm, salary: e.target.value })} /></Field>
-              <Field label="紧急联系人"><input className="input" value={actionForm.emergency_contact || ''} onChange={e => setActionForm({ ...actionForm, emergency_contact: e.target.value })} /></Field>
+              <Field label="性别"><SelectInput  value={actionForm.gender || ''} onChange={e => setActionForm({ ...actionForm, gender: e.target.value })}><option value="">请选择</option><option value="男">男</option><option value="女">女</option></SelectInput></Field>
+              <Field label="身份证号"><TextInput  value={actionForm.id_card || ''} onChange={e => setActionForm({ ...actionForm, id_card: e.target.value })} /></Field>
+              <Field label="学历"><TextInput  value={actionForm.education || ''} onChange={e => setActionForm({ ...actionForm, education: e.target.value })} /></Field>
+              <Field label="薪资"><NumberInput type="number"  value={actionForm.salary || ''} onChange={e => setActionForm({ ...actionForm, salary: e.target.value })} /></Field>
+              <Field label="紧急联系人"><TextInput  value={actionForm.emergency_contact || ''} onChange={e => setActionForm({ ...actionForm, emergency_contact: e.target.value })} /></Field>
             </FormGrid>
           ) : null}
           {action.type === 'review' ? (
             <FormGrid>
               <Field label="审核结果">
-                <select className="input" value={actionForm.decision || 'approve'} onChange={e => setActionForm({ ...actionForm, decision: e.target.value })}>
+                <SelectInput  value={actionForm.decision || 'approve'} onChange={e => setActionForm({ ...actionForm, decision: e.target.value })}>
                   <option value="approve">审核通过</option>
                   <option value="reject">退回补充</option>
-                </select>
+                </SelectInput>
               </Field>
-              <Field label="审核意见"><input className="input" value={actionForm.notes || ''} onChange={e => setActionForm({ ...actionForm, notes: e.target.value })} /></Field>
+              <Field label="审核意见"><TextInput  value={actionForm.notes || ''} onChange={e => setActionForm({ ...actionForm, notes: e.target.value })} /></Field>
             </FormGrid>
           ) : null}
           {action.type === 'complete' ? (
             <FormGrid>
-              <Field label="工号（可选）"><input className="input" value={actionForm.employee_no || ''} onChange={e => setActionForm({ ...actionForm, employee_no: e.target.value })} /></Field>
-              <Field label="入职日期"><input type="date" className="input" value={actionForm.hire_date || ''} onChange={e => setActionForm({ ...actionForm, hire_date: e.target.value })} /></Field>
-              <Field label="试用期结束日期"><input type="date" className="input" value={actionForm.probation_end_date || ''} onChange={e => setActionForm({ ...actionForm, probation_end_date: e.target.value })} /></Field>
+              <Field label="工号（可选）"><TextInput  value={actionForm.employee_no || ''} onChange={e => setActionForm({ ...actionForm, employee_no: e.target.value })} /></Field>
+              <Field label="入职日期"><TextInput type="date"  value={actionForm.hire_date || ''} onChange={e => setActionForm({ ...actionForm, hire_date: e.target.value })} /></Field>
+              <Field label="试用期结束日期"><TextInput type="date"  value={actionForm.probation_end_date || ''} onChange={e => setActionForm({ ...actionForm, probation_end_date: e.target.value })} /></Field>
             </FormGrid>
           ) : null}
           {['report', 'guide'].includes(action.type) ? <p>确认执行「{action.type === 'report' ? '部门报到' : '推送入职指引'}」？</p> : null}

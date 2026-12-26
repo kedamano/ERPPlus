@@ -3,6 +3,7 @@ import api from '../../utils/api'
 import Modal from '../../components/ui/Modal'
 import { notifyError, notifySuccess } from '../../utils/feedback'
 import { Kpi, Section, Badge, Money, useLoad, ErrorBox, Table, SubTabs, Field } from './shared'
+import { SelectInput, TextInput } from '../../components/ui/FormControls'
 
 const STATUS = {
   open: { label: '未结账', tone: 'warning' },
@@ -199,18 +200,18 @@ export default function GlModule() {
           )}
         >
           <Field label="模板名称 *">
-            <input className="input" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="例如：收到客户货款" />
+            <TextInput  value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="例如：收到客户货款" />
           </Field>
           <Field label="模板类型">
-            <select className="input" value={form.type} onChange={e => setForm({ ...form, type: e.target.value })}>
+            <SelectInput  value={form.type} onChange={e => setForm({ ...form, type: e.target.value })}>
               <option value="general">通用</option>
               <option value="receipt">收款</option>
               <option value="payment">付款</option>
               <option value="expense">费用</option>
-            </select>
+            </SelectInput>
           </Field>
           <Field label="说明">
-            <input className="input" value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} placeholder="模板用途说明" />
+            <TextInput  value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} placeholder="模板用途说明" />
           </Field>
         </Modal>
       ) : null}

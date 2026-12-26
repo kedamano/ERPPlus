@@ -6,6 +6,7 @@ import {
   Kpi, Section, Badge, useLoad, ErrorBox, Table, SubTabs, Field,
   STATUS_META, useCanManage, HistoryList, listOf, formatDateTime,
 } from './shared'
+import { SelectInput, TextArea, TextInput } from '../../components/ui/FormControls'
 
 const DEFAULT_PAYLOAD = JSON.stringify({
   units: [{ code: 'NEW-CENTER', name: '新业务中心', unit_type: 'department', description: '新业务中心', children: [] }],
@@ -222,22 +223,22 @@ export default function TemplatesModule() {
         >
           <div className="fs-form-grid">
             <Field label="模板编码 *">
-              <input className="input" value={form.code || ''} disabled={!!form.id} onChange={e => setForm({ ...form, code: e.target.value })} placeholder="例如：TPL-ORG-SALES" />
+              <TextInput  value={form.code || ''} disabled={!!form.id} onChange={e => setForm({ ...form, code: e.target.value })} placeholder="例如：TPL-ORG-SALES" />
             </Field>
             <Field label="模板名称 *">
-              <input className="input" value={form.name || ''} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="例如：区域销售组织模板" />
+              <TextInput  value={form.name || ''} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="例如：区域销售组织模板" />
             </Field>
             <Field label="模板类型">
-              <select className="input" value={form.type || 'org'} onChange={e => setForm({ ...form, type: e.target.value })}>
+              <SelectInput  value={form.type || 'org'} onChange={e => setForm({ ...form, type: e.target.value })}>
                 <option value="org">组织模板</option>
                 <option value="position">岗位模板</option>
-              </select>
+              </SelectInput>
             </Field>
             <Field label="模板说明">
-              <input className="input" value={form.description || ''} onChange={e => setForm({ ...form, description: e.target.value })} placeholder="模板适用场景" />
+              <TextInput  value={form.description || ''} onChange={e => setForm({ ...form, description: e.target.value })} placeholder="模板适用场景" />
             </Field>
             <Field label="模板内容（JSON）" hint="units 为组织节点，positions 为岗位配置；支持 children 嵌套">
-              <textarea className="input" rows={12} value={form.payloadText || '{}'} onChange={e => setForm({ ...form, payloadText: e.target.value })} style={{ fontFamily: 'ui-monospace, monospace', fontSize: 12 }} />
+              <TextArea  rows={12} value={form.payloadText || '{}'} onChange={e => setForm({ ...form, payloadText: e.target.value })} style={{ fontFamily: 'ui-monospace, monospace', fontSize: 12 }} />
             </Field>
           </div>
         </Modal>
@@ -260,27 +261,27 @@ export default function TemplatesModule() {
           </p>
           {applyTarget.type === 'org' ? (
             <Field label="上级组织">
-              <select className="input" value={applyForm.parent_id || ''} onChange={e => setApplyForm({ ...applyForm, parent_id: e.target.value })}>
+              <SelectInput  value={applyForm.parent_id || ''} onChange={e => setApplyForm({ ...applyForm, parent_id: e.target.value })}>
                 <option value="">无（顶级组织）</option>
                 {unitList.map(u => <option key={u.id} value={u.id}>{u.name}（{u.code}）</option>)}
-              </select>
+              </SelectInput>
             </Field>
           ) : (
             <Field label="目标组织">
-              <select className="input" value={applyForm.org_unit_id || ''} onChange={e => setApplyForm({ ...applyForm, org_unit_id: e.target.value })}>
+              <SelectInput  value={applyForm.org_unit_id || ''} onChange={e => setApplyForm({ ...applyForm, org_unit_id: e.target.value })}>
                 <option value="">请选择组织</option>
                 {unitList.map(u => <option key={u.id} value={u.id}>{u.name}（{u.code}）</option>)}
-              </select>
+              </SelectInput>
             </Field>
           )}
           <Field label="编码前缀" hint="用于避免与现有组织/岗位编码冲突">
-            <input className="input" value={applyForm.code_prefix || ''} onChange={e => setApplyForm({ ...applyForm, code_prefix: e.target.value })} placeholder="例如：2026A" />
+            <TextInput  value={applyForm.code_prefix || ''} onChange={e => setApplyForm({ ...applyForm, code_prefix: e.target.value })} placeholder="例如：2026A" />
           </Field>
           <Field label="名称前缀">
-            <input className="input" value={applyForm.name_prefix || ''} onChange={e => setApplyForm({ ...applyForm, name_prefix: e.target.value })} placeholder="例如：华东-" />
+            <TextInput  value={applyForm.name_prefix || ''} onChange={e => setApplyForm({ ...applyForm, name_prefix: e.target.value })} placeholder="例如：华东-" />
           </Field>
           <Field label="备注">
-            <input className="input" value={applyForm.notes || ''} onChange={e => setApplyForm({ ...applyForm, notes: e.target.value })} placeholder="应用说明" />
+            <TextInput  value={applyForm.notes || ''} onChange={e => setApplyForm({ ...applyForm, notes: e.target.value })} placeholder="应用说明" />
           </Field>
         </Modal>
       ) : null}

@@ -3,6 +3,7 @@ import api from '../../utils/api'
 import { notifyError, notifySuccess } from '../../utils/feedback'
 import { Kpi, Section, useLoad, ErrorBox, Table, Field, Loading, SubTabs, Badge } from '../finance-suite/shared'
 import { Modal, FormGrid, CONFIG_TYPES } from './shared'
+import { NumberInput, SelectInput, TextInput } from '../../components/ui/FormControls'
 
 const EMPTY = { config_type: 'employment_type', code: '', name: '', description: '', enabled: true, sort_order: 0 }
 
@@ -82,10 +83,10 @@ export default function BasicModule({ onNavigate }) {
           >
             <div className="fs-toolbar">
               <Field label="配置类型">
-                <select className="input" value={typeFilter} onChange={e => setTypeFilter(e.target.value)}>
+                <SelectInput  value={typeFilter} onChange={e => setTypeFilter(e.target.value)}>
                   <option value="">全部类型</option>
                   {Object.entries(types).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-                </select>
+                </SelectInput>
               </Field>
             </div>
             <Table
@@ -150,20 +151,20 @@ export default function BasicModule({ onNavigate }) {
         >
           <FormGrid>
             <Field label="配置类型">
-              <select className="input" value={form.config_type} disabled={!!editing} onChange={e => setForm({ ...form, config_type: e.target.value })}>
+              <SelectInput  value={form.config_type} disabled={!!editing} onChange={e => setForm({ ...form, config_type: e.target.value })}>
                 {Object.entries(types).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-              </select>
+              </SelectInput>
             </Field>
-            <Field label="编码 *"><input className="input" value={form.code} disabled={!!editing} onChange={e => setForm({ ...form, code: e.target.value })} /></Field>
-            <Field label="名称 *"><input className="input" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} /></Field>
-            <Field label="排序"><input type="number" className="input" value={form.sort_order} onChange={e => setForm({ ...form, sort_order: e.target.value })} /></Field>
+            <Field label="编码 *"><TextInput  value={form.code} disabled={!!editing} onChange={e => setForm({ ...form, code: e.target.value })} /></Field>
+            <Field label="名称 *"><TextInput  value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} /></Field>
+            <Field label="排序"><NumberInput type="number"  value={form.sort_order} onChange={e => setForm({ ...form, sort_order: e.target.value })} /></Field>
             <Field label="状态">
-              <select className="input" value={form.enabled ? '1' : '0'} onChange={e => setForm({ ...form, enabled: e.target.value === '1' })}>
+              <SelectInput  value={form.enabled ? '1' : '0'} onChange={e => setForm({ ...form, enabled: e.target.value === '1' })}>
                 <option value="1">启用</option>
                 <option value="0">停用</option>
-              </select>
+              </SelectInput>
             </Field>
-            <Field label="说明"><input className="input" value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} /></Field>
+            <Field label="说明"><TextInput  value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} /></Field>
           </FormGrid>
         </Modal>
       ) : null}

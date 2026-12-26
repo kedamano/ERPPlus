@@ -1,7 +1,8 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect } from 'react'
 import api from '../utils/api'
 import Modal from './ui/Modal'
 import './DocumentOcrModal.css'
+import { AttachmentPanel, NumberInput, TextInput } from './ui/FormControls'
 
 const DOC_TYPES = [
   { key: 'invoice', label: '发票', icon: 'fa-solid fa-file-invoice-dollar' },
@@ -24,11 +25,9 @@ export default function DocumentOcrModal({ open, onClose, defaultDocType = 'invo
   const [docType, setDocType] = useState(defaultDocType)
   const [file, setFile] = useState(null)
   const [preview, setPreview] = useState('')
-  const [dragging, setDragging] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [result, setResult] = useState(null)
-  const inputRef = useRef(null)
 
   useEffect(() => {
     if (!open) return
@@ -38,7 +37,6 @@ export default function DocumentOcrModal({ open, onClose, defaultDocType = 'invo
     setResult(null)
     setError('')
     setLoading(false)
-    setDragging(false)
     api.get('/ocr/status').then(setStatus).catch(() => setStatus({ configured: false }))
   }, [open, defaultDocType])
 
@@ -56,18 +54,11 @@ export default function DocumentOcrModal({ open, onClose, defaultDocType = 'invo
     }
     const reader = new FileReader()
     reader.onload = () => {
-      setFile({ name: f.name, size: f.size, dataUrl: reader.result })
+      setFile({ name: f.name, size: f.size, type: f.type, dataUrl: reader.result })
       setPreview(reader.result)
     }
     reader.onerror = () => setError('读取图片失败，请重试')
     reader.readAsDataURL(f)
-  }
-
-  const onDrop = (e) => {
-    e.preventDefault()
-    setDragging(false)
-    const f = e.dataTransfer?.files?.[0]
-    if (f) pickFile(f)
   }
 
   const recognize = async () => {
@@ -143,39 +134,19 @@ export default function DocumentOcrModal({ open, onClose, defaultDocType = 'invo
         ))}
       </div>
 
-      <div
-        className={`ocr-dropzone ${dragging ? 'dragging' : ''} ${preview ? 'has-preview' : ''}`}
-        onDragOver={(e) => { e.preventDefault(); setDragging(true) }}
-        onDragLeave={() => setDragging(false)}
-        onDrop={onDrop}
-        onClick={() => inputRef.current?.click()}
-        role="button"
-        tabIndex={0}
-        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); inputRef.current?.click() } }}
-      >
-        <input
-          ref={inputRef}
-          type="file"
-          accept={ACCEPT}
-          className="ocr-file-input"
-          onChange={(e) => { pickFile(e.target.files?.[0]); e.target.value = '' }}
-        />
-        {preview ? (
-          <div className="ocr-preview-wrap">
-            <img src={preview} alt="单据预览" className="ocr-preview-img" />
-            <div className="ocr-file-meta">
-              <span className="ocr-file-name"><i className="fa-solid fa-image" /> {file?.name}</span>
-              <span className="ocr-file-size">{Math.max(1, Math.round((file?.size || 0) / 1024))} KB · 点击更换图片</span>
-            </div>
-          </div>
-        ) : (
-          <div className="ocr-dropzone-empty">
-            <div className="ocr-dropzone-icon"><i className="fa-solid fa-cloud-arrow-up" /></div>
-            <div className="ocr-dropzone-title">点击或拖拽上传单据图片</div>
-            <div className="ocr-dropzone-hint">支持 PNG / JPEG / WebP，最大 {status?.maxSizeMB || 8}MB；图片仅用于本次识别，不落盘</div>
-          </div>
-        )}
-      </div>
+      <AttachmentPanel
+        value={file ? [{ id: file.name, name: file.name, size: file.size, type: file.type, url: preview }] : []}
+        onChange={next => { if (!next.length) { setFile(null); setPreview(''); setResult(null) } }}
+        onFilesSelected={files => pickFile(files[0])}
+        accept={ACCEPT}
+        multiple={false}
+        maxFiles={1}
+        maxSizeMB={status?.maxSizeMB || 8}
+        title="单据图片"
+        hint="支持 PNG / JPEG / WebP；图片仅用于本次识别，不落盘"
+        emptyText="点击或拖拽上传单据图片"
+        previewAlt="单据预览"
+      />
 
       {error && (
         <div className="alert alert-error ocr-alert" role="alert">
@@ -208,35 +179,35 @@ export default function DocumentOcrModal({ open, onClose, defaultDocType = 'invo
           <div className="form-row">
             <div className="form-group">
               <label className="form-label" htmlFor="ocr-doc-no">单据号</label>
-              <input id="ocr-doc-no" className="form-control" value={result.documentNo || ''} onChange={e => updateField('documentNo', e.target.value)} />
+              <TextInput id="ocr-doc-no"  value={result.documentNo || ''} onChange={e => updateField('documentNo', e.target.value)} />
             </div>
             <div className="form-group">
               <label className="form-label" htmlFor="ocr-counterparty">对方单位</label>
-              <input id="ocr-counterparty" className="form-control" value={result.counterparty || ''} onChange={e => updateField('counterparty', e.target.value)} />
+              <TextInput id="ocr-counterparty"  value={result.counterparty || ''} onChange={e => updateField('counterparty', e.target.value)} />
             </div>
             <div className="form-group">
               <label className="form-label" htmlFor="ocr-date">单据日期</label>
-              <input id="ocr-date" className="form-control" type="date" value={result.date || ''} onChange={e => updateField('date', e.target.value)} />
+              <TextInput id="ocr-date"  type="date" value={result.date || ''} onChange={e => updateField('date', e.target.value)} />
             </div>
             <div className="form-group">
               <label className="form-label" htmlFor="ocr-due">到期 / 交付日</label>
-              <input id="ocr-due" className="form-control" type="date" value={result.dueDate || ''} onChange={e => updateField('dueDate', e.target.value)} />
+              <TextInput id="ocr-due"  type="date" value={result.dueDate || ''} onChange={e => updateField('dueDate', e.target.value)} />
             </div>
             <div className="form-group">
               <label className="form-label" htmlFor="ocr-amount">不含税金额</label>
-              <input id="ocr-amount" className="form-control" type="number" step="0.01" value={result.amount ?? 0} onChange={e => updateField('amount', Number(e.target.value))} />
+              <NumberInput id="ocr-amount"  type="number" step="0.01" value={result.amount ?? 0} onChange={e => updateField('amount', Number(e.target.value))} />
             </div>
             <div className="form-group">
               <label className="form-label" htmlFor="ocr-tax">税额</label>
-              <input id="ocr-tax" className="form-control" type="number" step="0.01" value={result.tax ?? 0} onChange={e => updateField('tax', Number(e.target.value))} />
+              <NumberInput id="ocr-tax"  type="number" step="0.01" value={result.tax ?? 0} onChange={e => updateField('tax', Number(e.target.value))} />
             </div>
             <div className="form-group">
               <label className="form-label" htmlFor="ocr-total">含税合计</label>
-              <input id="ocr-total" className="form-control" type="number" step="0.01" value={result.total ?? 0} onChange={e => updateField('total', Number(e.target.value))} />
+              <NumberInput id="ocr-total"  type="number" step="0.01" value={result.total ?? 0} onChange={e => updateField('total', Number(e.target.value))} />
             </div>
             <div className="form-group">
               <label className="form-label" htmlFor="ocr-notes">备注</label>
-              <input id="ocr-notes" className="form-control" value={result.notes || ''} onChange={e => updateField('notes', e.target.value)} />
+              <TextInput id="ocr-notes"  value={result.notes || ''} onChange={e => updateField('notes', e.target.value)} />
             </div>
           </div>
 
@@ -251,9 +222,9 @@ export default function DocumentOcrModal({ open, onClose, defaultDocType = 'invo
                   <tbody>
                     {result.items.map((item, idx) => (
                       <tr key={idx}>
-                        <td><input className="form-control" value={item.name || ''} onChange={e => updateItem(idx, 'name', e.target.value)} /></td>
-                        <td><input className="form-control" type="number" min="0" value={item.quantity ?? 0} onChange={e => updateItem(idx, 'quantity', Number(e.target.value))} /></td>
-                        <td><input className="form-control" type="number" min="0" step="0.01" value={item.unitPrice ?? 0} onChange={e => updateItem(idx, 'unitPrice', Number(e.target.value))} /></td>
+                        <td><TextInput  value={item.name || ''} onChange={e => updateItem(idx, 'name', e.target.value)} /></td>
+                        <td><NumberInput  type="number" min="0" value={item.quantity ?? 0} onChange={e => updateItem(idx, 'quantity', Number(e.target.value))} /></td>
+                        <td><NumberInput  type="number" min="0" step="0.01" value={item.unitPrice ?? 0} onChange={e => updateItem(idx, 'unitPrice', Number(e.target.value))} /></td>
                         <td className="ocr-item-amount">¥{((Number(item.quantity) || 0) * (Number(item.unitPrice) || 0)).toLocaleString()}</td>
                       </tr>
                     ))}

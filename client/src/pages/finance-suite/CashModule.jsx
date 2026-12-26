@@ -4,6 +4,7 @@ import Modal from '../../components/ui/Modal'
 import { notifyError, notifySuccess } from '../../utils/feedback'
 import { normalizeCurrencyList } from '../../utils/currency'
 import { Kpi, Section, Badge, Money, useLoad, ErrorBox, Table, SubTabs, Field } from './shared'
+import { NumberInput, SelectInput, TextInput } from '../../components/ui/FormControls'
 
 const currentPeriod = () => {
   const d = new Date()
@@ -246,21 +247,21 @@ export default function CashModule() {
             </>
           )}
         >
-          <Field label="账户名称 *"><input className="input" value={accountForm.name} onChange={e => setAccountForm({ ...accountForm, name: e.target.value })} placeholder="例如：工商银行基本户" /></Field>
+          <Field label="账户名称 *"><TextInput  value={accountForm.name} onChange={e => setAccountForm({ ...accountForm, name: e.target.value })} placeholder="例如：工商银行基本户" /></Field>
           <Field label="账户类型">
-            <select className="input" value={accountForm.type} onChange={e => setAccountForm({ ...accountForm, type: e.target.value })}>
+            <SelectInput  value={accountForm.type} onChange={e => setAccountForm({ ...accountForm, type: e.target.value })}>
               <option value="bank">银行存款</option>
               <option value="cash">库存现金</option>
-            </select>
+            </SelectInput>
           </Field>
-          <Field label="开户银行"><input className="input" value={accountForm.bank_name} onChange={e => setAccountForm({ ...accountForm, bank_name: e.target.value })} /></Field>
-          <Field label="银行账号"><input className="input" value={accountForm.account_no} onChange={e => setAccountForm({ ...accountForm, account_no: e.target.value })} /></Field>
+          <Field label="开户银行"><TextInput  value={accountForm.bank_name} onChange={e => setAccountForm({ ...accountForm, bank_name: e.target.value })} /></Field>
+          <Field label="银行账号"><TextInput  value={accountForm.account_no} onChange={e => setAccountForm({ ...accountForm, account_no: e.target.value })} /></Field>
           <Field label="币种">
-            <select className="input" value={accountForm.currency} onChange={e => setAccountForm({ ...accountForm, currency: e.target.value })}>
+            <SelectInput  value={accountForm.currency} onChange={e => setAccountForm({ ...accountForm, currency: e.target.value })}>
               {(currencyList.length ? currencyList : [{ code: 'CNY' }, { code: 'USD' }]).map(c => <option key={c.code} value={c.code}>{c.code}</option>)}
-            </select>
+            </SelectInput>
           </Field>
-          <Field label="期初余额"><input className="input" type="number" value={accountForm.balance} onChange={e => setAccountForm({ ...accountForm, balance: e.target.value })} placeholder="0.00" /></Field>
+          <Field label="期初余额"><NumberInput  type="number" value={accountForm.balance} onChange={e => setAccountForm({ ...accountForm, balance: e.target.value })} placeholder="0.00" /></Field>
         </Modal>
       ) : null}
 
@@ -278,32 +279,32 @@ export default function CashModule() {
         >
           <div className="fs-form-grid">
             <Field label="出纳账户 *">
-              <select className="input" value={txnForm.account_id} onChange={e => setTxnForm({ ...txnForm, account_id: e.target.value })}>
+              <SelectInput  value={txnForm.account_id} onChange={e => setTxnForm({ ...txnForm, account_id: e.target.value })}>
                 <option value="">请选择账户</option>
                 {accountList.map(a => <option key={a.id} value={a.id}>{a.name}（{a.balance.toLocaleString()}）</option>)}
-              </select>
+              </SelectInput>
             </Field>
             <Field label="收支类型">
-              <select className="input" value={txnForm.type} onChange={e => setTxnForm({ ...txnForm, type: e.target.value })}>
+              <SelectInput  value={txnForm.type} onChange={e => setTxnForm({ ...txnForm, type: e.target.value })}>
                 <option value="receipt">收款</option>
                 <option value="payment">付款</option>
-              </select>
+              </SelectInput>
             </Field>
-            <Field label="金额 *"><input className="input" type="number" value={txnForm.amount} onChange={e => setTxnForm({ ...txnForm, amount: e.target.value })} placeholder="0.00" /></Field>
+            <Field label="金额 *"><NumberInput  type="number" value={txnForm.amount} onChange={e => setTxnForm({ ...txnForm, amount: e.target.value })} placeholder="0.00" /></Field>
             <Field label="币种">
-              <select className="input" value={txnForm.currency} onChange={e => setTxnForm({ ...txnForm, currency: e.target.value })}>
+              <SelectInput  value={txnForm.currency} onChange={e => setTxnForm({ ...txnForm, currency: e.target.value })}>
                 {(currencyList.length ? currencyList : [{ code: 'CNY' }, { code: 'USD' }]).map(c => <option key={c.code} value={c.code}>{c.code}</option>)}
-              </select>
+              </SelectInput>
             </Field>
-            <Field label="交易日期"><input className="input" type="date" value={txnForm.txn_date} onChange={e => setTxnForm({ ...txnForm, txn_date: e.target.value })} /></Field>
-            <Field label="对方单位"><input className="input" value={txnForm.counterparty} onChange={e => setTxnForm({ ...txnForm, counterparty: e.target.value })} /></Field>
+            <Field label="交易日期"><TextInput  type="date" value={txnForm.txn_date} onChange={e => setTxnForm({ ...txnForm, txn_date: e.target.value })} /></Field>
+            <Field label="对方单位"><TextInput  value={txnForm.counterparty} onChange={e => setTxnForm({ ...txnForm, counterparty: e.target.value })} /></Field>
             <Field label="结算方式">
-              <select className="input" value={txnForm.method} onChange={e => setTxnForm({ ...txnForm, method: e.target.value })}>
+              <SelectInput  value={txnForm.method} onChange={e => setTxnForm({ ...txnForm, method: e.target.value })}>
                 <option value="bank">银行转账</option>
                 <option value="cash">现金</option>
-              </select>
+              </SelectInput>
             </Field>
-            <Field label="备注"><input className="input" value={txnForm.notes} onChange={e => setTxnForm({ ...txnForm, notes: e.target.value })} /></Field>
+            <Field label="备注"><TextInput  value={txnForm.notes} onChange={e => setTxnForm({ ...txnForm, notes: e.target.value })} /></Field>
           </div>
         </Modal>
       ) : null}
@@ -320,14 +321,14 @@ export default function CashModule() {
           )}
         >
           <Field label="银行账户 *">
-            <select className="input" value={recForm.account_id} onChange={e => setRecForm({ ...recForm, account_id: e.target.value })}>
+            <SelectInput  value={recForm.account_id} onChange={e => setRecForm({ ...recForm, account_id: e.target.value })}>
               <option value="">请选择账户</option>
               {accountList.filter(a => a.type === 'bank').map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
-            </select>
+            </SelectInput>
           </Field>
-          <Field label="对账期间"><input className="input" type="month" value={recForm.period} onChange={e => setRecForm({ ...recForm, period: e.target.value })} /></Field>
-          <Field label="银行对账单余额"><input className="input" type="number" value={recForm.bank_statement_balance} onChange={e => setRecForm({ ...recForm, bank_statement_balance: e.target.value })} placeholder="0.00" /></Field>
-          <Field label="备注"><input className="input" value={recForm.notes} onChange={e => setRecForm({ ...recForm, notes: e.target.value })} /></Field>
+          <Field label="对账期间"><TextInput  type="month" value={recForm.period} onChange={e => setRecForm({ ...recForm, period: e.target.value })} /></Field>
+          <Field label="银行对账单余额"><NumberInput  type="number" value={recForm.bank_statement_balance} onChange={e => setRecForm({ ...recForm, bank_statement_balance: e.target.value })} placeholder="0.00" /></Field>
+          <Field label="备注"><TextInput  value={recForm.notes} onChange={e => setRecForm({ ...recForm, notes: e.target.value })} /></Field>
         </Modal>
       ) : null}
 
@@ -343,23 +344,23 @@ export default function CashModule() {
           )}
         >
           <Field label="票据类型">
-            <select className="input" value={noteForm.type} onChange={e => setNoteForm({ ...noteForm, type: e.target.value })}>
+            <SelectInput  value={noteForm.type} onChange={e => setNoteForm({ ...noteForm, type: e.target.value })}>
               <option value="receipt">收票</option>
               <option value="payment">开票</option>
-            </select>
+            </SelectInput>
           </Field>
           <Field label="关联账户">
-            <select className="input" value={noteForm.account_id} onChange={e => setNoteForm({ ...noteForm, account_id: e.target.value })}>
+            <SelectInput  value={noteForm.account_id} onChange={e => setNoteForm({ ...noteForm, account_id: e.target.value })}>
               <option value="">不关联账户</option>
               {accountList.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
-            </select>
+            </SelectInput>
           </Field>
-          <Field label="票据金额 *"><input className="input" type="number" value={noteForm.amount} onChange={e => setNoteForm({ ...noteForm, amount: e.target.value })} placeholder="0.00" /></Field>
-          <Field label="出票日期"><input className="input" type="date" value={noteForm.issue_date} onChange={e => setNoteForm({ ...noteForm, issue_date: e.target.value })} /></Field>
-          <Field label="到期日"><input className="input" type="date" value={noteForm.due_date} onChange={e => setNoteForm({ ...noteForm, due_date: e.target.value })} /></Field>
-          <Field label="出票人"><input className="input" value={noteForm.drawer} onChange={e => setNoteForm({ ...noteForm, drawer: e.target.value })} /></Field>
-          <Field label="收款人"><input className="input" value={noteForm.payee} onChange={e => setNoteForm({ ...noteForm, payee: e.target.value })} /></Field>
-          <Field label="备注"><input className="input" value={noteForm.notes} onChange={e => setNoteForm({ ...noteForm, notes: e.target.value })} /></Field>
+          <Field label="票据金额 *"><NumberInput  type="number" value={noteForm.amount} onChange={e => setNoteForm({ ...noteForm, amount: e.target.value })} placeholder="0.00" /></Field>
+          <Field label="出票日期"><TextInput  type="date" value={noteForm.issue_date} onChange={e => setNoteForm({ ...noteForm, issue_date: e.target.value })} /></Field>
+          <Field label="到期日"><TextInput  type="date" value={noteForm.due_date} onChange={e => setNoteForm({ ...noteForm, due_date: e.target.value })} /></Field>
+          <Field label="出票人"><TextInput  value={noteForm.drawer} onChange={e => setNoteForm({ ...noteForm, drawer: e.target.value })} /></Field>
+          <Field label="收款人"><TextInput  value={noteForm.payee} onChange={e => setNoteForm({ ...noteForm, payee: e.target.value })} /></Field>
+          <Field label="备注"><TextInput  value={noteForm.notes} onChange={e => setNoteForm({ ...noteForm, notes: e.target.value })} /></Field>
         </Modal>
       ) : null}
     </div>

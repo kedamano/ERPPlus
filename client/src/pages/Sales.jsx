@@ -8,6 +8,7 @@ import { SALES_ORDER_STATUS_MAP, SALES_ORDER_STATUS_COLOR } from '../utils/const
 import DocumentOcrModal from '../components/DocumentOcrModal'
 import { matchByName, matchOcrItems } from '../utils/ocrMatch'
 import { formatMoney, normalizeCurrencyList } from '../utils/currency'
+import { NumberInput, SearchInput, SelectInput, TextArea, TextInput } from '../components/ui/FormControls'
 
 /**
  * 销售订单 —— 销售侧业务闭环
@@ -247,13 +248,13 @@ export default function SalesPage() {
         <div className="card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
           <h3>订单列表</h3>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-            <select className="form-control" value={status} onChange={e => applyFilter({ status: e.target.value })} style={{ width: 130 }} aria-label="按状态筛选">
+            <SelectInput  value={status} onChange={e => applyFilter({ status: e.target.value })} style={{ width: 130 }} aria-label="按状态筛选">
               <option value="">全部状态</option>
               {Object.entries(STATUS_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-            </select>
-            <input className="form-control" placeholder="搜索单号 / 客户，回车确认" value={search}
+            </SelectInput>
+            <SearchInput placeholder="搜索单号 / 客户，回车确认" value={search}
               onChange={e => setSearch(e.target.value)}
-              onKeyDown={e => { if (e.key === 'Enter') applyFilter({ query: search }) }}
+              onSearch={() => applyFilter({ query: search })}
               style={{ width: 210 }} aria-label="搜索订单" />
             <button className="btn btn-secondary" onClick={() => setOcrOpen(true)}><i className="fa-solid fa-wand-magic-sparkles" style={{ marginRight: 6 }} />AI 识别单据</button>
             <button className="btn btn-primary" onClick={openCreate}><i className="fa-solid fa-plus" style={{ marginRight: 6 }} />新建订单</button>
@@ -299,20 +300,20 @@ export default function SalesPage() {
               <div className="form-row">
                 <div className="form-group">
                   <label>客户 <span style={{ color: 'var(--danger)' }}>*</span></label>
-                  <select className="form-control" value={form.customer_id || ''}
+                  <SelectInput  value={form.customer_id || ''}
                     onChange={e => setForm({ ...form, customer_id: e.target.value })}>
                     <option value="">请选择客户</option>
                     {customers.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-                  </select>
+                  </SelectInput>
                 </div>
                 <div className="form-group">
                   <label>下单日期</label>
-                  <input type="date" className="form-control" value={form.order_date || ''}
+                  <TextInput type="date"  value={form.order_date || ''}
                     onChange={e => setForm({ ...form, order_date: e.target.value })} />
                 </div>
                 <div className="form-group">
                   <label>预计交付</label>
-                  <input type="date" className="form-control" value={form.expected_date || ''}
+                  <TextInput type="date"  value={form.expected_date || ''}
                     onChange={e => setForm({ ...form, expected_date: e.target.value })} />
                 </div>
               </div>
@@ -325,20 +326,20 @@ export default function SalesPage() {
                     {items.map((it, idx) => (
                       <tr key={idx}>
                         <td>
-                          <select className="form-control" value={it.product_id}
+                          <SelectInput  value={it.product_id}
                             onChange={e => updateItem(idx, { product_id: e.target.value })}>
                             <option value="">请选择产品</option>
                             {products.map(p => (
                               <option key={p.id} value={p.id}>{p.name}（库存 {p.stock_qty}）</option>
                             ))}
-                          </select>
+                          </SelectInput>
                         </td>
                         <td>
-                          <input type="number" min="1" className="form-control" value={it.quantity}
+                          <NumberInput type="number" min="1"  value={it.quantity}
                             onChange={e => updateItem(idx, { quantity: e.target.value })} />
                         </td>
                         <td>
-                          <input type="number" min="0" step="0.01" className="form-control" value={it.unit_price}
+                          <NumberInput type="number" min="0" step="0.01"  value={it.unit_price}
                             onChange={e => updateItem(idx, { unit_price: e.target.value })} />
                         </td>
                         <td style={{ fontWeight: 600 }}>
@@ -364,12 +365,12 @@ export default function SalesPage() {
 
               <div className="form-group" style={{ marginTop: 12, maxWidth: 240 }}>
                 <label htmlFor="sales-currency">币种</label>
-                <select id="sales-currency" className="form-control" value={form.currency || 'CNY'}
+                <SelectInput id="sales-currency"  value={form.currency || 'CNY'}
                   onChange={e => setForm({ ...form, currency: e.target.value })}>
                   {(currencies.length > 0 ? currencies : [{ code: 'CNY', name: '人民币' }]).map(c => (
                     <option key={c.code} value={c.code}>{c.code} · {c.name}</option>
                   ))}
-                </select>
+                </SelectInput>
               </div>
 
               <div style={{ marginTop: 16, textAlign: 'right', fontSize: 16 }}>
@@ -386,7 +387,7 @@ export default function SalesPage() {
 
               <div className="form-group" style={{ marginTop: 12 }}>
                 <label>备注</label>
-                <textarea className="form-control" rows={2} value={form.notes || ''}
+                <TextArea  rows={2} value={form.notes || ''}
                   onChange={e => setForm({ ...form, notes: e.target.value })} />
               </div>
       </Modal>

@@ -6,6 +6,7 @@ import DataTable from '../components/ui/DataTable'
 import Modal from '../components/ui/Modal'
 import { notifySuccess } from '../utils/feedback'
 import { normalizeCurrencyList } from '../utils/currency'
+import { NumberInput, SelectInput, TextInput } from '../components/ui/FormControls'
 
 const TABS = [
   { id: 'orgs', label: '组织管理', icon: 'fa-solid fa-building-columns' },
@@ -239,39 +240,39 @@ export default function OrganizationsPage() {
         <div className="grid-2">
           <div className="form-group">
             <label className="form-label" htmlFor="org-code">组织编码 *</label>
-            <input id="org-code" className="form-control" value={form.code || ''} disabled={!!form.id}
+            <TextInput id="org-code"  value={form.code || ''} disabled={!!form.id}
               onChange={e => setForm(f => ({ ...f, code: e.target.value.toUpperCase() }))} />
           </div>
           <div className="form-group">
             <label className="form-label" htmlFor="org-name">组织名称 *</label>
-            <input id="org-name" className="form-control" value={form.name || ''}
+            <TextInput id="org-name"  value={form.name || ''}
               onChange={e => setForm(f => ({ ...f, name: e.target.value }))} />
           </div>
           <div className="form-group">
             <label className="form-label" htmlFor="org-short">简称</label>
-            <input id="org-short" className="form-control" value={form.short_name || ''}
+            <TextInput id="org-short"  value={form.short_name || ''}
               onChange={e => setForm(f => ({ ...f, short_name: e.target.value }))} />
           </div>
           <div className="form-group">
             <label className="form-label" htmlFor="org-currency">本位币</label>
-            <select id="org-currency" className="form-control" value={form.base_currency || 'CNY'}
+            <SelectInput id="org-currency"  value={form.base_currency || 'CNY'}
               onChange={e => setForm(f => ({ ...f, base_currency: e.target.value }))}>
               {BASE_CURRENCIES.map(c => <option key={c} value={c}>{c}</option>)}
-            </select>
+            </SelectInput>
           </div>
           <div className="form-group">
             <label className="form-label" htmlFor="org-tax">税号</label>
-            <input id="org-tax" className="form-control" value={form.tax_no || ''}
+            <TextInput id="org-tax"  value={form.tax_no || ''}
               onChange={e => setForm(f => ({ ...f, tax_no: e.target.value }))} />
           </div>
           <div className="form-group">
             <label className="form-label" htmlFor="org-phone">联系电话</label>
-            <input id="org-phone" className="form-control" value={form.phone || ''}
+            <TextInput id="org-phone"  value={form.phone || ''}
               onChange={e => setForm(f => ({ ...f, phone: e.target.value }))} />
           </div>
           <div className="form-group" style={{ gridColumn: '1/-1' }}>
             <label className="form-label" htmlFor="org-address">地址</label>
-            <input id="org-address" className="form-control" value={form.address || ''}
+            <TextInput id="org-address"  value={form.address || ''}
               onChange={e => setForm(f => ({ ...f, address: e.target.value }))} />
           </div>
         </div>
@@ -294,24 +295,24 @@ export default function OrganizationsPage() {
         <div className="grid-2">
           <div className="form-group">
             <label className="form-label" htmlFor="currency-code">币种代码 *</label>
-            <input id="currency-code" className="form-control" value={form.code || ''}
+            <TextInput id="currency-code"  value={form.code || ''}
               disabled={currencies.some(c => c.code === form.code)}
               placeholder="如 GBP"
               onChange={e => setForm(f => ({ ...f, code: e.target.value.toUpperCase() }))} />
           </div>
           <div className="form-group">
             <label className="form-label" htmlFor="currency-name">名称 *</label>
-            <input id="currency-name" className="form-control" value={form.name || ''}
+            <TextInput id="currency-name"  value={form.name || ''}
               onChange={e => setForm(f => ({ ...f, name: e.target.value }))} />
           </div>
           <div className="form-group">
             <label className="form-label" htmlFor="currency-symbol">符号</label>
-            <input id="currency-symbol" className="form-control" value={form.symbol || ''}
+            <TextInput id="currency-symbol"  value={form.symbol || ''}
               onChange={e => setForm(f => ({ ...f, symbol: e.target.value }))} />
           </div>
           <div className="form-group">
             <label className="form-label" htmlFor="currency-rate">折算汇率 *</label>
-            <input id="currency-rate" className="form-control" type="number" min="0" step="0.0001"
+            <NumberInput id="currency-rate"  type="number" min="0" step="0.0001"
               disabled={!!form.is_base}
               value={form.rate_to_base ?? ''}
               onChange={e => setForm(f => ({ ...f, rate_to_base: e.target.value }))} />

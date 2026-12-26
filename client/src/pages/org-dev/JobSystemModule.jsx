@@ -6,6 +6,7 @@ import {
   Kpi, Section, Badge, useLoad, ErrorBox, Table, SubTabs, Field,
   STATUS_META, useCanManage, HistoryList, listOf,
 } from './shared'
+import { SelectInput, TextInput } from '../../components/ui/FormControls'
 
 export default function JobSystemModule() {
   const canManage = useCanManage()
@@ -272,13 +273,13 @@ export default function JobSystemModule() {
           )}
         >
           <Field label="体系编码 *">
-            <input className="input" value={form.code || ''} disabled={!!form.id} onChange={e => setForm({ ...form, code: e.target.value })} placeholder="例如：JS-TECH" />
+            <TextInput  value={form.code || ''} disabled={!!form.id} onChange={e => setForm({ ...form, code: e.target.value })} placeholder="例如：JS-TECH" />
           </Field>
           <Field label="体系名称 *">
-            <input className="input" value={form.name || ''} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="例如：技术序列" />
+            <TextInput  value={form.name || ''} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="例如：技术序列" />
           </Field>
           <Field label="说明">
-            <input className="input" value={form.description || ''} onChange={e => setForm({ ...form, description: e.target.value })} placeholder="体系说明" />
+            <TextInput  value={form.description || ''} onChange={e => setForm({ ...form, description: e.target.value })} placeholder="体系说明" />
           </Field>
           <label className="od-checkbox-row">
             <input type="checkbox" checked={!!form.is_default} onChange={e => setForm({ ...form, is_default: e.target.checked })} />
@@ -299,22 +300,22 @@ export default function JobSystemModule() {
           )}
         >
           <Field label="职位编码 *">
-            <input className="input" value={form.code || ''} disabled={!!form.id} onChange={e => setForm({ ...form, code: e.target.value })} placeholder="例如：JP-TECH-LEAD" />
+            <TextInput  value={form.code || ''} disabled={!!form.id} onChange={e => setForm({ ...form, code: e.target.value })} placeholder="例如：JP-TECH-LEAD" />
           </Field>
           <Field label="职位名称 *">
-            <input className="input" value={form.name || ''} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="例如：技术负责人" />
+            <TextInput  value={form.name || ''} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="例如：技术负责人" />
           </Field>
           <Field label="所属职位体系">
-            <select className="input" value={form.job_system_id || ''} onChange={e => setForm({ ...form, job_system_id: e.target.value })}>
+            <SelectInput  value={form.job_system_id || ''} onChange={e => setForm({ ...form, job_system_id: e.target.value })}>
               <option value="">请选择职位体系</option>
               {systemRows.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
-            </select>
+            </SelectInput>
           </Field>
           <Field label="职级">
-            <input className="input" value={form.level || ''} onChange={e => setForm({ ...form, level: e.target.value })} placeholder="例如：P6 / M3" />
+            <TextInput  value={form.level || ''} onChange={e => setForm({ ...form, level: e.target.value })} placeholder="例如：P6 / M3" />
           </Field>
           <Field label="职位说明">
-            <input className="input" value={form.description || ''} onChange={e => setForm({ ...form, description: e.target.value })} placeholder="职位职责说明" />
+            <TextInput  value={form.description || ''} onChange={e => setForm({ ...form, description: e.target.value })} placeholder="职位职责说明" />
           </Field>
         </Modal>
       ) : null}
@@ -331,19 +332,19 @@ export default function JobSystemModule() {
           )}
         >
           <Field label="标准岗位编码 *">
-            <input className="input" value={form.code || ''} disabled={!!form.id} onChange={e => setForm({ ...form, code: e.target.value })} placeholder="例如：STD-TECH-LEAD" />
+            <TextInput  value={form.code || ''} disabled={!!form.id} onChange={e => setForm({ ...form, code: e.target.value })} placeholder="例如：STD-TECH-LEAD" />
           </Field>
           <Field label="标准岗位名称 *">
-            <input className="input" value={form.name || ''} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="例如：标准技术负责人" />
+            <TextInput  value={form.name || ''} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="例如：标准技术负责人" />
           </Field>
           <Field label="岗位类别">
-            <input className="input" value={form.category || ''} onChange={e => setForm({ ...form, category: e.target.value })} placeholder="例如：研发" />
+            <TextInput  value={form.category || ''} onChange={e => setForm({ ...form, category: e.target.value })} placeholder="例如：研发" />
           </Field>
           <Field label="职级">
-            <input className="input" value={form.level || ''} onChange={e => setForm({ ...form, level: e.target.value })} placeholder="例如：P6" />
+            <TextInput  value={form.level || ''} onChange={e => setForm({ ...form, level: e.target.value })} placeholder="例如：P6" />
           </Field>
           <Field label="岗位画像说明">
-            <input className="input" value={form.description || ''} onChange={e => setForm({ ...form, description: e.target.value })} placeholder="能力要求与职责说明" />
+            <TextInput  value={form.description || ''} onChange={e => setForm({ ...form, description: e.target.value })} placeholder="能力要求与职责说明" />
           </Field>
         </Modal>
       ) : null}

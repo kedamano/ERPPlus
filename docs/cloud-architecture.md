@@ -176,7 +176,26 @@
 - 弹窗支持 Esc / 遮罩关闭；表格、表单、按钮、徽标复用既有设计系统。
 - 移动端无横向溢出；暗色模式与浅色模式均验证。
 
-截图：`docs/images/cloud-menus.png`（二级菜单）、`docs/images/finance-suite.png`、`docs/images/org-dev.png`、`docs/images/core-hr-workbench.png`、`docs/images/core-hr-dark.png`、`docs/images/core-hr-mobile.png`、`docs/images/org-dev-mobile.png`。
+### 4. 统一控件
+
+`client/src/components/ui/FormControls.jsx` 与 `client/src/components/ui/controls.css` 提供全站统一的表单与筛选控件，样式由 `:root` 中的 `--control-h` / `--control-radius` / `--control-pad-x` / `--control-font` token 驱动，暗色模式复用既有 `--card` / `--border` / `--text` / `--primary` token。
+
+| 组件                                     | 用途                                                            | 关键能力                                                      |
+| ---------------------------------------- | --------------------------------------------------------------- | ------------------------------------------------------------- |
+| `FormField`                              | 字段标签与布局                                                  | 必填星号、提示、错误文案、`htmlFor` 关联                      |
+| `TextInput` / `NumberInput` / `TextArea` | 文本、数字、多行输入                                            | 统一高度、圆角、焦点环、禁用态、前后缀                        |
+| `SelectInput`                            | 原生下拉                                                        | 统一箭头、禁用态、与输入框同高                                |
+| `SearchInput`                            | 列表关键字搜索                                                  | 搜索图标、清空按钮、回车确认、Esc 清空                        |
+| `MasterDataSelect`                       | 基础资料选择（供应商 / 客户 / 员工 / 部门 / 上级组织 / 负责人） | 可搜索 combobox、键盘上下 / 回车 / Esc、清空、空态与加载态    |
+| `AttachmentPanel`                        | 附件 / 单据 / 导入文件                                          | 点击与拖拽上传、大小与数量校验、图片预览、移除、受控 / 非受控 |
+| `Toolbar`                                | 筛选工具条                                                      | 统一间距、换行与字段最小宽度                                  |
+
+- 全站 41 个页面与组件中的 522 个原生 `input` / `select` / `textarea` 已迁移到统一组件；旧类名 `.form-control` / `.form-input` / `.form-select` / `.input` 仍由 `controls.css` 兜底。
+- 财务云、核心人力云、组织发展云共享的 `Field` / `FormGrid` 分别接入 `.ui-field` 与 `.ui-form-grid`，弹窗表单统一为两列网格、移动端单列。
+- 搜索框接入 CRM、库存、销售、HR、项目、系统配置、操作日志、用户与三大云列表；基础资料选择接入应付供应商、应收客户、合同员工、入职部门、组织上级与负责人；附件面板接入 AI 单据识别与批量导入。
+- 保留既有测试契约：`DocumentOcrModal` 保留 `input[type=file]` 与 `alt="单据预览"`，`ImportWizard` 保留 `input[type=file]`，旧页面搜索框仍可通过 placeholder 查询。
+
+截图：`docs/images/cloud-menus.png`（二级菜单）、`docs/images/finance-suite.png`、`docs/images/org-dev.png`、`docs/images/core-hr-workbench.png`、`docs/images/core-hr-dark.png`、`docs/images/core-hr-mobile.png`、`docs/images/org-dev-mobile.png`；统一控件：`docs/images/controls-master-data.png`、`docs/images/controls-master-dropdown.png`、`docs/images/controls-search.png`、`docs/images/controls-attachment.png`、`docs/images/controls-import.png`、`docs/images/controls-mobile.png`。
 
 ---
 
@@ -198,13 +217,14 @@
 - `client/src/__tests__/utils/permissions.test.js`：`hasPermission` 父子语义、`hasMenuAccess` 与 `hasMenuOrChildAccess`、旧令牌回退。
 - `client/src/__tests__/components/Layout.test.jsx`：财务云/核心人力云/组织发展云细粒度二级菜单只显示授权子项，旧入口隐藏。
 - 云页面测试：`FinanceSuite.test.jsx`、`OrgDevelopment.test.jsx`、`CoreHR.test.jsx` 增加细粒度权限下模块过滤断言。
+- `client/src/__tests__/components/FormControls.test.jsx`：FormField 标签 / 必填 / 错误、TextInput / NumberInput / SelectInput / TextArea 事件、SearchInput 回车 / 清空 / Esc、MasterDataSelect 搜索 / 选择 / 清空 / 键盘、AttachmentPanel 选择 / 校验 / 预览 / 移除。
 
 ### 3. 最近一次完整验证
 
 | 范围 | 测试文件 |                    结果 |   行覆盖率 |
 | ---- | -------: | ----------------------: | ---------: |
 | 后端 |       34 | **661 passed + 3 todo** | **87.98%** |
-| 前端 |       40 |          **269 passed** | **60.32%** |
+| 前端 |       41 |          **276 passed** | **60.94%** |
 
 - 前端生产构建通过；前后端 ESLint 0 error。
 - 测试数据库按 Jest worker 隔离（`test-<workerId>.db`）；并行运行前清理 `server/data/test*.db*` 可避免旧测试库残留导致的数据重复。

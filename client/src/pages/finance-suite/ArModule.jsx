@@ -4,6 +4,7 @@ import Modal from '../../components/ui/Modal'
 import { notifyError, notifySuccess } from '../../utils/feedback'
 import { normalizeCurrencyList } from '../../utils/currency'
 import { Kpi, Section, Badge, Money, useLoad, ErrorBox, Table, SubTabs, Field } from './shared'
+import { MasterDataSelect, NumberInput, SelectInput, TextInput } from '../../components/ui/FormControls'
 
 const STATUS = {
   open: { label: '未收款', tone: 'warning' },
@@ -293,22 +294,25 @@ export default function ArModule() {
         >
           <div className="fs-form-grid">
             <Field label="客户 *">
-              <select className="input" value={docForm.customer_id} onChange={e => setDocForm({ ...docForm, customer_id: e.target.value })}>
-                <option value="">请选择客户</option>
-                {customerList.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-              </select>
+              <MasterDataSelect
+                value={docForm.customer_id}
+                onChange={value => setDocForm({ ...docForm, customer_id: value })}
+                options={customerList.map(c => ({ value: c.id, label: c.name, code: c.code || c.customer_no || '', description: c.contact_person || c.contact_phone || '' }))}
+                placeholder="请选择客户"
+                searchPlaceholder="搜索客户名称 / 编码"
+              />
             </Field>
-            <Field label="发票号"><input className="input" value={docForm.invoice_no} onChange={e => setDocForm({ ...docForm, invoice_no: e.target.value })} /></Field>
-            <Field label="不含税金额 *"><input className="input" type="number" value={docForm.amount} onChange={e => setDocForm({ ...docForm, amount: e.target.value })} placeholder="0.00" /></Field>
-            <Field label="税率"><input className="input" type="number" step="0.01" value={docForm.tax_rate} onChange={e => setDocForm({ ...docForm, tax_rate: e.target.value })} /></Field>
+            <Field label="发票号"><TextInput  value={docForm.invoice_no} onChange={e => setDocForm({ ...docForm, invoice_no: e.target.value })} /></Field>
+            <Field label="不含税金额 *"><NumberInput  type="number" value={docForm.amount} onChange={e => setDocForm({ ...docForm, amount: e.target.value })} placeholder="0.00" /></Field>
+            <Field label="税率"><NumberInput  type="number" step="0.01" value={docForm.tax_rate} onChange={e => setDocForm({ ...docForm, tax_rate: e.target.value })} /></Field>
             <Field label="币种">
-              <select className="input" value={docForm.currency} onChange={e => setDocForm({ ...docForm, currency: e.target.value })}>
+              <SelectInput  value={docForm.currency} onChange={e => setDocForm({ ...docForm, currency: e.target.value })}>
                 {(currencyList.length ? currencyList : [{ code: 'CNY' }, { code: 'USD' }]).map(c => <option key={c.code} value={c.code}>{c.code}</option>)}
-              </select>
+              </SelectInput>
             </Field>
-            <Field label="开票日期"><input className="input" type="date" value={docForm.issue_date} onChange={e => setDocForm({ ...docForm, issue_date: e.target.value })} /></Field>
-            <Field label="到期日"><input className="input" type="date" value={docForm.due_date} onChange={e => setDocForm({ ...docForm, due_date: e.target.value })} /></Field>
-            <Field label="备注"><input className="input" value={docForm.notes} onChange={e => setDocForm({ ...docForm, notes: e.target.value })} /></Field>
+            <Field label="开票日期"><TextInput  type="date" value={docForm.issue_date} onChange={e => setDocForm({ ...docForm, issue_date: e.target.value })} /></Field>
+            <Field label="到期日"><TextInput  type="date" value={docForm.due_date} onChange={e => setDocForm({ ...docForm, due_date: e.target.value })} /></Field>
+            <Field label="备注"><TextInput  value={docForm.notes} onChange={e => setDocForm({ ...docForm, notes: e.target.value })} /></Field>
           </div>
         </Modal>
       ) : null}
@@ -327,25 +331,28 @@ export default function ArModule() {
         >
           <div className="fs-form-grid">
             <Field label="客户 *">
-              <select className="input" value={receiptForm.customer_id} onChange={e => setReceiptForm({ ...receiptForm, customer_id: e.target.value })}>
-                <option value="">请选择客户</option>
-                {customerList.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-              </select>
+              <MasterDataSelect
+                value={receiptForm.customer_id}
+                onChange={value => setReceiptForm({ ...receiptForm, customer_id: value })}
+                options={customerList.map(c => ({ value: c.id, label: c.name, code: c.code || c.customer_no || '', description: c.contact_person || c.contact_phone || '' }))}
+                placeholder="请选择客户"
+                searchPlaceholder="搜索客户名称 / 编码"
+              />
             </Field>
-            <Field label="收款金额 *"><input className="input" type="number" value={receiptForm.amount} onChange={e => setReceiptForm({ ...receiptForm, amount: e.target.value })} placeholder="0.00" /></Field>
+            <Field label="收款金额 *"><NumberInput  type="number" value={receiptForm.amount} onChange={e => setReceiptForm({ ...receiptForm, amount: e.target.value })} placeholder="0.00" /></Field>
             <Field label="币种">
-              <select className="input" value={receiptForm.currency} onChange={e => setReceiptForm({ ...receiptForm, currency: e.target.value })}>
+              <SelectInput  value={receiptForm.currency} onChange={e => setReceiptForm({ ...receiptForm, currency: e.target.value })}>
                 {(currencyList.length ? currencyList : [{ code: 'CNY' }, { code: 'USD' }]).map(c => <option key={c.code} value={c.code}>{c.code}</option>)}
-              </select>
+              </SelectInput>
             </Field>
-            <Field label="收款日期"><input className="input" type="date" value={receiptForm.receipt_date} onChange={e => setReceiptForm({ ...receiptForm, receipt_date: e.target.value })} /></Field>
+            <Field label="收款日期"><TextInput  type="date" value={receiptForm.receipt_date} onChange={e => setReceiptForm({ ...receiptForm, receipt_date: e.target.value })} /></Field>
             <Field label="收款方式">
-              <select className="input" value={receiptForm.method} onChange={e => setReceiptForm({ ...receiptForm, method: e.target.value })}>
+              <SelectInput  value={receiptForm.method} onChange={e => setReceiptForm({ ...receiptForm, method: e.target.value })}>
                 <option value="bank">银行转账</option>
                 <option value="cash">现金</option>
-              </select>
+              </SelectInput>
             </Field>
-            <Field label="备注" hint="系统将按到期日自动核销未收单据"><input className="input" value={receiptForm.notes} onChange={e => setReceiptForm({ ...receiptForm, notes: e.target.value })} /></Field>
+            <Field label="备注" hint="系统将按到期日自动核销未收单据"><TextInput  value={receiptForm.notes} onChange={e => setReceiptForm({ ...receiptForm, notes: e.target.value })} /></Field>
           </div>
         </Modal>
       ) : null}
@@ -362,23 +369,23 @@ export default function ArModule() {
           )}
         >
           <Field label="应收单据 *">
-            <select className="input" value={collectionForm.document_id} onChange={e => setCollectionForm({ ...collectionForm, document_id: e.target.value })}>
+            <SelectInput  value={collectionForm.document_id} onChange={e => setCollectionForm({ ...collectionForm, document_id: e.target.value })}>
               <option value="">请选择单据</option>
               {docRows.filter(d => ['open', 'partial'].includes(d.status)).map(d => <option key={d.id} value={d.id}>{d.doc_no} · {d.customer_name} · 未收 {d.remaining}</option>)}
-            </select>
+            </SelectInput>
           </Field>
           <Field label="催收方式">
-            <select className="input" value={collectionForm.action_type} onChange={e => setCollectionForm({ ...collectionForm, action_type: e.target.value })}>
+            <SelectInput  value={collectionForm.action_type} onChange={e => setCollectionForm({ ...collectionForm, action_type: e.target.value })}>
               <option value="call">电话</option>
               <option value="email">邮件</option>
               <option value="visit">拜访</option>
               <option value="letter">函件</option>
-            </select>
+            </SelectInput>
           </Field>
-          <Field label="催收结果"><input className="input" value={collectionForm.result} onChange={e => setCollectionForm({ ...collectionForm, result: e.target.value })} placeholder="例如：客户确认本周付款" /></Field>
-          <Field label="承诺日期"><input className="input" type="date" value={collectionForm.promised_date} onChange={e => setCollectionForm({ ...collectionForm, promised_date: e.target.value })} /></Field>
-          <Field label="承诺金额"><input className="input" type="number" value={collectionForm.promised_amount} onChange={e => setCollectionForm({ ...collectionForm, promised_amount: e.target.value })} /></Field>
-          <Field label="备注"><input className="input" value={collectionForm.notes} onChange={e => setCollectionForm({ ...collectionForm, notes: e.target.value })} /></Field>
+          <Field label="催收结果"><TextInput  value={collectionForm.result} onChange={e => setCollectionForm({ ...collectionForm, result: e.target.value })} placeholder="例如：客户确认本周付款" /></Field>
+          <Field label="承诺日期"><TextInput  type="date" value={collectionForm.promised_date} onChange={e => setCollectionForm({ ...collectionForm, promised_date: e.target.value })} /></Field>
+          <Field label="承诺金额"><NumberInput  type="number" value={collectionForm.promised_amount} onChange={e => setCollectionForm({ ...collectionForm, promised_amount: e.target.value })} /></Field>
+          <Field label="备注"><TextInput  value={collectionForm.notes} onChange={e => setCollectionForm({ ...collectionForm, notes: e.target.value })} /></Field>
         </Modal>
       ) : null}
 
@@ -394,14 +401,14 @@ export default function ArModule() {
           )}
         >
           <Field label="客户 *">
-            <select className="input" value={recForm.customer_id} onChange={e => setRecForm({ ...recForm, customer_id: e.target.value })}>
+            <SelectInput  value={recForm.customer_id} onChange={e => setRecForm({ ...recForm, customer_id: e.target.value })}>
               <option value="">请选择客户</option>
               {customerList.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-            </select>
+            </SelectInput>
           </Field>
-          <Field label="对账期间"><input className="input" type="month" value={recForm.period} onChange={e => setRecForm({ ...recForm, period: e.target.value })} /></Field>
-          <Field label="客户对账单金额"><input className="input" type="number" value={recForm.statement_amount} onChange={e => setRecForm({ ...recForm, statement_amount: e.target.value })} placeholder="0.00" /></Field>
-          <Field label="备注"><input className="input" value={recForm.notes} onChange={e => setRecForm({ ...recForm, notes: e.target.value })} /></Field>
+          <Field label="对账期间"><TextInput  type="month" value={recForm.period} onChange={e => setRecForm({ ...recForm, period: e.target.value })} /></Field>
+          <Field label="客户对账单金额"><NumberInput  type="number" value={recForm.statement_amount} onChange={e => setRecForm({ ...recForm, statement_amount: e.target.value })} placeholder="0.00" /></Field>
+          <Field label="备注"><TextInput  value={recForm.notes} onChange={e => setRecForm({ ...recForm, notes: e.target.value })} /></Field>
         </Modal>
       ) : null}
 
@@ -417,13 +424,13 @@ export default function ArModule() {
           )}
         >
           <Field label="应收单据 *">
-            <select className="input" value={writeOffForm.document_id} onChange={e => setWriteOffForm({ ...writeOffForm, document_id: e.target.value })}>
+            <SelectInput  value={writeOffForm.document_id} onChange={e => setWriteOffForm({ ...writeOffForm, document_id: e.target.value })}>
               <option value="">请选择单据</option>
               {docRows.filter(d => ['open', 'partial'].includes(d.status)).map(d => <option key={d.id} value={d.id}>{d.doc_no} · {d.customer_name} · 未收 {d.remaining}</option>)}
-            </select>
+            </SelectInput>
           </Field>
-          <Field label="核销金额 *"><input className="input" type="number" value={writeOffForm.amount} onChange={e => setWriteOffForm({ ...writeOffForm, amount: e.target.value })} placeholder="0.00" /></Field>
-          <Field label="核销原因"><input className="input" value={writeOffForm.reason} onChange={e => setWriteOffForm({ ...writeOffForm, reason: e.target.value })} placeholder="例如：小额尾差核销" /></Field>
+          <Field label="核销金额 *"><NumberInput  type="number" value={writeOffForm.amount} onChange={e => setWriteOffForm({ ...writeOffForm, amount: e.target.value })} placeholder="0.00" /></Field>
+          <Field label="核销原因"><TextInput  value={writeOffForm.reason} onChange={e => setWriteOffForm({ ...writeOffForm, reason: e.target.value })} placeholder="例如：小额尾差核销" /></Field>
         </Modal>
       ) : null}
     </div>

@@ -3,6 +3,7 @@ import api from '../../utils/api'
 import { notifyError, notifySuccess } from '../../utils/feedback'
 import { Kpi, Section, useLoad, ErrorBox, Table, Field, Loading, SubTabs, Badge } from '../finance-suite/shared'
 import { Modal, FormGrid, RISK_TYPES, RISK_SEVERITY, formatDateTime } from './shared'
+import { SelectInput, TextInput } from '../../components/ui/FormControls'
 
 export default function RiskModule() {
   const [tab, setTab] = useState('risk')
@@ -145,17 +146,17 @@ export default function RiskModule() {
         >
           <FormGrid>
             <Field label="风险类型">
-              <select className="input" value={riskForm.risk_type} onChange={e => setRiskForm({ ...riskForm, risk_type: e.target.value })}>
+              <SelectInput  value={riskForm.risk_type} onChange={e => setRiskForm({ ...riskForm, risk_type: e.target.value })}>
                 {Object.entries(RISK_TYPES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-              </select>
+              </SelectInput>
             </Field>
             <Field label="风险等级">
-              <select className="input" value={riskForm.severity} onChange={e => setRiskForm({ ...riskForm, severity: e.target.value })}>
+              <SelectInput  value={riskForm.severity} onChange={e => setRiskForm({ ...riskForm, severity: e.target.value })}>
                 {Object.entries(RISK_SEVERITY).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
-              </select>
+              </SelectInput>
             </Field>
-            <Field label="风险标题 *"><input className="input" value={riskForm.title} onChange={e => setRiskForm({ ...riskForm, title: e.target.value })} /></Field>
-            <Field label="风险说明"><input className="input" value={riskForm.detail} onChange={e => setRiskForm({ ...riskForm, detail: e.target.value })} /></Field>
+            <Field label="风险标题 *"><TextInput  value={riskForm.title} onChange={e => setRiskForm({ ...riskForm, title: e.target.value })} /></Field>
+            <Field label="风险说明"><TextInput  value={riskForm.detail} onChange={e => setRiskForm({ ...riskForm, detail: e.target.value })} /></Field>
           </FormGrid>
         </Modal>
       ) : null}
@@ -167,11 +168,11 @@ export default function RiskModule() {
           footer={<><button type="button" className="btn btn-secondary" onClick={() => setBlackOpen(false)}>取消</button><button type="button" className="btn btn-primary" disabled={saving} onClick={saveBlack}>保存</button></>}
         >
           <FormGrid>
-            <Field label="姓名 *"><input className="input" value={blackForm.name} onChange={e => setBlackForm({ ...blackForm, name: e.target.value })} /></Field>
-            <Field label="身份证号"><input className="input" value={blackForm.id_card} onChange={e => setBlackForm({ ...blackForm, id_card: e.target.value })} /></Field>
-            <Field label="手机号"><input className="input" value={blackForm.phone} onChange={e => setBlackForm({ ...blackForm, phone: e.target.value })} /></Field>
-            <Field label="来源"><input className="input" value={blackForm.source} onChange={e => setBlackForm({ ...blackForm, source: e.target.value })} /></Field>
-            <Field label="原因"><input className="input" value={blackForm.reason} onChange={e => setBlackForm({ ...blackForm, reason: e.target.value })} /></Field>
+            <Field label="姓名 *"><TextInput  value={blackForm.name} onChange={e => setBlackForm({ ...blackForm, name: e.target.value })} /></Field>
+            <Field label="身份证号"><TextInput  value={blackForm.id_card} onChange={e => setBlackForm({ ...blackForm, id_card: e.target.value })} /></Field>
+            <Field label="手机号"><TextInput  value={blackForm.phone} onChange={e => setBlackForm({ ...blackForm, phone: e.target.value })} /></Field>
+            <Field label="来源"><TextInput  value={blackForm.source} onChange={e => setBlackForm({ ...blackForm, source: e.target.value })} /></Field>
+            <Field label="原因"><TextInput  value={blackForm.reason} onChange={e => setBlackForm({ ...blackForm, reason: e.target.value })} /></Field>
           </FormGrid>
         </Modal>
       ) : null}

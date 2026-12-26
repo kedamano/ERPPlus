@@ -5,6 +5,7 @@ import {
   Kpi, Section, Badge, useLoad, ErrorBox, Table, SubTabs, Empty,
   ASSIGNMENT_TYPES, RELATION_TYPES, STATUS_META, HistoryList, formatDateTime,
 } from './shared'
+import { TextInput } from '../../components/ui/FormControls'
 
 const SEARCH_GROUPS = [
   { key: 'units', label: '组织单元', icon: 'fa-solid fa-sitemap', render: item => `${item.name} · ${item.code}` },
@@ -202,7 +203,7 @@ export default function WorkspaceModule() {
         <div className="fs-module">
           <Section title="组织自助门户" subtitle="一站式搜索组织、岗位、职位、标准岗位、人员与样板间模板">
             <form className="od-search-bar" onSubmit={runSearch}>
-              <input className="input" value={query} onChange={e => setQuery(e.target.value)} placeholder="输入组织名称、岗位、职位、人员姓名或模板编码..." aria-label="组织搜索" />
+              <TextInput  value={query} onChange={e => setQuery(e.target.value)} placeholder="输入组织名称、岗位、职位、人员姓名或模板编码..." aria-label="组织搜索" />
               <button type="submit" className="btn btn-primary" disabled={searching}><i className="fa-solid fa-magnifying-glass" /> {searching ? '搜索中...' : '搜索'}</button>
             </form>
             {searchResult ? (

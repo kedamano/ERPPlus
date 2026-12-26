@@ -3,6 +3,7 @@ import api from '../../utils/api'
 import { notifyError, notifySuccess } from '../../utils/feedback'
 import { Kpi, Section, useLoad, ErrorBox, Table, Field, Loading } from '../finance-suite/shared'
 import { Modal, FormGrid, StatusBadge, OFFBOARDING_STATUS, HANDOVER_STATUS, useEmployees } from './shared'
+import { SearchInput, SelectInput, TextArea, TextInput } from '../../components/ui/FormControls'
 
 const EMPTY = { employee_id: '', last_working_date: '', leave_type: 'voluntary', reason: '', notes: '' }
 const LEAVE_TYPES = { voluntary: '主动离职', involuntary: '被动离职', retirement: '退休', contract_end: '合同到期' }
@@ -107,12 +108,12 @@ export default function OffboardingModule() {
         actions={<button type="button" className="btn btn-primary btn-sm" onClick={openCreate}><i className="fa-solid fa-plus" /> 新增离职</button>}
       >
         <div className="fs-toolbar">
-          <Field label="关键字"><input className="input" placeholder="姓名 / 工号 / 原因" value={keyword} onChange={e => setKeyword(e.target.value)} /></Field>
+          <Field label="关键字"><SearchInput placeholder="姓名 / 工号 / 原因" value={keyword} onChange={e => setKeyword(e.target.value)} /></Field>
           <Field label="状态">
-            <select className="input" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
+            <SelectInput  value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
               <option value="">全部状态</option>
               {Object.entries(OFFBOARDING_STATUS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
-            </select>
+            </SelectInput>
           </Field>
         </div>
         <Table
@@ -154,20 +155,20 @@ export default function OffboardingModule() {
           <FormGrid>
             {!editing ? (
               <Field label="离职员工 *">
-                <select className="input" value={form.employee_id} onChange={e => setForm({ ...form, employee_id: e.target.value })}>
+                <SelectInput  value={form.employee_id} onChange={e => setForm({ ...form, employee_id: e.target.value })}>
                   <option value="">请选择员工</option>
                   {activeEmployees.map(e => <option key={e.id} value={e.id}>{e.full_name}（{e.employee_no}）</option>)}
-                </select>
+                </SelectInput>
               </Field>
             ) : null}
-            <Field label="最后工作日"><input type="date" className="input" value={form.last_working_date} onChange={e => setForm({ ...form, last_working_date: e.target.value })} /></Field>
+            <Field label="最后工作日"><TextInput type="date"  value={form.last_working_date} onChange={e => setForm({ ...form, last_working_date: e.target.value })} /></Field>
             <Field label="离职类型">
-              <select className="input" value={form.leave_type} onChange={e => setForm({ ...form, leave_type: e.target.value })}>
+              <SelectInput  value={form.leave_type} onChange={e => setForm({ ...form, leave_type: e.target.value })}>
                 {Object.entries(LEAVE_TYPES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-              </select>
+              </SelectInput>
             </Field>
-            <Field label="离职原因"><input className="input" value={form.reason} onChange={e => setForm({ ...form, reason: e.target.value })} /></Field>
-            <Field label="备注"><input className="input" value={form.notes} onChange={e => setForm({ ...form, notes: e.target.value })} /></Field>
+            <Field label="离职原因"><TextInput  value={form.reason} onChange={e => setForm({ ...form, reason: e.target.value })} /></Field>
+            <Field label="备注"><TextInput  value={form.notes} onChange={e => setForm({ ...form, notes: e.target.value })} /></Field>
           </FormGrid>
         </Modal>
       ) : null}
@@ -182,23 +183,23 @@ export default function OffboardingModule() {
           {action.type === 'handover' ? (
             <FormGrid>
               <Field label="交接状态">
-                <select className="input" value={actionForm.handover_status || 'completed'} onChange={e => setActionForm({ ...actionForm, handover_status: e.target.value })}>
+                <SelectInput  value={actionForm.handover_status || 'completed'} onChange={e => setActionForm({ ...actionForm, handover_status: e.target.value })}>
                   <option value="pending">待交接</option>
                   <option value="in_progress">交接中</option>
                   <option value="completed">已交接</option>
-                </select>
+                </SelectInput>
               </Field>
-              <Field label="交接说明"><input className="input" value={actionForm.notes || ''} onChange={e => setActionForm({ ...actionForm, notes: e.target.value })} /></Field>
+              <Field label="交接说明"><TextInput  value={actionForm.notes || ''} onChange={e => setActionForm({ ...actionForm, notes: e.target.value })} /></Field>
             </FormGrid>
           ) : null}
           {action.type === 'interview' ? (
-            <Field label="访谈记录 *"><textarea className="input" rows={4} value={actionForm.notes || ''} onChange={e => setActionForm({ ...actionForm, notes: e.target.value })} /></Field>
+            <Field label="访谈记录 *"><TextArea  rows={4} value={actionForm.notes || ''} onChange={e => setActionForm({ ...actionForm, notes: e.target.value })} /></Field>
           ) : null}
           {action.type === 'certificate' ? (
-            <Field label="离职证明编号（可选）"><input className="input" value={actionForm.certificate_no || ''} onChange={e => setActionForm({ ...actionForm, certificate_no: e.target.value })} /></Field>
+            <Field label="离职证明编号（可选）"><TextInput  value={actionForm.certificate_no || ''} onChange={e => setActionForm({ ...actionForm, certificate_no: e.target.value })} /></Field>
           ) : null}
           {action.type === 'complete' ? (
-            <Field label="最后工作日"><input type="date" className="input" value={actionForm.last_working_date || ''} onChange={e => setActionForm({ ...actionForm, last_working_date: e.target.value })} /></Field>
+            <Field label="最后工作日"><TextInput type="date"  value={actionForm.last_working_date || ''} onChange={e => setActionForm({ ...actionForm, last_working_date: e.target.value })} /></Field>
           ) : null}
           {['approve', 'reject', 'guide'].includes(action.type) ? <p>确认执行「{action.type === 'approve' ? '审批通过' : action.type === 'reject' ? '驳回' : '推送离职指引'}」？</p> : null}
         </Modal>

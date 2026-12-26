@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import api from '../../utils/api'
 import { Kpi, Section, Badge, Money, useLoad, ErrorBox, Table, SubTabs, Field } from './shared'
+import { SelectInput, TextInput } from '../../components/ui/FormControls'
 
 const currentPeriod = () => {
   const d = new Date()
@@ -44,7 +45,7 @@ export default function ReportsModule() {
 
       <div className="fs-toolbar">
         <Field label="报表期间">
-          <input className="input" type="month" value={period} onChange={e => setPeriod(e.target.value)} />
+          <TextInput  type="month" value={period} onChange={e => setPeriod(e.target.value)} />
         </Field>
         <button type="button" className="btn btn-primary" onClick={applyPeriod}><i className="fa-solid fa-magnifying-glass-chart" /> 查询报表</button>
         <button type="button" className="btn btn-secondary" onClick={() => { summary.reload(); balance.reload(); income.reload(); cash.reload(); custom.reload() }}><i className="fa-solid fa-rotate-right" /> 刷新</button>
@@ -164,10 +165,10 @@ export default function ReportsModule() {
           title="自定义报表"
           subtitle="按科目组合与取数规则生成管理报表"
           actions={(
-            <select className="input fs-inline-select" value={activeCode} onChange={e => setCustomCode(e.target.value)} aria-label="选择报表模板">
+            <SelectInput className="fs-inline-select" value={activeCode} onChange={e => setCustomCode(e.target.value)} aria-label="选择报表模板">
               {customTemplates.length === 0 ? <option value="">暂无自定义模板</option> : null}
               {customTemplates.map(t => <option key={t.code} value={t.code}>{t.name}</option>)}
-            </select>
+            </SelectInput>
           )}
         >
           {custom.error ? <ErrorBox error={custom.error} onRetry={custom.reload} /> : custom.data ? (

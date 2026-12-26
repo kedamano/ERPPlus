@@ -6,6 +6,7 @@ import {
   Kpi, Section, Badge, useLoad, ErrorBox, Table, SubTabs, Field,
   ASSIGNMENT_TYPES, RELATION_TYPES, STATUS_META, SEVERITY_META, useCanManage, listOf,
 } from './shared'
+import { NumberInput, SearchInput, SelectInput, TextInput } from '../../components/ui/FormControls'
 
 const CONFLICT_LABELS = {
   multiple_primary: '多主岗冲突',
@@ -264,20 +265,20 @@ export default function MatrixModule() {
         >
           <div className="fs-toolbar">
             <Field label="关键字">
-              <input className="input" value={assignFilter.keyword} onChange={e => setAssignFilter({ ...assignFilter, keyword: e.target.value })} placeholder="姓名 / 组织 / 岗位" />
+              <SearchInput value={assignFilter.keyword} onChange={e => setAssignFilter({ ...assignFilter, keyword: e.target.value })} placeholder="姓名 / 组织 / 岗位" />
             </Field>
             <Field label="任职类型">
-              <select className="input" value={assignFilter.assignment_type} onChange={e => setAssignFilter({ ...assignFilter, assignment_type: e.target.value })}>
+              <SelectInput  value={assignFilter.assignment_type} onChange={e => setAssignFilter({ ...assignFilter, assignment_type: e.target.value })}>
                 <option value="">全部类型</option>
                 {Object.entries(ASSIGNMENT_TYPES).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
-              </select>
+              </SelectInput>
             </Field>
             <Field label="状态">
-              <select className="input" value={assignFilter.status} onChange={e => setAssignFilter({ ...assignFilter, status: e.target.value })}>
+              <SelectInput  value={assignFilter.status} onChange={e => setAssignFilter({ ...assignFilter, status: e.target.value })}>
                 <option value="">全部状态</option>
                 <option value="active">有效</option>
                 <option value="ended">已结束</option>
-              </select>
+              </SelectInput>
             </Field>
             <button type="button" className="btn btn-secondary btn-sm" onClick={assignments.reload}><i className="fa-solid fa-rotate-right" /> 刷新</button>
           </div>
@@ -317,17 +318,17 @@ export default function MatrixModule() {
         >
           <div className="fs-toolbar">
             <Field label="汇报类型">
-              <select className="input" value={relationFilter.relation_type} onChange={e => setRelationFilter({ ...relationFilter, relation_type: e.target.value })}>
+              <SelectInput  value={relationFilter.relation_type} onChange={e => setRelationFilter({ ...relationFilter, relation_type: e.target.value })}>
                 <option value="">全部类型</option>
                 {Object.entries(RELATION_TYPES).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
-              </select>
+              </SelectInput>
             </Field>
             <Field label="状态">
-              <select className="input" value={relationFilter.status} onChange={e => setRelationFilter({ ...relationFilter, status: e.target.value })}>
+              <SelectInput  value={relationFilter.status} onChange={e => setRelationFilter({ ...relationFilter, status: e.target.value })}>
                 <option value="">全部状态</option>
                 <option value="active">有效</option>
                 <option value="ended">已结束</option>
-              </select>
+              </SelectInput>
             </Field>
             <button type="button" className="btn btn-secondary btn-sm" onClick={relations.reload}><i className="fa-solid fa-rotate-right" /> 刷新</button>
           </div>
@@ -457,47 +458,47 @@ export default function MatrixModule() {
         >
           <div className="fs-form-grid">
             <Field label="任职人员 *">
-              <select className="input" value={form.user_id || ''} onChange={e => setForm({ ...form, user_id: e.target.value })}>
+              <SelectInput  value={form.user_id || ''} onChange={e => setForm({ ...form, user_id: e.target.value })}>
                 <option value="">请选择人员</option>
                 {userList.map(u => <option key={u.id} value={u.id}>{u.full_name || u.username}</option>)}
-              </select>
+              </SelectInput>
             </Field>
             <Field label="任职组织 *">
-              <select className="input" value={form.org_unit_id || ''} onChange={e => setForm({ ...form, org_unit_id: e.target.value })}>
+              <SelectInput  value={form.org_unit_id || ''} onChange={e => setForm({ ...form, org_unit_id: e.target.value })}>
                 <option value="">请选择组织</option>
                 {unitList.map(u => <option key={u.id} value={u.id}>{u.name}（{u.code}）</option>)}
-              </select>
+              </SelectInput>
             </Field>
             <Field label="任职岗位">
-              <select className="input" value={form.position_id || ''} onChange={e => setForm({ ...form, position_id: e.target.value })}>
+              <SelectInput  value={form.position_id || ''} onChange={e => setForm({ ...form, position_id: e.target.value })}>
                 <option value="">不指定岗位</option>
                 {positionList.map(p => <option key={p.id} value={p.id}>{p.name}（{p.code}）</option>)}
-              </select>
+              </SelectInput>
             </Field>
             <Field label="任职类型">
-              <select className="input" value={form.assignment_type || 'project'} onChange={e => setForm({ ...form, assignment_type: e.target.value })}>
+              <SelectInput  value={form.assignment_type || 'project'} onChange={e => setForm({ ...form, assignment_type: e.target.value })}>
                 {Object.entries(ASSIGNMENT_TYPES).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
-              </select>
+              </SelectInput>
             </Field>
             <Field label="角色">
-              <input className="input" value={form.role || ''} onChange={e => setForm({ ...form, role: e.target.value })} placeholder="leader / member / sponsor / reviewer" />
+              <TextInput  value={form.role || ''} onChange={e => setForm({ ...form, role: e.target.value })} placeholder="leader / member / sponsor / reviewer" />
             </Field>
             <Field label="汇报对象">
-              <select className="input" value={form.reporting_to_user_id || ''} onChange={e => setForm({ ...form, reporting_to_user_id: e.target.value })}>
+              <SelectInput  value={form.reporting_to_user_id || ''} onChange={e => setForm({ ...form, reporting_to_user_id: e.target.value })}>
                 <option value="">无</option>
                 {userList.filter(u => u.id !== form.user_id).map(u => <option key={u.id} value={u.id}>{u.full_name || u.username}</option>)}
-              </select>
+              </SelectInput>
             </Field>
             <Field label="分配比例（%）">
-              <input className="input" type="number" min="1" max="100" value={form.allocation_pct ?? 100} onChange={e => setForm({ ...form, allocation_pct: e.target.value })} />
+              <NumberInput  type="number" min="1" max="100" value={form.allocation_pct ?? 100} onChange={e => setForm({ ...form, allocation_pct: e.target.value })} />
             </Field>
             <Field label="矩阵汇报线">
-              <select className="input" value={form.matrix_line || 'solid'} onChange={e => setForm({ ...form, matrix_line: e.target.value })}>
+              <SelectInput  value={form.matrix_line || 'solid'} onChange={e => setForm({ ...form, matrix_line: e.target.value })}>
                 {Object.entries(RELATION_TYPES).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
-              </select>
+              </SelectInput>
             </Field>
             <Field label="备注">
-              <input className="input" value={form.notes || ''} onChange={e => setForm({ ...form, notes: e.target.value })} placeholder="任职说明" />
+              <TextInput  value={form.notes || ''} onChange={e => setForm({ ...form, notes: e.target.value })} placeholder="任职说明" />
             </Field>
           </div>
           <div className="fs-row-actions" style={{ marginTop: 10 }}>
@@ -526,30 +527,30 @@ export default function MatrixModule() {
           )}
         >
           <Field label="汇报人 *">
-            <select className="input" value={form.user_id || ''} onChange={e => setForm({ ...form, user_id: e.target.value })}>
+            <SelectInput  value={form.user_id || ''} onChange={e => setForm({ ...form, user_id: e.target.value })}>
               <option value="">请选择汇报人</option>
               {userList.map(u => <option key={u.id} value={u.id}>{u.full_name || u.username}</option>)}
-            </select>
+            </SelectInput>
           </Field>
           <Field label="汇报对象 *">
-            <select className="input" value={form.manager_user_id || ''} onChange={e => setForm({ ...form, manager_user_id: e.target.value })}>
+            <SelectInput  value={form.manager_user_id || ''} onChange={e => setForm({ ...form, manager_user_id: e.target.value })}>
               <option value="">请选择汇报对象</option>
               {userList.filter(u => u.id !== form.user_id).map(u => <option key={u.id} value={u.id}>{u.full_name || u.username}</option>)}
-            </select>
+            </SelectInput>
           </Field>
           <Field label="汇报类型">
-            <select className="input" value={form.relation_type || 'dotted'} onChange={e => setForm({ ...form, relation_type: e.target.value })}>
+            <SelectInput  value={form.relation_type || 'dotted'} onChange={e => setForm({ ...form, relation_type: e.target.value })}>
               {Object.entries(RELATION_TYPES).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
-            </select>
+            </SelectInput>
           </Field>
           <Field label="关联组织">
-            <select className="input" value={form.org_unit_id || ''} onChange={e => setForm({ ...form, org_unit_id: e.target.value })}>
+            <SelectInput  value={form.org_unit_id || ''} onChange={e => setForm({ ...form, org_unit_id: e.target.value })}>
               <option value="">不关联组织</option>
               {unitList.map(u => <option key={u.id} value={u.id}>{u.name}</option>)}
-            </select>
+            </SelectInput>
           </Field>
           <Field label="说明">
-            <input className="input" value={form.notes || ''} onChange={e => setForm({ ...form, notes: e.target.value })} placeholder="汇报关系说明" />
+            <TextInput  value={form.notes || ''} onChange={e => setForm({ ...form, notes: e.target.value })} placeholder="汇报关系说明" />
           </Field>
         </Modal>
       ) : null}

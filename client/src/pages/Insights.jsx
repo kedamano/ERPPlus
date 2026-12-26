@@ -8,6 +8,7 @@ import InsightsPanel from '../components/InsightsPanel'
 import NLQueryPanel from '../components/NLQueryPanel'
 import { CopilotContext } from '../context/CopilotContext'
 import './Insights.css'
+import { SelectInput } from '../components/ui/FormControls'
 
 const fmtMoney = (v) => `¥${Number(v || 0).toLocaleString('zh-CN', { maximumFractionDigits: 0 })}`
 const fmtWan = (v) => `${(Number(v || 0) / 10000).toFixed(1)}万`
@@ -254,8 +255,8 @@ export default function Insights() {
           </div>
         </div>
         <div className="insight-sub-controls">
-          <select
-            className="form-control insight-sub-select"
+          <SelectInput
+            className="insight-sub-select"
             value={subscription.min_severity}
             onChange={e => updateSubscription({ min_severity: e.target.value })}
             disabled={subBusy}
@@ -264,7 +265,7 @@ export default function Insights() {
             <option value="critical">仅紧急</option>
             <option value="warning">风险及以上</option>
             <option value="all">全部洞察</option>
-          </select>
+          </SelectInput>
           <button type="button" className="btn btn-secondary btn-sm" onClick={pushDigest} disabled={subBusy}>
             <i className="fa-solid fa-paper-plane" /> 立即推送摘要
           </button>

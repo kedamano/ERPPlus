@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react'
 import api from '../utils/api'
 import Pagination from '../components/Pagination'
 import './SharedPages.css'
+import { NumberInput, SearchInput, SelectInput, TextArea, TextInput } from '../components/ui/FormControls'
 
 const STATUS_MAP = { planning: ['规划中', 'badge-warning'], in_progress: ['进行中', 'badge-primary'], completed: ['已完成', 'badge-success'], on_hold: ['暂停', 'badge-secondary'], cancelled: ['已取消', 'badge-danger'] }
 const PRIORITY_MAP = { high: ['高', 'badge-danger'], medium: ['中', 'badge-warning'], low: ['低', 'badge-secondary'] }
@@ -139,7 +140,7 @@ export default function ProjectsPage() {
       {tab === 'list' && (
         <>
           <div className="search-bar">
-            <input className="form-control search-input" placeholder="搜索项目..." value={search} onChange={handleSearch} />
+            <SearchInput className="search-input" placeholder="搜索项目..." value={search} onChange={handleSearch} />
             <button className="btn btn-primary" onClick={() => openModal('project')}><i className="fa-solid fa-plus"/>新建项目</button>
           </div>
           {loading ? <div className="loading"><div className="spinner" /></div> : (
@@ -322,25 +323,25 @@ export default function ProjectsPage() {
           <div className="modal" style={{ maxWidth: 560 }} onClick={e => e.stopPropagation()}>
             <div className="modal-header"><h2>{form.id ? '编辑项目' : '新建项目'}</h2><button className="modal-close" onClick={closeModal}><i className="fa-solid fa-xmark"/></button></div>
             <div className="modal-body">
-              <div className="form-group"><label className="form-label">项目名称 *</label><input className="form-control" value={form.name || ''} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} /></div>
+              <div className="form-group"><label className="form-label">项目名称 *</label><TextInput  value={form.name || ''} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} /></div>
               <div className="grid-2">
                 <div className="form-group"><label className="form-label">关联客户</label>
-                  <select className="form-control" value={form.customer_id || ''} onChange={e => setForm(f => ({ ...f, customer_id: e.target.value }))}>
+                  <SelectInput  value={form.customer_id || ''} onChange={e => setForm(f => ({ ...f, customer_id: e.target.value }))}>
                     <option value="">内部项目</option>
                     {customers.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-                  </select>
+                  </SelectInput>
                 </div>
                 <div className="form-group"><label className="form-label">优先级</label>
-                  <select className="form-control" value={form.priority || 'medium'} onChange={e => setForm(f => ({ ...f, priority: e.target.value }))}>
+                  <SelectInput  value={form.priority || 'medium'} onChange={e => setForm(f => ({ ...f, priority: e.target.value }))}>
                     <option value="high">高</option><option value="medium">中</option><option value="low">低</option>
-                  </select>
+                  </SelectInput>
                 </div>
-                <div className="form-group"><label className="form-label">开始日期</label><input className="form-control" type="date" value={form.start_date || ''} onChange={e => setForm(f => ({ ...f, start_date: e.target.value }))} /></div>
-                <div className="form-group"><label className="form-label">截止日期</label><input className="form-control" type="date" value={form.end_date || ''} onChange={e => setForm(f => ({ ...f, end_date: e.target.value }))} /></div>
-                <div className="form-group"><label className="form-label">预算金额</label><input className="form-control" type="number" value={form.budget || ''} onChange={e => setForm(f => ({ ...f, budget: e.target.value }))} /></div>
-                <div className="form-group"><label className="form-label">项目进度</label><input className="form-control" type="number" min={0} max={100} value={form.progress || 0} onChange={e => setForm(f => ({ ...f, progress: e.target.value }))} /></div>
+                <div className="form-group"><label className="form-label">开始日期</label><TextInput  type="date" value={form.start_date || ''} onChange={e => setForm(f => ({ ...f, start_date: e.target.value }))} /></div>
+                <div className="form-group"><label className="form-label">截止日期</label><TextInput  type="date" value={form.end_date || ''} onChange={e => setForm(f => ({ ...f, end_date: e.target.value }))} /></div>
+                <div className="form-group"><label className="form-label">预算金额</label><NumberInput  type="number" value={form.budget || ''} onChange={e => setForm(f => ({ ...f, budget: e.target.value }))} /></div>
+                <div className="form-group"><label className="form-label">项目进度</label><NumberInput  type="number" min={0} max={100} value={form.progress || 0} onChange={e => setForm(f => ({ ...f, progress: e.target.value }))} /></div>
               </div>
-              <div className="form-group"><label className="form-label">项目描述</label><textarea className="form-control" rows={2} value={form.description || ''} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} /></div>
+              <div className="form-group"><label className="form-label">项目描述</label><TextArea  rows={2} value={form.description || ''} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} /></div>
             </div>
             <div className="modal-footer"><button className="btn btn-secondary" onClick={closeModal}>取消</button><button className="btn btn-primary" onClick={saveProject}>保存</button></div>
           </div>
@@ -353,27 +354,27 @@ export default function ProjectsPage() {
           <div className="modal" style={{ maxWidth: 480 }} onClick={e => e.stopPropagation()}>
             <div className="modal-header"><h2>{form.id ? '编辑任务' : '新增任务'}</h2><button className="modal-close" onClick={closeModal}><i className="fa-solid fa-xmark"/></button></div>
             <div className="modal-body">
-              <div className="form-group"><label className="form-label">任务标题 *</label><input className="form-control" value={form.title || ''} onChange={e => setForm(f => ({ ...f, title: e.target.value }))} /></div>
+              <div className="form-group"><label className="form-label">任务标题 *</label><TextInput  value={form.title || ''} onChange={e => setForm(f => ({ ...f, title: e.target.value }))} /></div>
               <div className="grid-2">
                 <div className="form-group"><label className="form-label">负责人</label>
-                  <select className="form-control" value={form.assignee_id || ''} onChange={e => setForm(f => ({ ...f, assignee_id: e.target.value }))}>
+                  <SelectInput  value={form.assignee_id || ''} onChange={e => setForm(f => ({ ...f, assignee_id: e.target.value }))}>
                     <option value="">请选择</option>
                     {users.map(u => <option key={u.id} value={u.id}>{u.full_name}</option>)}
-                  </select>
+                  </SelectInput>
                 </div>
                 <div className="form-group"><label className="form-label">优先级</label>
-                  <select className="form-control" value={form.priority || 'medium'} onChange={e => setForm(f => ({ ...f, priority: e.target.value }))}>
+                  <SelectInput  value={form.priority || 'medium'} onChange={e => setForm(f => ({ ...f, priority: e.target.value }))}>
                     <option value="high">高</option><option value="medium">中</option><option value="low">低</option>
-                  </select>
+                  </SelectInput>
                 </div>
                 <div className="form-group"><label className="form-label">状态</label>
-                  <select className="form-control" value={form.status || 'todo'} onChange={e => setForm(f => ({ ...f, status: e.target.value }))}>
+                  <SelectInput  value={form.status || 'todo'} onChange={e => setForm(f => ({ ...f, status: e.target.value }))}>
                     <option value="todo">待开始</option><option value="in_progress">进行中</option><option value="done">已完成</option>
-                  </select>
+                  </SelectInput>
                 </div>
-                <div className="form-group"><label className="form-label">截止日期</label><input className="form-control" type="date" value={form.due_date || ''} onChange={e => setForm(f => ({ ...f, due_date: e.target.value }))} /></div>
+                <div className="form-group"><label className="form-label">截止日期</label><TextInput  type="date" value={form.due_date || ''} onChange={e => setForm(f => ({ ...f, due_date: e.target.value }))} /></div>
               </div>
-              <div className="form-group"><label className="form-label">任务描述</label><textarea className="form-control" rows={2} value={form.description || ''} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} /></div>
+              <div className="form-group"><label className="form-label">任务描述</label><TextArea  rows={2} value={form.description || ''} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} /></div>
             </div>
             <div className="modal-footer"><button className="btn btn-secondary" onClick={closeModal}>取消</button><button className="btn btn-primary" onClick={saveTask}>保存</button></div>
           </div>

@@ -3,6 +3,7 @@ import api from '../../utils/api'
 import { notifyError, notifySuccess } from '../../utils/feedback'
 import { Kpi, Section, useLoad, ErrorBox, Table, Field, Loading, SubTabs, Badge } from '../finance-suite/shared'
 import { Modal, FormGrid, StatusBadge, EMPLOYMENT_TYPES, EMPLOYMENT_STATUS, ASSIGNMENT_TYPES, useDepartments, formatDateTime } from './shared'
+import { SearchInput, SelectInput, TextInput } from '../../components/ui/FormControls'
 
 const EMPTY_PERSON = {
   full_name: '', gender: '', phone: '', email: '', department_id: '', position: '', hire_date: '',
@@ -141,18 +142,18 @@ export default function PeopleModule() {
             actions={<button type="button" className="btn btn-primary btn-sm" onClick={openCreate}><i className="fa-solid fa-plus" /> 新增人员</button>}
           >
             <div className="fs-toolbar">
-              <Field label="关键字"><input className="input" placeholder="姓名 / 工号 / 手机 / 岗位" value={keyword} onChange={e => { setKeyword(e.target.value); setPage(1) }} /></Field>
+              <Field label="关键字"><SearchInput placeholder="姓名 / 工号 / 手机 / 岗位" value={keyword} onChange={e => { setKeyword(e.target.value); setPage(1) }} /></Field>
               <Field label="用工类型">
-                <select className="input" value={typeFilter} onChange={e => { setTypeFilter(e.target.value); setPage(1) }}>
+                <SelectInput  value={typeFilter} onChange={e => { setTypeFilter(e.target.value); setPage(1) }}>
                   <option value="">全部类型</option>
                   {Object.entries(EMPLOYMENT_TYPES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-                </select>
+                </SelectInput>
               </Field>
               <Field label="用工状态">
-                <select className="input" value={statusFilter} onChange={e => { setStatusFilter(e.target.value); setPage(1) }}>
+                <SelectInput  value={statusFilter} onChange={e => { setStatusFilter(e.target.value); setPage(1) }}>
                   <option value="">全部状态</option>
                   {Object.entries(EMPLOYMENT_STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-                </select>
+                </SelectInput>
               </Field>
             </div>
             <Table
@@ -259,33 +260,33 @@ export default function PeopleModule() {
           footer={<><button type="button" className="btn btn-secondary" onClick={() => setFormOpen(false)}>取消</button><button type="button" className="btn btn-primary" disabled={saving} onClick={save}>保存</button></>}
         >
           <FormGrid>
-            <Field label="姓名 *"><input className="input" value={form.full_name} onChange={e => setForm({ ...form, full_name: e.target.value })} /></Field>
-            <Field label="性别"><select className="input" value={form.gender} onChange={e => setForm({ ...form, gender: e.target.value })}><option value="">请选择</option><option value="男">男</option><option value="女">女</option></select></Field>
-            <Field label="手机"><input className="input" value={form.phone} onChange={e => setForm({ ...form, phone: e.target.value })} /></Field>
-            <Field label="邮箱"><input className="input" value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} /></Field>
+            <Field label="姓名 *"><TextInput  value={form.full_name} onChange={e => setForm({ ...form, full_name: e.target.value })} /></Field>
+            <Field label="性别"><SelectInput  value={form.gender} onChange={e => setForm({ ...form, gender: e.target.value })}><option value="">请选择</option><option value="男">男</option><option value="女">女</option></SelectInput></Field>
+            <Field label="手机"><TextInput  value={form.phone} onChange={e => setForm({ ...form, phone: e.target.value })} /></Field>
+            <Field label="邮箱"><TextInput  value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} /></Field>
             <Field label="部门">
-              <select className="input" value={form.department_id} onChange={e => setForm({ ...form, department_id: e.target.value })}>
+              <SelectInput  value={form.department_id} onChange={e => setForm({ ...form, department_id: e.target.value })}>
                 <option value="">请选择部门</option>
                 {departments.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
-              </select>
+              </SelectInput>
             </Field>
-            <Field label="岗位"><input className="input" value={form.position} onChange={e => setForm({ ...form, position: e.target.value })} /></Field>
-            <Field label="入职日期"><input type="date" className="input" value={form.hire_date} onChange={e => setForm({ ...form, hire_date: e.target.value })} /></Field>
+            <Field label="岗位"><TextInput  value={form.position} onChange={e => setForm({ ...form, position: e.target.value })} /></Field>
+            <Field label="入职日期"><TextInput type="date"  value={form.hire_date} onChange={e => setForm({ ...form, hire_date: e.target.value })} /></Field>
             <Field label="用工类型">
-              <select className="input" value={form.employment_type} onChange={e => setForm({ ...form, employment_type: e.target.value })}>
+              <SelectInput  value={form.employment_type} onChange={e => setForm({ ...form, employment_type: e.target.value })}>
                 {Object.entries(EMPLOYMENT_TYPES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-              </select>
+              </SelectInput>
             </Field>
             <Field label="用工状态">
-              <select className="input" value={form.employment_status} onChange={e => setForm({ ...form, employment_status: e.target.value })}>
+              <SelectInput  value={form.employment_status} onChange={e => setForm({ ...form, employment_status: e.target.value })}>
                 {Object.entries(EMPLOYMENT_STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-              </select>
+              </SelectInput>
             </Field>
-            <Field label="工作地点"><input className="input" value={form.work_location} onChange={e => setForm({ ...form, work_location: e.target.value })} /></Field>
-            <Field label="学历"><input className="input" value={form.education} onChange={e => setForm({ ...form, education: e.target.value })} /></Field>
-            <Field label="婚姻状况"><select className="input" value={form.marital_status} onChange={e => setForm({ ...form, marital_status: e.target.value })}><option value="">请选择</option><option value="未婚">未婚</option><option value="已婚">已婚</option></select></Field>
-            <Field label="银行卡号"><input className="input" value={form.bank_account} onChange={e => setForm({ ...form, bank_account: e.target.value })} /></Field>
-            <Field label="备注"><input className="input" value={form.notes} onChange={e => setForm({ ...form, notes: e.target.value })} /></Field>
+            <Field label="工作地点"><TextInput  value={form.work_location} onChange={e => setForm({ ...form, work_location: e.target.value })} /></Field>
+            <Field label="学历"><TextInput  value={form.education} onChange={e => setForm({ ...form, education: e.target.value })} /></Field>
+            <Field label="婚姻状况"><SelectInput  value={form.marital_status} onChange={e => setForm({ ...form, marital_status: e.target.value })}><option value="">请选择</option><option value="未婚">未婚</option><option value="已婚">已婚</option></SelectInput></Field>
+            <Field label="银行卡号"><TextInput  value={form.bank_account} onChange={e => setForm({ ...form, bank_account: e.target.value })} /></Field>
+            <Field label="备注"><TextInput  value={form.notes} onChange={e => setForm({ ...form, notes: e.target.value })} /></Field>
           </FormGrid>
         </Modal>
       ) : null}
@@ -339,11 +340,11 @@ export default function PeopleModule() {
           footer={<><button type="button" className="btn btn-secondary" onClick={() => setCollectTarget(null)}>取消</button><button type="button" className="btn btn-primary" disabled={saving} onClick={submitCollect}>保存</button></>}
         >
           <FormGrid>
-            <Field label="学历"><input className="input" value={collectForm.education || ''} onChange={e => setCollectForm({ ...collectForm, education: e.target.value })} /></Field>
-            <Field label="婚姻状况"><select className="input" value={collectForm.marital_status || ''} onChange={e => setCollectForm({ ...collectForm, marital_status: e.target.value })}><option value="">请选择</option><option value="未婚">未婚</option><option value="已婚">已婚</option></select></Field>
-            <Field label="银行卡号"><input className="input" value={collectForm.bank_account || ''} onChange={e => setCollectForm({ ...collectForm, bank_account: e.target.value })} /></Field>
-            <Field label="紧急联系电话"><input className="input" value={collectForm.emergency_contact_phone || ''} onChange={e => setCollectForm({ ...collectForm, emergency_contact_phone: e.target.value })} /></Field>
-            <Field label="住址"><input className="input" value={collectForm.address || ''} onChange={e => setCollectForm({ ...collectForm, address: e.target.value })} /></Field>
+            <Field label="学历"><TextInput  value={collectForm.education || ''} onChange={e => setCollectForm({ ...collectForm, education: e.target.value })} /></Field>
+            <Field label="婚姻状况"><SelectInput  value={collectForm.marital_status || ''} onChange={e => setCollectForm({ ...collectForm, marital_status: e.target.value })}><option value="">请选择</option><option value="未婚">未婚</option><option value="已婚">已婚</option></SelectInput></Field>
+            <Field label="银行卡号"><TextInput  value={collectForm.bank_account || ''} onChange={e => setCollectForm({ ...collectForm, bank_account: e.target.value })} /></Field>
+            <Field label="紧急联系电话"><TextInput  value={collectForm.emergency_contact_phone || ''} onChange={e => setCollectForm({ ...collectForm, emergency_contact_phone: e.target.value })} /></Field>
+            <Field label="住址"><TextInput  value={collectForm.address || ''} onChange={e => setCollectForm({ ...collectForm, address: e.target.value })} /></Field>
           </FormGrid>
         </Modal>
       ) : null}
@@ -356,15 +357,15 @@ export default function PeopleModule() {
         >
           <FormGrid>
             <Field label="员工 *">
-              <select className="input" value={changeForm.employee_id} onChange={e => setChangeForm({ ...changeForm, employee_id: e.target.value })}>
+              <SelectInput  value={changeForm.employee_id} onChange={e => setChangeForm({ ...changeForm, employee_id: e.target.value })}>
                 <option value="">请选择员工</option>
                 {rows.map(e => <option key={e.id} value={e.id}>{e.full_name}（{e.employee_no}）</option>)}
-              </select>
+              </SelectInput>
             </Field>
-            <Field label="变更原因"><input className="input" value={changeForm.reason} onChange={e => setChangeForm({ ...changeForm, reason: e.target.value })} /></Field>
-            <Field label="新手机号"><input className="input" value={changeForm.phone} onChange={e => setChangeForm({ ...changeForm, phone: e.target.value })} /></Field>
-            <Field label="新邮箱"><input className="input" value={changeForm.email} onChange={e => setChangeForm({ ...changeForm, email: e.target.value })} /></Field>
-            <Field label="新住址"><input className="input" value={changeForm.address} onChange={e => setChangeForm({ ...changeForm, address: e.target.value })} /></Field>
+            <Field label="变更原因"><TextInput  value={changeForm.reason} onChange={e => setChangeForm({ ...changeForm, reason: e.target.value })} /></Field>
+            <Field label="新手机号"><TextInput  value={changeForm.phone} onChange={e => setChangeForm({ ...changeForm, phone: e.target.value })} /></Field>
+            <Field label="新邮箱"><TextInput  value={changeForm.email} onChange={e => setChangeForm({ ...changeForm, email: e.target.value })} /></Field>
+            <Field label="新住址"><TextInput  value={changeForm.address} onChange={e => setChangeForm({ ...changeForm, address: e.target.value })} /></Field>
           </FormGrid>
         </Modal>
       ) : null}

@@ -4,6 +4,7 @@ import Modal from '../../components/ui/Modal'
 import { notifyError, notifySuccess } from '../../utils/feedback'
 import { normalizeCurrencyList } from '../../utils/currency'
 import { Kpi, Section, Badge, Money, useLoad, ErrorBox, Table, SubTabs, Field } from './shared'
+import { NumberInput, SelectInput, TextInput } from '../../components/ui/FormControls'
 
 const STATUS = {
   draft: { label: '草稿', tone: 'neutral' },
@@ -193,26 +194,26 @@ export default function ExpensesModule() {
           )}
         >
           <div className="fs-form-grid">
-            <Field label="报销事由 *"><input className="input" value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} placeholder="例如：客户拜访差旅费" /></Field>
+            <Field label="报销事由 *"><TextInput  value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} placeholder="例如：客户拜访差旅费" /></Field>
             <Field label="费用类别">
-              <select className="input" value={form.category} onChange={e => setForm({ ...form, category: e.target.value })}>
+              <SelectInput  value={form.category} onChange={e => setForm({ ...form, category: e.target.value })}>
                 {Object.entries(CATEGORY).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-              </select>
+              </SelectInput>
             </Field>
             <Field label="所属部门">
-              <select className="input" value={form.department_id} onChange={e => setForm({ ...form, department_id: e.target.value })}>
+              <SelectInput  value={form.department_id} onChange={e => setForm({ ...form, department_id: e.target.value })}>
                 <option value="">请选择部门</option>
                 {deptList.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
-              </select>
+              </SelectInput>
             </Field>
-            <Field label="报销金额 *"><input className="input" type="number" value={form.amount} onChange={e => setForm({ ...form, amount: e.target.value })} placeholder="0.00" /></Field>
+            <Field label="报销金额 *"><NumberInput  type="number" value={form.amount} onChange={e => setForm({ ...form, amount: e.target.value })} placeholder="0.00" /></Field>
             <Field label="币种">
-              <select className="input" value={form.currency} onChange={e => setForm({ ...form, currency: e.target.value })}>
+              <SelectInput  value={form.currency} onChange={e => setForm({ ...form, currency: e.target.value })}>
                 {(currencyList.length ? currencyList : [{ code: 'CNY' }, { code: 'USD' }]).map(c => <option key={c.code} value={c.code}>{c.code}</option>)}
-              </select>
+              </SelectInput>
             </Field>
-            <Field label="费用日期"><input className="input" type="date" value={form.expense_date} onChange={e => setForm({ ...form, expense_date: e.target.value })} /></Field>
-            <Field label="说明"><input className="input" value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} /></Field>
+            <Field label="费用日期"><TextInput  type="date" value={form.expense_date} onChange={e => setForm({ ...form, expense_date: e.target.value })} /></Field>
+            <Field label="说明"><TextInput  value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} /></Field>
           </div>
         </Modal>
       ) : null}
@@ -229,18 +230,18 @@ export default function ExpensesModule() {
           )}
         >
           <Field label="部门 *">
-            <select className="input" value={budgetForm.department_id} onChange={e => setBudgetForm({ ...budgetForm, department_id: e.target.value })}>
+            <SelectInput  value={budgetForm.department_id} onChange={e => setBudgetForm({ ...budgetForm, department_id: e.target.value })}>
               <option value="">请选择部门</option>
               {deptList.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
-            </select>
+            </SelectInput>
           </Field>
           <Field label="费用类别">
-            <select className="input" value={budgetForm.category} onChange={e => setBudgetForm({ ...budgetForm, category: e.target.value })}>
+            <SelectInput  value={budgetForm.category} onChange={e => setBudgetForm({ ...budgetForm, category: e.target.value })}>
               {Object.entries(CATEGORY).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-            </select>
+            </SelectInput>
           </Field>
-          <Field label="预算期间"><input className="input" type="month" value={budgetForm.period} onChange={e => setBudgetForm({ ...budgetForm, period: e.target.value })} /></Field>
-          <Field label="预算金额 *"><input className="input" type="number" value={budgetForm.budget_amount} onChange={e => setBudgetForm({ ...budgetForm, budget_amount: e.target.value })} placeholder="0.00" /></Field>
+          <Field label="预算期间"><TextInput  type="month" value={budgetForm.period} onChange={e => setBudgetForm({ ...budgetForm, period: e.target.value })} /></Field>
+          <Field label="预算金额 *"><NumberInput  type="number" value={budgetForm.budget_amount} onChange={e => setBudgetForm({ ...budgetForm, budget_amount: e.target.value })} placeholder="0.00" /></Field>
         </Modal>
       ) : null}
 
@@ -257,10 +258,10 @@ export default function ExpensesModule() {
         >
           <p className="fs-detail-notes">付款金额：<Money value={payTarget.base_amount} />（{payTarget.currency} {payTarget.amount}）</p>
           <Field label="付款账户" hint="选择出纳账户后将自动生成现金银行流水">
-            <select className="input" value={payAccount} onChange={e => setPayAccount(e.target.value)}>
+            <SelectInput  value={payAccount} onChange={e => setPayAccount(e.target.value)}>
               <option value="">不关联出纳账户</option>
               {accountList.map(a => <option key={a.id} value={a.id}>{a.name}（余额 {a.balance.toLocaleString()}）</option>)}
-            </select>
+            </SelectInput>
           </Field>
         </Modal>
       ) : null}

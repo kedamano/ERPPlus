@@ -6,6 +6,7 @@ import {
   Kpi, Section, Badge, useLoad, ErrorBox, Table, Field,
   UNIT_TYPES, STATUS_META, useCanManage, HistoryList, listOf,
 } from './shared'
+import { MasterDataSelect, NumberInput, SelectInput, TextInput } from '../../components/ui/FormControls'
 
 const ADMIN_TYPES = ['group', 'company', 'branch', 'department']
 
@@ -129,14 +130,14 @@ export default function UnitsModule({ unitType = 'admin' }) {
       >
         <div className="fs-toolbar">
           <Field label="关键字">
-            <input className="input" value={keyword} onChange={e => setKeyword(e.target.value)} placeholder="编码 / 名称 / 负责人" />
+            <TextInput  value={keyword} onChange={e => setKeyword(e.target.value)} placeholder="编码 / 名称 / 负责人" />
           </Field>
           <Field label="状态">
-            <select className="input" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
+            <SelectInput  value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
               <option value="">全部状态</option>
               <option value="active">启用</option>
               <option value="inactive">停用</option>
-            </select>
+            </SelectInput>
           </Field>
           <button type="button" className="btn btn-secondary btn-sm" onClick={units.reload}><i className="fa-solid fa-rotate-right" /> 刷新</button>
         </div>
@@ -187,40 +188,46 @@ export default function UnitsModule({ unitType = 'admin' }) {
         >
           <div className="fs-form-grid">
             <Field label="组织编码 *">
-              <input className="input" value={form.code || ''} disabled={!!form.id} onChange={e => setForm({ ...form, code: e.target.value })} placeholder="例如：DEPT-RD" />
+              <TextInput  value={form.code || ''} disabled={!!form.id} onChange={e => setForm({ ...form, code: e.target.value })} placeholder="例如：DEPT-RD" />
             </Field>
             <Field label="组织名称 *">
-              <input className="input" value={form.name || ''} onChange={e => setForm({ ...form, name: e.target.value })} placeholder={copy.namePlaceholder} />
+              <TextInput  value={form.name || ''} onChange={e => setForm({ ...form, name: e.target.value })} placeholder={copy.namePlaceholder} />
             </Field>
             <Field label="组织类型">
               {unitType === 'admin' ? (
-                <select className="input" value={form.unit_type || 'department'} onChange={e => setForm({ ...form, unit_type: e.target.value })}>
+                <SelectInput  value={form.unit_type || 'department'} onChange={e => setForm({ ...form, unit_type: e.target.value })}>
                   {ADMIN_TYPES.map(t => <option key={t} value={t}>{(UNIT_TYPES[t] || {}).label || t}</option>)}
-                </select>
+                </SelectInput>
               ) : (
-                <input className="input" value={(UNIT_TYPES[form.unit_type] || {}).label || form.unit_type || ''} disabled />
+                <TextInput  value={(UNIT_TYPES[form.unit_type] || {}).label || form.unit_type || ''} disabled />
               )}
             </Field>
             <Field label="上级组织">
-              <select className="input" value={form.parent_id || ''} onChange={e => setForm({ ...form, parent_id: e.target.value })}>
-                <option value="">无（顶级组织）</option>
-                {unitList.filter(u => u.id !== form.id).map(u => <option key={u.id} value={u.id}>{u.name}（{u.code}）</option>)}
-              </select>
+              <MasterDataSelect
+                value={form.parent_id || ''}
+                onChange={value => setForm({ ...form, parent_id: value })}
+                options={unitList.filter(u => u.id !== form.id).map(u => ({ value: u.id, label: u.name, code: u.code }))}
+                placeholder="无（顶级组织）"
+                searchPlaceholder="搜索组织名称 / 编码"
+              />
             </Field>
             <Field label="负责人">
-              <select className="input" value={form.leader_id || ''} onChange={e => setForm({ ...form, leader_id: e.target.value })}>
-                <option value="">未指定</option>
-                {userList.map(u => <option key={u.id} value={u.id}>{u.full_name || u.username}</option>)}
-              </select>
+              <MasterDataSelect
+                value={form.leader_id || ''}
+                onChange={value => setForm({ ...form, leader_id: value })}
+                options={userList.map(u => ({ value: u.id, label: u.full_name || u.username, code: u.username, description: u.department_name || u.email || '' }))}
+                placeholder="未指定"
+                searchPlaceholder="搜索姓名 / 用户名"
+              />
             </Field>
             <Field label="成本中心">
-              <input className="input" value={form.cost_center || ''} onChange={e => setForm({ ...form, cost_center: e.target.value })} placeholder="例如：CC-RD" />
+              <TextInput  value={form.cost_center || ''} onChange={e => setForm({ ...form, cost_center: e.target.value })} placeholder="例如：CC-RD" />
             </Field>
             <Field label="排序号">
-              <input className="input" type="number" value={form.sort_order ?? 0} onChange={e => setForm({ ...form, sort_order: e.target.value })} />
+              <NumberInput  type="number" value={form.sort_order ?? 0} onChange={e => setForm({ ...form, sort_order: e.target.value })} />
             </Field>
             <Field label="描述">
-              <input className="input" value={form.description || ''} onChange={e => setForm({ ...form, description: e.target.value })} placeholder="组织职责说明" />
+              <TextInput  value={form.description || ''} onChange={e => setForm({ ...form, description: e.target.value })} placeholder="组织职责说明" />
             </Field>
           </div>
         </Modal>

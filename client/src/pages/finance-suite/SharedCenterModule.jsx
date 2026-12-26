@@ -3,6 +3,7 @@ import api from '../../utils/api'
 import Modal from '../../components/ui/Modal'
 import { notifyError, notifySuccess } from '../../utils/feedback'
 import { Kpi, Section, Badge, Money, useLoad, ErrorBox, Table, SubTabs, Field } from './shared'
+import { NumberInput, SelectInput, TextArea, TextInput } from '../../components/ui/FormControls'
 
 const STATUS = {
   pending: { label: '待认领', tone: 'warning' },
@@ -372,28 +373,28 @@ export default function SharedCenterModule() {
         >
           <div className="fs-form-grid">
             <Field label="任务标题 *">
-              <input className="input" value={taskForm.title} onChange={e => setTaskForm({ ...taskForm, title: e.target.value })} placeholder="例如：销售发票复核" />
+              <TextInput  value={taskForm.title} onChange={e => setTaskForm({ ...taskForm, title: e.target.value })} placeholder="例如：销售发票复核" />
             </Field>
             <Field label="任务类型">
-              <select className="input" value={taskForm.type} onChange={e => setTaskForm({ ...taskForm, type: e.target.value })}>
+              <SelectInput  value={taskForm.type} onChange={e => setTaskForm({ ...taskForm, type: e.target.value })}>
                 {Object.entries(TYPE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-              </select>
+              </SelectInput>
             </Field>
             <Field label="优先级">
-              <select className="input" value={taskForm.priority} onChange={e => setTaskForm({ ...taskForm, priority: e.target.value })}>
+              <SelectInput  value={taskForm.priority} onChange={e => setTaskForm({ ...taskForm, priority: e.target.value })}>
                 <option value="high">高</option>
                 <option value="medium">中</option>
                 <option value="low">低</option>
-              </select>
+              </SelectInput>
             </Field>
             <Field label="金额">
-              <input className="input" type="number" value={taskForm.amount} onChange={e => setTaskForm({ ...taskForm, amount: e.target.value })} placeholder="0.00" />
+              <NumberInput  type="number" value={taskForm.amount} onChange={e => setTaskForm({ ...taskForm, amount: e.target.value })} placeholder="0.00" />
             </Field>
             <Field label="截止日期">
-              <input className="input" type="date" value={taskForm.due_at} onChange={e => setTaskForm({ ...taskForm, due_at: e.target.value })} />
+              <TextInput  type="date" value={taskForm.due_at} onChange={e => setTaskForm({ ...taskForm, due_at: e.target.value })} />
             </Field>
             <Field label="备注">
-              <input className="input" value={taskForm.notes} onChange={e => setTaskForm({ ...taskForm, notes: e.target.value })} placeholder="任务说明" />
+              <TextInput  value={taskForm.notes} onChange={e => setTaskForm({ ...taskForm, notes: e.target.value })} placeholder="任务说明" />
             </Field>
           </div>
         </Modal>
@@ -410,11 +411,11 @@ export default function SharedCenterModule() {
             </>
           )}
         >
-          <Field label="服务编码 *"><input className="input" value={catalogForm.code} onChange={e => setCatalogForm({ ...catalogForm, code: e.target.value })} placeholder="SVC-XXX" /></Field>
-          <Field label="服务名称 *"><input className="input" value={catalogForm.name} onChange={e => setCatalogForm({ ...catalogForm, name: e.target.value })} /></Field>
-          <Field label="分类"><input className="input" value={catalogForm.category} onChange={e => setCatalogForm({ ...catalogForm, category: e.target.value })} /></Field>
-          <Field label="SLA（小时）"><input className="input" type="number" value={catalogForm.sla_hours} onChange={e => setCatalogForm({ ...catalogForm, sla_hours: e.target.value })} /></Field>
-          <Field label="说明"><input className="input" value={catalogForm.description} onChange={e => setCatalogForm({ ...catalogForm, description: e.target.value })} /></Field>
+          <Field label="服务编码 *"><TextInput  value={catalogForm.code} onChange={e => setCatalogForm({ ...catalogForm, code: e.target.value })} placeholder="SVC-XXX" /></Field>
+          <Field label="服务名称 *"><TextInput  value={catalogForm.name} onChange={e => setCatalogForm({ ...catalogForm, name: e.target.value })} /></Field>
+          <Field label="分类"><TextInput  value={catalogForm.category} onChange={e => setCatalogForm({ ...catalogForm, category: e.target.value })} /></Field>
+          <Field label="SLA（小时）"><NumberInput  type="number" value={catalogForm.sla_hours} onChange={e => setCatalogForm({ ...catalogForm, sla_hours: e.target.value })} /></Field>
+          <Field label="说明"><TextInput  value={catalogForm.description} onChange={e => setCatalogForm({ ...catalogForm, description: e.target.value })} /></Field>
         </Modal>
       ) : null}
 
@@ -429,10 +430,10 @@ export default function SharedCenterModule() {
             </>
           )}
         >
-          <Field label="标题 *"><input className="input" value={kbForm.title} onChange={e => setKbForm({ ...kbForm, title: e.target.value })} /></Field>
-          <Field label="分类"><input className="input" value={kbForm.category} onChange={e => setKbForm({ ...kbForm, category: e.target.value })} /></Field>
-          <Field label="内容"><textarea className="input" rows={4} value={kbForm.content} onChange={e => setKbForm({ ...kbForm, content: e.target.value })} /></Field>
-          <Field label="标签" hint="多个标签用逗号分隔"><input className="input" value={kbForm.tags} onChange={e => setKbForm({ ...kbForm, tags: e.target.value })} /></Field>
+          <Field label="标题 *"><TextInput  value={kbForm.title} onChange={e => setKbForm({ ...kbForm, title: e.target.value })} /></Field>
+          <Field label="分类"><TextInput  value={kbForm.category} onChange={e => setKbForm({ ...kbForm, category: e.target.value })} /></Field>
+          <Field label="内容"><TextArea  rows={4} value={kbForm.content} onChange={e => setKbForm({ ...kbForm, content: e.target.value })} /></Field>
+          <Field label="标签" hint="多个标签用逗号分隔"><TextInput  value={kbForm.tags} onChange={e => setKbForm({ ...kbForm, tags: e.target.value })} /></Field>
         </Modal>
       ) : null}
 
@@ -447,14 +448,14 @@ export default function SharedCenterModule() {
             </>
           )}
         >
-          <Field label="规则名称 *"><input className="input" value={ruleForm.name} onChange={e => setRuleForm({ ...ruleForm, name: e.target.value })} /></Field>
+          <Field label="规则名称 *"><TextInput  value={ruleForm.name} onChange={e => setRuleForm({ ...ruleForm, name: e.target.value })} /></Field>
           <Field label="任务类型">
-            <select className="input" value={ruleForm.type} onChange={e => setRuleForm({ ...ruleForm, type: e.target.value })}>
+            <SelectInput  value={ruleForm.type} onChange={e => setRuleForm({ ...ruleForm, type: e.target.value })}>
               {Object.entries(TYPE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-            </select>
+            </SelectInput>
           </Field>
-          <Field label="目标角色"><input className="input" value={ruleForm.target_role} onChange={e => setRuleForm({ ...ruleForm, target_role: e.target.value })} /></Field>
-          <Field label="排序"><input className="input" type="number" value={ruleForm.priority} onChange={e => setRuleForm({ ...ruleForm, priority: e.target.value })} /></Field>
+          <Field label="目标角色"><TextInput  value={ruleForm.target_role} onChange={e => setRuleForm({ ...ruleForm, target_role: e.target.value })} /></Field>
+          <Field label="排序"><NumberInput  type="number" value={ruleForm.priority} onChange={e => setRuleForm({ ...ruleForm, priority: e.target.value })} /></Field>
         </Modal>
       ) : null}
 
@@ -470,13 +471,13 @@ export default function SharedCenterModule() {
           )}
         >
           <Field label="抽检任务 *">
-            <select className="input" value={qcForm.task_id} onChange={e => setQcForm({ ...qcForm, task_id: e.target.value })}>
+            <SelectInput  value={qcForm.task_id} onChange={e => setQcForm({ ...qcForm, task_id: e.target.value })}>
               <option value="">请选择任务</option>
               {taskRows.map(t => <option key={t.id} value={t.id}>{t.task_no} · {t.title}</option>)}
-            </select>
+            </SelectInput>
           </Field>
-          <Field label="质量评分（0-100）"><input className="input" type="number" value={qcForm.score} onChange={e => setQcForm({ ...qcForm, score: e.target.value })} /></Field>
-          <Field label="问题说明"><input className="input" value={qcForm.issues} onChange={e => setQcForm({ ...qcForm, issues: e.target.value })} /></Field>
+          <Field label="质量评分（0-100）"><NumberInput  type="number" value={qcForm.score} onChange={e => setQcForm({ ...qcForm, score: e.target.value })} /></Field>
+          <Field label="问题说明"><TextInput  value={qcForm.issues} onChange={e => setQcForm({ ...qcForm, issues: e.target.value })} /></Field>
         </Modal>
       ) : null}
 
@@ -508,16 +509,16 @@ export default function SharedCenterModule() {
                   </>
                 ) : null}
                 {detail.status === 'approved' ? <button type="button" className="btn btn-primary btn-sm" onClick={() => taskAction(detail.id, 'complete')}>标记完成</button> : null}
-                <select className="input fs-inline-select" aria-label="调整优先级" value={detail.priority} onChange={e => taskAction(detail.id, 'priority', { priority: e.target.value })}>
+                <SelectInput className="fs-inline-select" aria-label="调整优先级" value={detail.priority} onChange={e => taskAction(detail.id, 'priority', { priority: e.target.value })}>
                   <option value="high">高优先级</option>
                   <option value="medium">中优先级</option>
                   <option value="low">低优先级</option>
-                </select>
+                </SelectInput>
                 {userList.length > 0 ? (
-                  <select className="input fs-inline-select" aria-label="转派处理人" value="" onChange={e => { if (e.target.value) taskAction(detail.id, 'transfer', { assignee_id: e.target.value }) }}>
+                  <SelectInput className="fs-inline-select" aria-label="转派处理人" value="" onChange={e => { if (e.target.value) taskAction(detail.id, 'transfer', { assignee_id: e.target.value }) }}>
                     <option value="">转派给...</option>
                     {userList.map(u => <option key={u.id} value={u.id}>{u.full_name || u.username}</option>)}
-                  </select>
+                  </SelectInput>
                 ) : null}
               </div>
               <h5 className="fs-detail-subtitle">任务轨迹</h5>

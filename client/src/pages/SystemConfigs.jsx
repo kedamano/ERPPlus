@@ -3,6 +3,7 @@ import { AuthContext } from '../App'
 import api from '../utils/api'
 import { notifyError, notifySuccess } from '../utils/feedback'
 import './SharedPages.css'
+import { SearchInput, SelectInput, TextArea, TextInput } from '../components/ui/FormControls'
 
 export default function SystemConfigs() {
   const { user } = useContext(AuthContext)
@@ -65,7 +66,7 @@ export default function SystemConfigs() {
           <p className="page-subtitle">管理系统配置项（键值对），支持文本、数字、布尔、JSON 等类型</p>
         </div>
         <div style={{ display: 'flex', gap: 10 }}>
-          <input className="form-control search-input" placeholder="搜索配置..." value={search} onChange={e => setSearch(e.target.value)} />
+          <SearchInput className="search-input" placeholder="搜索配置..." value={search} onChange={e => setSearch(e.target.value)} />
           {isAdmin && (
             <button className="btn btn-primary" onClick={() => { setEditing(null); setForm({ config_key: '', config_value: '', config_type: 'text', description: '', is_public: false }); setShowForm(true) }}>
               <i className="fa-solid fa-plus" style={{ marginRight: 6 }} />添加配置
@@ -84,41 +85,41 @@ export default function SystemConfigs() {
             <form onSubmit={handleSubmit}>
               <div className="form-group">
                 <label className="form-label">配置键 *</label>
-                <input className="form-control" value={form.config_key} onChange={e => setForm(f => ({ ...f, config_key: e.target.value }))} disabled={!!editing} placeholder="例如: system.name" required />
+                <TextInput  value={form.config_key} onChange={e => setForm(f => ({ ...f, config_key: e.target.value }))} disabled={!!editing} placeholder="例如: system.name" required />
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
                 <div className="form-group">
                   <label className="form-label">类型</label>
-                  <select className="form-control" value={form.config_type} onChange={e => setForm(f => ({ ...f, config_type: e.target.value }))}>
+                  <SelectInput  value={form.config_type} onChange={e => setForm(f => ({ ...f, config_type: e.target.value }))}>
                     <option value="text">文本</option>
                     <option value="number">数字</option>
                     <option value="boolean">布尔</option>
                     <option value="json">JSON</option>
                     <option value="select">选项</option>
-                  </select>
+                  </SelectInput>
                 </div>
                 <div className="form-group">
                   <label className="form-label">公开</label>
-                  <select className="form-control" value={form.is_public ? '1' : '0'} onChange={e => setForm(f => ({ ...f, is_public: e.target.value === '1' }))}>
+                  <SelectInput  value={form.is_public ? '1' : '0'} onChange={e => setForm(f => ({ ...f, is_public: e.target.value === '1' }))}>
                     <option value="0">仅管理员可见</option>
                     <option value="1">所有人可见</option>
-                  </select>
+                  </SelectInput>
                 </div>
               </div>
               <div className="form-group">
                 <label className="form-label">配置值</label>
                 {form.config_type === 'boolean' ? (
-                  <select className="form-control" value={form.config_value} onChange={e => setForm(f => ({ ...f, config_value: e.target.value }))}>
+                  <SelectInput  value={form.config_value} onChange={e => setForm(f => ({ ...f, config_value: e.target.value }))}>
                     <option value="true">True</option>
                     <option value="false">False</option>
-                  </select>
+                  </SelectInput>
                 ) : (
-                  <textarea className="form-control" rows={form.config_type === 'json' ? 4 : 2} value={form.config_value} onChange={e => setForm(f => ({ ...f, config_value: e.target.value }))} placeholder={form.config_type === 'json' ? '{' + '"key": "value"}' : '输入配置值'} />
+                  <TextArea  rows={form.config_type === 'json' ? 4 : 2} value={form.config_value} onChange={e => setForm(f => ({ ...f, config_value: e.target.value }))} placeholder={form.config_type === 'json' ? '{' + '"key": "value"}' : '输入配置值'} />
                 )}
               </div>
               <div className="form-group">
                 <label className="form-label">说明</label>
-                <input className="form-control" value={form.description} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} placeholder="配置项用途描述" />
+                <TextInput  value={form.description} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} placeholder="配置项用途描述" />
               </div>
               <div style={{ display: 'flex', gap: 10, marginTop: 20 }}>
                 <button type="submit" className="btn btn-primary"><i className="fa-solid fa-check" style={{ marginRight: 6 }} />保存</button>

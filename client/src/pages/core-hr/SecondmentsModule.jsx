@@ -3,6 +3,7 @@ import api from '../../utils/api'
 import { notifyError, notifySuccess } from '../../utils/feedback'
 import { Kpi, Section, useLoad, ErrorBox, Table, Field, Loading } from '../finance-suite/shared'
 import { Modal, FormGrid, StatusBadge, SECONDMENT_TYPES, SECONDMENT_STATUS, useEmployees, formatDateTime } from './shared'
+import { NumberInput, SearchInput, SelectInput, TextInput } from '../../components/ui/FormControls'
 
 const EMPTY = { employee_id: '', secondment_type: 'dispatch', host_unit: '', host_department: '', host_location: '', start_date: '', end_date: '', allowance: '', notes: '' }
 
@@ -110,12 +111,12 @@ export default function SecondmentsModule() {
         actions={<button type="button" className="btn btn-primary btn-sm" onClick={openCreate}><i className="fa-solid fa-plus" /> 新增外派</button>}
       >
         <div className="fs-toolbar">
-          <Field label="关键字"><input className="input" placeholder="姓名 / 工号 / 派驻单位" value={keyword} onChange={e => setKeyword(e.target.value)} /></Field>
+          <Field label="关键字"><SearchInput placeholder="姓名 / 工号 / 派驻单位" value={keyword} onChange={e => setKeyword(e.target.value)} /></Field>
           <Field label="状态">
-            <select className="input" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
+            <SelectInput  value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
               <option value="">全部状态</option>
               {Object.entries(SECONDMENT_STATUS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
-            </select>
+            </SelectInput>
           </Field>
         </div>
         <Table
@@ -153,24 +154,24 @@ export default function SecondmentsModule() {
           <FormGrid>
             {!editing ? (
               <Field label="员工 *">
-                <select className="input" value={form.employee_id} onChange={e => setForm({ ...form, employee_id: e.target.value })}>
+                <SelectInput  value={form.employee_id} onChange={e => setForm({ ...form, employee_id: e.target.value })}>
                   <option value="">请选择员工</option>
                   {employees.map(e => <option key={e.id} value={e.id}>{e.full_name}（{e.employee_no}）</option>)}
-                </select>
+                </SelectInput>
               </Field>
             ) : null}
             <Field label="外派类型">
-              <select className="input" value={form.secondment_type} onChange={e => setForm({ ...form, secondment_type: e.target.value })}>
+              <SelectInput  value={form.secondment_type} onChange={e => setForm({ ...form, secondment_type: e.target.value })}>
                 {Object.entries(SECONDMENT_TYPES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-              </select>
+              </SelectInput>
             </Field>
-            <Field label="派驻单位 *"><input className="input" value={form.host_unit} onChange={e => setForm({ ...form, host_unit: e.target.value })} /></Field>
-            <Field label="派驻部门"><input className="input" value={form.host_department} onChange={e => setForm({ ...form, host_department: e.target.value })} /></Field>
-            <Field label="派驻地点"><input className="input" value={form.host_location} onChange={e => setForm({ ...form, host_location: e.target.value })} /></Field>
-            <Field label="开始日期"><input type="date" className="input" value={form.start_date} onChange={e => setForm({ ...form, start_date: e.target.value })} /></Field>
-            <Field label="结束日期"><input type="date" className="input" value={form.end_date} onChange={e => setForm({ ...form, end_date: e.target.value })} /></Field>
-            <Field label="外派补贴"><input type="number" className="input" value={form.allowance} onChange={e => setForm({ ...form, allowance: e.target.value })} /></Field>
-            <Field label="备注"><input className="input" value={form.notes} onChange={e => setForm({ ...form, notes: e.target.value })} /></Field>
+            <Field label="派驻单位 *"><TextInput  value={form.host_unit} onChange={e => setForm({ ...form, host_unit: e.target.value })} /></Field>
+            <Field label="派驻部门"><TextInput  value={form.host_department} onChange={e => setForm({ ...form, host_department: e.target.value })} /></Field>
+            <Field label="派驻地点"><TextInput  value={form.host_location} onChange={e => setForm({ ...form, host_location: e.target.value })} /></Field>
+            <Field label="开始日期"><TextInput type="date"  value={form.start_date} onChange={e => setForm({ ...form, start_date: e.target.value })} /></Field>
+            <Field label="结束日期"><TextInput type="date"  value={form.end_date} onChange={e => setForm({ ...form, end_date: e.target.value })} /></Field>
+            <Field label="外派补贴"><NumberInput type="number"  value={form.allowance} onChange={e => setForm({ ...form, allowance: e.target.value })} /></Field>
+            <Field label="备注"><TextInput  value={form.notes} onChange={e => setForm({ ...form, notes: e.target.value })} /></Field>
           </FormGrid>
         </Modal>
       ) : null}
@@ -183,12 +184,12 @@ export default function SecondmentsModule() {
         >
           <p className="fs-muted">员工：{changeTarget.employee_name} · {changeTarget.host_unit}</p>
           <FormGrid>
-            <Field label="派驻单位"><input className="input" value={changeForm.host_unit || ''} onChange={e => setChangeForm({ ...changeForm, host_unit: e.target.value })} /></Field>
-            <Field label="派驻部门"><input className="input" value={changeForm.host_department || ''} onChange={e => setChangeForm({ ...changeForm, host_department: e.target.value })} /></Field>
-            <Field label="派驻地点"><input className="input" value={changeForm.host_location || ''} onChange={e => setChangeForm({ ...changeForm, host_location: e.target.value })} /></Field>
-            <Field label="结束日期"><input type="date" className="input" value={changeForm.end_date || ''} onChange={e => setChangeForm({ ...changeForm, end_date: e.target.value })} /></Field>
-            <Field label="外派补贴"><input type="number" className="input" value={changeForm.allowance ?? ''} onChange={e => setChangeForm({ ...changeForm, allowance: e.target.value })} /></Field>
-            <Field label="变更说明"><input className="input" value={changeForm.notes || ''} onChange={e => setChangeForm({ ...changeForm, notes: e.target.value })} /></Field>
+            <Field label="派驻单位"><TextInput  value={changeForm.host_unit || ''} onChange={e => setChangeForm({ ...changeForm, host_unit: e.target.value })} /></Field>
+            <Field label="派驻部门"><TextInput  value={changeForm.host_department || ''} onChange={e => setChangeForm({ ...changeForm, host_department: e.target.value })} /></Field>
+            <Field label="派驻地点"><TextInput  value={changeForm.host_location || ''} onChange={e => setChangeForm({ ...changeForm, host_location: e.target.value })} /></Field>
+            <Field label="结束日期"><TextInput type="date"  value={changeForm.end_date || ''} onChange={e => setChangeForm({ ...changeForm, end_date: e.target.value })} /></Field>
+            <Field label="外派补贴"><NumberInput type="number"  value={changeForm.allowance ?? ''} onChange={e => setChangeForm({ ...changeForm, allowance: e.target.value })} /></Field>
+            <Field label="变更说明"><TextInput  value={changeForm.notes || ''} onChange={e => setChangeForm({ ...changeForm, notes: e.target.value })} /></Field>
           </FormGrid>
         </Modal>
       ) : null}
