@@ -18,6 +18,7 @@ export default {
     groupSystem: 'Administration',
     dashboard: 'Dashboard',
     hr: 'Human Resources',
+    hrSuite: 'Core HR Cloud',
     crm: 'CRM',
     sales: 'Sales Orders',
     inventory: 'Supply Chain',

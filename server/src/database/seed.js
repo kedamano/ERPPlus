@@ -511,6 +511,7 @@ function seedDatabase() {
   require('./seed-finance-suite').seedFinanceSuite(db);
   // 组织发展云：集团组织、岗位职位、编制、矩阵任职与样板间演示数据
   require('./seed-org-dev').seedOrgDev(db);
+  require('./seed-core-hr').seedCoreHr(db);
 
   console.log('种子数据插入完成！');
   console.log('管理员账号: admin / Admin@123');

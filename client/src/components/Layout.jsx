@@ -15,6 +15,7 @@ import './Layout.css'
 const NAV = [
   { groupKey: 'nav.groupCore', items: [
     { path: '/', icon: 'fa-solid fa-gauge-high', labelKey: 'nav.dashboard', menu: 'dashboard', perm: 'dashboard' },
+    { path: '/hr-suite', icon: 'fa-solid fa-users-gear', labelKey: 'nav.hrSuite', always: true },
     { path: '/hr', icon: 'fa-solid fa-users', labelKey: 'nav.hr', menu: 'hr', perm: 'hr' },
     { path: '/crm', icon: 'fa-solid fa-handshake', labelKey: 'nav.crm', menu: 'crm', perm: 'crm' },
     // 销售订单与 CRM 共用 crm 权限（后端 requirePermission('crm')），

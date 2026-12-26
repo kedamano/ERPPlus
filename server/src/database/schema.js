@@ -782,6 +782,256 @@ function initDatabase() {
     CREATE INDEX IF NOT EXISTS idx_org_change_logs_org ON org_change_logs(org_id);
     CREATE INDEX IF NOT EXISTS idx_org_change_logs_entity ON org_change_logs(entity_type, entity_id);
 
+    -- ===================== 核心人力云 =====================
+    CREATE TABLE IF NOT EXISTS hr_onboarding (
+      id TEXT PRIMARY KEY,
+      org_id TEXT DEFAULT 'org-hq',
+      candidate_id TEXT,
+      employee_id TEXT REFERENCES employees(id),
+      name TEXT NOT NULL,
+      phone TEXT,
+      email TEXT,
+      department_id TEXT REFERENCES departments(id),
+      position TEXT,
+      planned_hire_date TEXT,
+      appointment_date TEXT,
+      appointment_time TEXT,
+      appointment_location TEXT,
+      status TEXT DEFAULT 'pending_appointment',
+      info_status TEXT DEFAULT 'pending',
+      info_json TEXT DEFAULT '{}',
+      guide_sent INTEGER DEFAULT 0,
+      guide_sent_at TEXT,
+      buddy_id TEXT REFERENCES users(id),
+      mentor_id TEXT REFERENCES users(id),
+      notes TEXT,
+      created_by TEXT REFERENCES users(id),
+      created_at TEXT DEFAULT (datetime('now')),
+      updated_at TEXT DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_hr_onboarding_org ON hr_onboarding(org_id, status);
+
+    CREATE TABLE IF NOT EXISTS hr_probation (
+      id TEXT PRIMARY KEY,
+      org_id TEXT DEFAULT 'org-hq',
+      employee_id TEXT REFERENCES employees(id),
+      probation_start TEXT,
+      probation_end TEXT,
+      probation_months INTEGER DEFAULT 3,
+      status TEXT DEFAULT 'probation',
+      regularization_date TEXT,
+      evaluation_score REAL,
+      evaluation_notes TEXT,
+      inquiry_status TEXT DEFAULT 'pending',
+      inquiry_response TEXT,
+      manager_id TEXT REFERENCES users(id),
+      created_at TEXT DEFAULT (datetime('now')),
+      updated_at TEXT DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_hr_probation_org ON hr_probation(org_id, status);
+
+    CREATE TABLE IF NOT EXISTS hr_transfers (
+      id TEXT PRIMARY KEY,
+      org_id TEXT DEFAULT 'org-hq',
+      employee_id TEXT REFERENCES employees(id),
+      transfer_type TEXT DEFAULT 'internal',
+      from_department_id TEXT REFERENCES departments(id),
+      to_department_id TEXT REFERENCES departments(id),
+      from_legal_entity_id TEXT,
+      to_legal_entity_id TEXT,
+      from_position TEXT,
+      to_position TEXT,
+      effective_date TEXT,
+      status TEXT DEFAULT 'pending',
+      reason TEXT,
+      notes TEXT,
+      created_by TEXT REFERENCES users(id),
+      created_at TEXT DEFAULT (datetime('now')),
+      updated_at TEXT DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_hr_transfers_org ON hr_transfers(org_id, status);
+
+    CREATE TABLE IF NOT EXISTS hr_secondments (
+      id TEXT PRIMARY KEY,
+      org_id TEXT DEFAULT 'org-hq',
+      employee_id TEXT REFERENCES employees(id),
+      secondment_type TEXT DEFAULT 'dispatch',
+      host_unit TEXT,
+      host_department TEXT,
+      host_location TEXT,
+      start_date TEXT,
+      end_date TEXT,
+      status TEXT DEFAULT 'draft',
+      allowance REAL DEFAULT 0,
+      notes TEXT,
+      created_by TEXT REFERENCES users(id),
+      created_at TEXT DEFAULT (datetime('now')),
+      updated_at TEXT DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_hr_secondments_org ON hr_secondments(org_id, status);
+
+    CREATE TABLE IF NOT EXISTS hr_secondment_logs (
+      id TEXT PRIMARY KEY,
+      org_id TEXT DEFAULT 'org-hq',
+      secondment_id TEXT REFERENCES hr_secondments(id),
+      event_type TEXT NOT NULL,
+      effective_date TEXT,
+      detail_json TEXT DEFAULT '{}',
+      notes TEXT,
+      operator_id TEXT REFERENCES users(id),
+      created_at TEXT DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_hr_secondment_logs_org ON hr_secondment_logs(org_id, secondment_id);
+
+    CREATE TABLE IF NOT EXISTS hr_contract_templates (
+      id TEXT PRIMARY KEY,
+      org_id TEXT DEFAULT 'org-hq',
+      code TEXT NOT NULL,
+      name TEXT NOT NULL,
+      contract_type TEXT DEFAULT 'employee_labor',
+      content TEXT,
+      status TEXT DEFAULT 'active',
+      created_at TEXT DEFAULT (datetime('now')),
+      updated_at TEXT DEFAULT (datetime('now')),
+      UNIQUE(org_id, code)
+    );
+
+    CREATE TABLE IF NOT EXISTS hr_contracts (
+      id TEXT PRIMARY KEY,
+      org_id TEXT DEFAULT 'org-hq',
+      employee_id TEXT REFERENCES employees(id),
+      contract_type TEXT DEFAULT 'employee_labor',
+      contract_no TEXT,
+      employer_unit_id TEXT,
+      legal_entity_id TEXT,
+      template_id TEXT REFERENCES hr_contract_templates(id),
+      start_date TEXT,
+      end_date TEXT,
+      sign_date TEXT,
+      status TEXT DEFAULT 'draft',
+      electronic_signed INTEGER DEFAULT 0,
+      signed_at TEXT,
+      notes TEXT,
+      created_by TEXT REFERENCES users(id),
+      created_at TEXT DEFAULT (datetime('now')),
+      updated_at TEXT DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_hr_contracts_org ON hr_contracts(org_id, status);
+
+    CREATE TABLE IF NOT EXISTS hr_offboarding (
+      id TEXT PRIMARY KEY,
+      org_id TEXT DEFAULT 'org-hq',
+      employee_id TEXT REFERENCES employees(id),
+      apply_date TEXT,
+      last_working_date TEXT,
+      leave_type TEXT DEFAULT 'voluntary',
+      reason TEXT,
+      status TEXT DEFAULT 'pending',
+      handover_status TEXT DEFAULT 'pending',
+      exit_interview_status TEXT DEFAULT 'pending',
+      exit_interview_notes TEXT,
+      certificate_issued INTEGER DEFAULT 0,
+      certificate_no TEXT,
+      guide_sent INTEGER DEFAULT 0,
+      notes TEXT,
+      created_by TEXT REFERENCES users(id),
+      created_at TEXT DEFAULT (datetime('now')),
+      updated_at TEXT DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_hr_offboarding_org ON hr_offboarding(org_id, status);
+
+    CREATE TABLE IF NOT EXISTS hr_self_service_requests (
+      id TEXT PRIMARY KEY,
+      org_id TEXT DEFAULT 'org-hq',
+      user_id TEXT REFERENCES users(id),
+      employee_id TEXT REFERENCES employees(id),
+      request_type TEXT NOT NULL,
+      title TEXT,
+      payload_json TEXT DEFAULT '{}',
+      status TEXT DEFAULT 'pending',
+      approver_id TEXT REFERENCES users(id),
+      approved_at TEXT,
+      approval_notes TEXT,
+      created_at TEXT DEFAULT (datetime('now')),
+      updated_at TEXT DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_hr_self_service_org ON hr_self_service_requests(org_id, status);
+
+    CREATE TABLE IF NOT EXISTS hr_blacklist (
+      id TEXT PRIMARY KEY,
+      org_id TEXT DEFAULT 'org-hq',
+      name TEXT NOT NULL,
+      id_card TEXT,
+      phone TEXT,
+      reason TEXT,
+      source TEXT,
+      status TEXT DEFAULT 'active',
+      created_by TEXT REFERENCES users(id),
+      created_at TEXT DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_hr_blacklist_org ON hr_blacklist(org_id);
+
+    CREATE TABLE IF NOT EXISTS hr_risk_events (
+      id TEXT PRIMARY KEY,
+      org_id TEXT DEFAULT 'org-hq',
+      risk_type TEXT DEFAULT 'compliance',
+      severity TEXT DEFAULT 'medium',
+      title TEXT NOT NULL,
+      detail TEXT,
+      related_employee_id TEXT REFERENCES employees(id),
+      status TEXT DEFAULT 'open',
+      resolved_at TEXT,
+      created_at TEXT DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_hr_risk_events_org ON hr_risk_events(org_id, status);
+
+    CREATE TABLE IF NOT EXISTS hr_basic_configs (
+      id TEXT PRIMARY KEY,
+      org_id TEXT DEFAULT 'org-hq',
+      config_type TEXT NOT NULL,
+      code TEXT NOT NULL,
+      name TEXT NOT NULL,
+      description TEXT,
+      extra_json TEXT DEFAULT '{}',
+      enabled INTEGER DEFAULT 1,
+      sort_order INTEGER DEFAULT 0,
+      created_at TEXT DEFAULT (datetime('now')),
+      updated_at TEXT DEFAULT (datetime('now')),
+      UNIQUE(org_id, config_type, code)
+    );
+    CREATE INDEX IF NOT EXISTS idx_hr_basic_configs_org ON hr_basic_configs(org_id, config_type);
+
+    CREATE TABLE IF NOT EXISTS hr_employee_info_changes (
+      id TEXT PRIMARY KEY,
+      org_id TEXT DEFAULT 'org-hq',
+      employee_id TEXT REFERENCES employees(id),
+      change_fields_json TEXT DEFAULT '{}',
+      reason TEXT,
+      status TEXT DEFAULT 'pending',
+      applicant_id TEXT REFERENCES users(id),
+      approver_id TEXT REFERENCES users(id),
+      created_at TEXT DEFAULT (datetime('now')),
+      updated_at TEXT DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_hr_info_changes_org ON hr_employee_info_changes(org_id, status);
+
+    CREATE TABLE IF NOT EXISTS hr_employment_changes (
+      id TEXT PRIMARY KEY,
+      org_id TEXT DEFAULT 'org-hq',
+      employee_id TEXT REFERENCES employees(id),
+      change_type TEXT NOT NULL,
+      effective_date TEXT,
+      from_json TEXT,
+      to_json TEXT,
+      status TEXT DEFAULT 'completed',
+      source_type TEXT,
+      source_id TEXT,
+      operator_id TEXT REFERENCES users(id),
+      notes TEXT,
+      created_at TEXT DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_hr_employment_changes_org ON hr_employment_changes(org_id, change_type);
+
     -- ===================== 财务云：总账 =====================
     CREATE TABLE IF NOT EXISTS gl_periods (
       id TEXT PRIMARY KEY,
@@ -1479,6 +1729,28 @@ function initDatabase() {
   addColumn('organizations', 'effective_to', 'TEXT');
   addColumn('organizations', 'sort_order', 'INTEGER DEFAULT 0');
   addColumn('organizations', 'description', 'TEXT');
+  // 核心人力云：员工扩展字段（幂等迁移）
+  addColumn('employees', 'org_id', "TEXT DEFAULT 'org-hq'");
+  addColumn('employees', 'employment_type', "TEXT DEFAULT 'employee'");
+  addColumn('employees', 'employment_status', "TEXT DEFAULT 'active'");
+  addColumn('employees', 'assignment_type', "TEXT DEFAULT 'primary'");
+  addColumn('employees', 'assignment_status', "TEXT DEFAULT 'active'");
+  addColumn('employees', 'legal_entity_id', 'TEXT');
+  addColumn('employees', 'employer_unit_id', 'TEXT');
+  addColumn('employees', 'employee_group', 'TEXT');
+  addColumn('employees', 'nationality', "TEXT DEFAULT '中国'");
+  addColumn('employees', 'work_location', 'TEXT');
+  addColumn('employees', 'probation_end_date', 'TEXT');
+  addColumn('employees', 'regularization_date', 'TEXT');
+  addColumn('employees', 'leave_date', 'TEXT');
+  addColumn('employees', 'leave_reason', 'TEXT');
+  addColumn('employees', 'contract_start', 'TEXT');
+  addColumn('employees', 'contract_no', 'TEXT');
+  addColumn('employees', 'contract_status', 'TEXT');
+  addColumn('employees', 'education', 'TEXT');
+  addColumn('employees', 'marital_status', 'TEXT');
+  addColumn('employees', 'bank_account', 'TEXT');
+  addColumn('employees', 'emergency_contact_phone', 'TEXT');
   for (const table of ['invoices', 'sales_orders', 'purchase_orders']) {
     addColumn(table, 'currency', "TEXT DEFAULT 'CNY'");
     addColumn(table, 'exchange_rate', 'REAL DEFAULT 1');

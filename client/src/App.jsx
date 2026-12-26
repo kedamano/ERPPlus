@@ -14,6 +14,7 @@ export { AuthContext } from './context/AuthContext'
 // 路由级代码分割 — 非首屏页面懒加载
 const Dashboard = lazy(() => import('./pages/Dashboard'))
 const HRPage = lazy(() => import('./pages/HR'))
+const CoreHRPage = lazy(() => import('./pages/CoreHR'))
 const CRMPage = lazy(() => import('./pages/CRM'))
 const SalesPage = lazy(() => import('./pages/Sales'))
 const InventoryPage = lazy(() => import('./pages/Inventory'))
@@ -109,6 +110,7 @@ export default function App() {
                       <Suspense fallback={<PageLoader />}>
                         <Routes>
                           <Route path="/" element={<Dashboard />} />
+                          <Route path="/hr-suite/*" element={<CoreHRPage />} />
                           <Route path="/hr/*" element={<AuthorizedRoute permission="hr" menu="hr"><HRPage /></AuthorizedRoute>} />
                           <Route path="/crm/*" element={<AuthorizedRoute permission="crm" menu="crm"><CRMPage /></AuthorizedRoute>} />
                           <Route path="/sales/*" element={<AuthorizedRoute permission="crm" menu="crm"><SalesPage /></AuthorizedRoute>} />

@@ -39,6 +39,7 @@ const { createOcrRouter } = require('./features/ocr/ocr.router');
 const { createSearchRouter } = require('./features/search/search.router');
 const organizationsRouter = require('./features/organizations/organizations.router');
 const orgDevRouter = require('./features/org-dev');
+const coreHrRouter = require('./features/core-hr');
 const currenciesRouter = require('./features/currencies/currencies.router');
 const { startWebhookDispatcher } = require('./utils/webhookDispatcher');
 const { metricsMiddleware, metricsEndpoint } = require('./middleware/metrics');
@@ -142,6 +143,7 @@ const API_ROUTERS = [
   ['/search', createSearchRouter()],
   ['/organizations', organizationsRouter],
   ['/org-dev', orgDevRouter],
+  ['/core-hr', coreHrRouter],
   ['/currencies', currenciesRouter],
 ];
 for (const [prefix, router] of API_ROUTERS) {
