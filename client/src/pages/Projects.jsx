@@ -3,6 +3,7 @@ import api from '../utils/api'
 import Pagination from '../components/Pagination'
 import './SharedPages.css'
 import { NumberInput, SearchInput, SelectInput, TextArea, TextInput } from '../components/ui/FormControls'
+import { notifyError, notifySuccess } from '../utils/feedback'
 
 const STATUS_MAP = { planning: ['规划中', 'badge-warning'], in_progress: ['进行中', 'badge-primary'], completed: ['已完成', 'badge-success'], on_hold: ['暂停', 'badge-secondary'], cancelled: ['已取消', 'badge-danger'] }
 const PRIORITY_MAP = { high: ['高', 'badge-danger'], medium: ['中', 'badge-warning'], low: ['低', 'badge-secondary'] }
@@ -62,41 +63,46 @@ export default function ProjectsPage() {
     try {
       if (form.id) await api.put(`/projects/${form.id}`, form)
       else await api.post('/projects', form)
+      notifySuccess('项目已保存')
       closeModal(); loadProjects(page, search)
-    } catch (e) { alert(e.error || '保存失败') }
+    } catch (e) { notifyError(e, '保存失败') }
   }
 
   const saveTask = async () => {
     try {
       if (form.id) await api.put(`/projects/tasks/${form.id}`, form)
       else await api.post(`/projects/${selectedProject.id}/tasks`, form)
+      notifySuccess('任务已保存')
       closeModal(); loadTasks(selectedProject.id)
-    } catch (e) { alert(e.error || '保存失败') }
+    } catch (e) { notifyError(e, '保存失败') }
   }
 
   const updateTaskStatus = async (task, status) => {
     try {
       await api.put(`/projects/tasks/${task.id}`, { ...task, status })
+      notifySuccess('任务状态已更新')
       loadTasks(selectedProject.id)
-    } catch { alert('更新失败') }
+    } catch (e) { notifyError(e, '更新失败') }
   }
 
   const deleteTask = async (taskId) => {
     if (!confirm('确定要删除该任务吗？')) return
     try {
       await api.delete(`/projects/tasks/${taskId}`)
+      notifySuccess('任务已删除')
       loadTasks(selectedProject.id)
-    } catch { alert('删除失败') }
+    } catch (e) { notifyError(e, '删除失败') }
   }
 
   const deleteProject = async (projectId) => {
     if (!confirm('确定要删除该项目及其所有任务吗？此操作不可撤销。')) return
     try {
       await api.delete(`/projects/${projectId}`)
+      notifySuccess('项目已删除')
       setSelectedProject(null)
       setTab('list')
       loadProjects(page, search)
-    } catch { alert('删除失败') }
+    } catch (e) { notifyError(e, '删除失败') }
   }
 
   const handleSearch = (e) => { setSearch(e.target.value); setPage(1) }

@@ -42,8 +42,8 @@ export default function UnitsModule({ unitType = 'admin' }) {
     return true
   })
   const activeCount = rows.filter(r => r.status === 'active').length
-  const totalApproved = rows.reduce((s, r) => s + (r.approved_headcount || 0), 0)
-  const totalUsed = rows.reduce((s, r) => s + (r.used_headcount || 0), 0)
+  const totalApproved = rows.reduce((s, r) => s + (r.headcount_approved ?? r.approved_headcount ?? 0), 0)
+  const totalUsed = rows.reduce((s, r) => s + (r.headcount_used ?? r.used_headcount ?? 0), 0)
   const userList = listOf(users.data)
   const unitList = listOf(allUnits.data)
 
@@ -154,7 +154,7 @@ export default function UnitsModule({ unitType = 'admin' }) {
               { key: 'unit_type', title: '类型', width: 100, render: r => { const meta = UNIT_TYPES[r.unit_type] || { label: r.unit_type, tone: 'neutral' }; return <Badge tone={meta.tone}>{meta.label}</Badge> } },
               { key: 'parent_name', title: '上级组织', render: r => r.parent_name || '-' },
               { key: 'leader_name', title: '负责人', render: r => r.leader_name || '-' },
-              { key: 'headcount', title: '编制（用/批）', align: 'right', render: r => `${r.used_headcount ?? 0}/${r.approved_headcount ?? 0}` },
+              { key: 'headcount', title: '编制（用/批）', align: 'right', render: r => `${r.headcount_used ?? r.used_headcount ?? 0}/${r.headcount_approved ?? r.approved_headcount ?? 0}` },
               { key: 'positions_count', title: '岗位', align: 'right', render: r => r.positions_count ?? 0 },
               { key: 'status', title: '状态', width: 80, render: r => { const st = STATUS_META[r.status] || { label: r.status, tone: 'neutral' }; return <Badge tone={st.tone}>{st.label}</Badge> } },
               { key: 'actions', title: '操作', width: 230, render: r => (

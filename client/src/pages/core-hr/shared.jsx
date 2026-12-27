@@ -15,6 +15,7 @@ export const ONBOARDING_STATUS = {
 
 export const INFO_STATUS = {
   pending: { label: '待采集', tone: 'warning' },
+  collecting: { label: '采集中', tone: 'info' },
   submitted: { label: '已提交', tone: 'info' },
   approved: { label: '已通过', tone: 'success' },
   rejected: { label: '已退回', tone: 'danger' },
@@ -56,6 +57,40 @@ export const CONTRACT_TYPES = {
   employee_labor: '劳动合同',
   non_employee: '非雇员协议',
   ancillary: '附属协议',
+}
+
+export const EMPLOYMENT_CHANGE_TYPES = {
+  hire: '入职建档',
+  onboarding: '入职办理',
+  probation: '试用期',
+  probation_extend: '延长试用期',
+  probation_inquiry: '转正问询',
+  probation_terminate: '试用期终止',
+  regularization: '转正',
+  transfer: '调动',
+  secondment: '外派',
+  secondment_return: '外派派返',
+  secondment_change: '外派变更',
+  contract: '合同创建',
+  contract_sign: '合同签署',
+  contract_change: '合同变更',
+  contract_renew: '合同续签',
+  contract_terminate: '合同终止',
+  contract_esign: '电子合同签署',
+  offboarding: '离职办理',
+  offboarding_handover: '工作交接',
+  offboarding_interview: '离职访谈',
+  offboarding_certificate: '离职证明',
+  offboarding_guide: '离职指引',
+  info_change: '信息变更',
+  info_collect: '信息采集',
+}
+
+export const EMPLOYMENT_CHANGE_STATUS = {
+  pending: { label: '待处理', tone: 'warning' },
+  completed: { label: '已完成', tone: 'success' },
+  rejected: { label: '已驳回', tone: 'danger' },
+  cancelled: { label: '已取消', tone: 'neutral' },
 }
 
 export const CONTRACT_STATUS = {

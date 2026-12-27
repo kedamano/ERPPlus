@@ -3,6 +3,7 @@ import api from '../utils/api'
 import Pagination from '../components/Pagination'
 import ImportWizard from '../components/ImportWizard'
 import { NumberInput, SearchInput, SelectInput, TextArea, TextInput } from '../components/ui/FormControls'
+import { notifyError, notifySuccess } from '../utils/feedback'
 
 const STAGE_MAP = { applied: '已投递', screening: '筛选中', interview: '面试中', offer: '已发Offer', hired: '已录用', rejected: '已拒绝' }
 const STAGE_COLOR = { applied: 'badge-secondary', screening: 'badge-info', interview: 'badge-primary', offer: 'badge-warning', hired: 'badge-success', rejected: 'badge-danger' }
@@ -69,31 +70,35 @@ export default function HRPage() {
     try {
       if (form.id) await api.put(`/hr/employees/${form.id}`, form)
       else await api.post('/hr/employees', form)
+      notifySuccess('员工档案已保存')
       closeModal(); loadTab('employees', page)
-    } catch (e) { alert(e.error || '保存失败') }
+    } catch (e) { notifyError(e, '保存失败') }
   }
 
   const saveJob = async () => {
     try {
       if (form.id) await api.put(`/hr/jobs/${form.id}`, form)
       else await api.post('/hr/jobs', form)
+      notifySuccess('岗位已保存')
       closeModal(); loadTab('jobs', page)
-    } catch (e) { alert(e.error || '保存失败') }
+    } catch (e) { notifyError(e, '保存失败') }
   }
 
   const deleteJob = async (id) => {
     if (!confirm('确定要删除该岗位吗？')) return
     try {
       await api.delete(`/hr/jobs/${id}`)
+      notifySuccess('岗位已删除')
       loadTab('jobs', page)
-    } catch (e) { alert(e.error || '删除失败') }
+    } catch (e) { notifyError(e, '删除失败') }
   }
 
   const saveTraining = async () => {
     try {
       await api.post('/hr/trainings', form)
+      notifySuccess('培训计划已创建')
       closeModal(); loadTab('trainings', page)
-    } catch (e) { alert(e.error || '保存失败') }
+    } catch (e) { notifyError(e, '保存失败') }
   }
 
   const tabs = [

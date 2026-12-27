@@ -21,6 +21,16 @@ const ACCOUNT_TYPE = {
   expense: { label: '费用', cls: 'badge-danger' },
 }
 
+const VOUCHER_TYPES = {
+  general: '普通凭证',
+  payment: '付款凭证',
+  receipt: '收款凭证',
+  purchase: '采购凭证',
+  sales: '销售凭证',
+  transfer: '转账凭证',
+  adjustment: '调整凭证',
+}
+
 const INVOICE_STATUS = {
   paid: { label: '已付清', cls: 'badge-success' },
   partial: { label: '部分付', cls: 'badge-warning' },
@@ -227,7 +237,7 @@ export default function FinancePage() {
   const voucherColumns = [
     { key: 'voucher_no', title: '凭证号', sortable: true, render: v => <span style={{ fontFamily: 'monospace', fontSize: 13, color: 'var(--primary)', fontWeight: 600 }}>{v.voucher_no}</span> },
     { key: 'date', title: '日期', sortable: true, render: v => <span style={{ fontSize: 13 }}>{v.date}</span> },
-    { key: 'type', title: '类型', render: v => <span className="badge badge-info">{v.type === 'general' ? '普通凭证' : v.type}</span> },
+    { key: 'type', title: '类型', render: v => <span className="badge badge-info">{VOUCHER_TYPES[v.type] || v.type || '-'}</span> },
     { key: 'description', title: '摘要', render: v => <span style={{ display: 'inline-block', maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', verticalAlign: 'bottom' }}>{v.description || '-'}</span> },
     { key: 'total_debit', title: '借方合计', sortable: true, align: 'right', render: v => <span style={{ fontWeight: 600 }}>¥{Number(v.total_debit || 0).toLocaleString()}</span> },
     { key: 'total_credit', title: '贷方合计', align: 'right', render: v => <span style={{ fontWeight: 600 }}>¥{Number(v.total_credit || 0).toLocaleString()}</span> },

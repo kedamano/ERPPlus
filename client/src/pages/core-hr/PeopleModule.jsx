@@ -2,7 +2,7 @@ import { useState } from 'react'
 import api from '../../utils/api'
 import { notifyError, notifySuccess } from '../../utils/feedback'
 import { Kpi, Section, useLoad, ErrorBox, Table, Field, Loading, SubTabs, Badge } from '../finance-suite/shared'
-import { Modal, FormGrid, StatusBadge, EMPLOYMENT_TYPES, EMPLOYMENT_STATUS, ASSIGNMENT_TYPES, useDepartments, formatDateTime } from './shared'
+import { Modal, FormGrid, StatusBadge, EMPLOYMENT_TYPES, EMPLOYMENT_STATUS, ASSIGNMENT_TYPES, CONTRACT_TYPES, CONTRACT_STATUS, EMPLOYMENT_CHANGE_TYPES, EMPLOYMENT_CHANGE_STATUS, useDepartments, formatDateTime } from './shared'
 import { SearchInput, SelectInput, TextInput } from '../../components/ui/FormControls'
 
 const EMPTY_PERSON = {
@@ -313,10 +313,10 @@ export default function PeopleModule() {
             empty="暂无合同"
             columns={[
               { key: 'contract_no', title: '合同编号' },
-              { key: 'contract_type', title: '类型', render: r => r.contract_type },
+              { key: 'contract_type', title: '类型', render: r => CONTRACT_TYPES[r.contract_type] || r.contract_type || '-' },
               { key: 'start_date', title: '开始', render: r => r.start_date || '-' },
               { key: 'end_date', title: '结束', render: r => r.end_date || '-' },
-              { key: 'status', title: '状态', render: r => <StatusBadge map={{ draft: { label: '草稿', tone: 'neutral' }, pending_signing: { label: '待签署', tone: 'warning' }, active: { label: '生效中', tone: 'success' }, expiring: { label: '即将到期', tone: 'warning' }, terminated: { label: '已终止', tone: 'danger' } }} value={r.status} /> },
+              { key: 'status', title: '状态', render: r => <StatusBadge map={CONTRACT_STATUS} value={r.status} /> },
             ]}
           />
           <h4 className="fs-detail-subtitle">人事变动记录（{(detail.employment_changes || []).length}）</h4>
@@ -324,9 +324,9 @@ export default function PeopleModule() {
             rows={detail.employment_changes || []}
             empty="暂无变动记录"
             columns={[
-              { key: 'change_type', title: '类型' },
+              { key: 'change_type', title: '类型', render: r => EMPLOYMENT_CHANGE_TYPES[r.change_type] || r.change_type || '-' },
               { key: 'effective_date', title: '生效日期', render: r => r.effective_date || '-' },
-              { key: 'status', title: '状态' },
+              { key: 'status', title: '状态', render: r => <StatusBadge map={EMPLOYMENT_CHANGE_STATUS} value={r.status} /> },
               { key: 'notes', title: '说明', render: r => r.notes || '-' },
             ]}
           />

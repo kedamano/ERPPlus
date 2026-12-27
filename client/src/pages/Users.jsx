@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import api from '../utils/api'
 import Pagination from '../components/Pagination'
 import { SearchInput, SelectInput, TextInput } from '../components/ui/FormControls'
+import { notifyError, notifySuccess } from '../utils/feedback'
 
 function safeParse(value, fallback) {
   if (value === null || value === undefined || value === '') return fallback
@@ -84,8 +85,9 @@ export default function UsersPage() {
     try {
       if (form.id) await api.put(`/users/${form.id}`, form)
       else await api.post('/users', form)
+      notifySuccess('用户已保存')
       closeModal(); loadAll(page, search)
-    } catch (e) { alert(e.error || '保存失败') }
+    } catch (e) { notifyError(e, '保存失败') }
   }
 
   // ===== 角色授权编辑 =====
@@ -120,7 +122,7 @@ export default function UsersPage() {
   }
 
   const saveRole = async () => {
-    if (!roleForm.name?.trim()) return alert('角色名称不能为空')
+    if (!roleForm.name?.trim()) return notifyError('角色名称不能为空')
     const payload = {
       name: roleForm.name.trim(),
       description: roleForm.description,
@@ -132,16 +134,18 @@ export default function UsersPage() {
     try {
       if (roleForm.id) await api.put(`/users/roles/${roleForm.id}`, payload)
       else await api.post('/users/roles', payload)
+      notifySuccess('角色已保存')
       setRoleForm(null); loadAll(page, search)
-    } catch (e) { alert(e.error || '保存角色失败') }
+    } catch (e) { notifyError(e, '保存角色失败') }
   }
 
   const deleteRole = async (role) => {
     if (!confirm(`确定删除角色「${role.name}」吗？`)) return
     try {
       await api.delete(`/users/roles/${role.id}`)
+      notifySuccess('角色已删除')
       loadAll(page, search)
-    } catch (e) { alert(e.error || '删除失败') }
+    } catch (e) { notifyError(e, '删除失败') }
   }
 
   // ===== 用户多角色分配 =====
@@ -153,8 +157,9 @@ export default function UsersPage() {
   const saveUserRoles = async () => {
     try {
       await api.put(`/users/${form.id}/roles`, { role_ids: form.role_ids })
+      notifySuccess('角色分配已保存')
       closeModal(); loadAll(page, search)
-    } catch (e) { alert(e.error || '角色分配失败') }
+    } catch (e) { notifyError(e, '角色分配失败') }
   }
 
   const tabs = [

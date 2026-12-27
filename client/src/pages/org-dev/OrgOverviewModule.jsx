@@ -33,7 +33,7 @@ function UnitNode({ node, selectedId, onSelect }) {
           </div>
         </div>
         <div className="od-tree-stats">
-          <span><i className="fa-solid fa-user-group" /> {node.used_headcount ?? 0}/{node.approved_headcount ?? 0}</span>
+          <span><i className="fa-solid fa-user-group" /> {node.headcount_used ?? node.used_headcount ?? 0}/{node.headcount_approved ?? node.approved_headcount ?? 0}</span>
           <span><i className="fa-solid fa-id-badge" /> {node.positions_count ?? 0} 岗位</span>
           <span><i className="fa-solid fa-sitemap" /> {node.children_count ?? (node.children || []).length} 下级</span>
         </div>

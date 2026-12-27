@@ -2,6 +2,7 @@ import { useState, useRef, useEffect, useCallback, useContext } from 'react'
 import api, { apiFetch } from '../utils/api'
 import { renderSafeMarkdown } from '../utils/safeMarkdown'
 import { AuthContext } from '../App'
+import { notifyError } from '../utils/feedback'
 import './AIAssistant.css'
 
 /* 金额格式化 */
@@ -377,7 +378,7 @@ export default function AIAssistant() {
         return { ...c, messages: msgs }
       }))
     } catch (err) {
-      alert('生成报表失败: ' + err.message)
+      notifyError(err, '生成报表失败')
     } finally {
       setReportLoading(false)
     }
@@ -600,7 +601,7 @@ export default function AIAssistant() {
         const data = await res.json()
         if (data.error) throw new Error(data.error)
         setPendingFiles(prev => [...prev, data])
-      } catch (err) { alert(`上传失败: ${err.message}`) }
+      } catch (err) { notifyError(err, '上传失败') }
     }
     e.target.value = ''
   }
@@ -670,7 +671,7 @@ export default function AIAssistant() {
           return [...merged, ...(prev || [])]
         })
       } catch (err) {
-        alert('导入失败：' + (err.message || '无法解析 JSON'))
+        notifyError(err, '导入失败，无法解析文件')
       }
     }
     reader.readAsText(file)

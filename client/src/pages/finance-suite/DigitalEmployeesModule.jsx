@@ -11,6 +11,20 @@ const STATUS = {
   offline: { label: '离线', tone: 'neutral' },
 }
 
+const TASK_STATUS = {
+  pending: { label: '待执行', tone: 'neutral' },
+  running: { label: '执行中', tone: 'info' },
+  success: { label: '成功', tone: 'success' },
+  failed: { label: '失败', tone: 'danger' },
+  cancelled: { label: '已取消', tone: 'neutral' },
+}
+
+const LOG_LEVEL = {
+  info: { label: '信息', tone: 'info' },
+  warn: { label: '警告', tone: 'warning' },
+  error: { label: '错误', tone: 'danger' },
+}
+
 const TYPE = {
   rpa: 'RPA 机器人',
   ai_agent: 'AI 智能体',
@@ -145,7 +159,7 @@ export default function DigitalEmployeesModule() {
               columns={[
                 { key: 'employee_name', title: '数字员工', width: 130 },
                 { key: 'title', title: '任务' },
-                { key: 'status', title: '结果', width: 80, render: r => <Badge tone={r.status === 'success' ? 'success' : r.status === 'failed' ? 'danger' : 'warning'}>{r.status === 'success' ? '成功' : r.status === 'failed' ? '失败' : r.status}</Badge> },
+                { key: 'status', title: '结果', width: 80, render: r => { const st = TASK_STATUS[r.status] || { label: r.status || '-', tone: 'neutral' }; return <Badge tone={st.tone}>{st.label}</Badge> } },
                 { key: 'duration_ms', title: '耗时', width: 80, align: 'right', render: r => `${r.duration_ms} ms` },
               ]}
             />
@@ -160,7 +174,7 @@ export default function DigitalEmployeesModule() {
               columns={[
                 { key: 'created_at', title: '时间', width: 150 },
                 { key: 'employee_name', title: '数字员工', width: 110 },
-                { key: 'level', title: '级别', width: 70, render: r => <Badge tone={r.level === 'error' ? 'danger' : r.level === 'warn' ? 'warning' : 'info'}>{r.level}</Badge> },
+                { key: 'level', title: '级别', width: 70, render: r => { const lv = LOG_LEVEL[r.level] || { label: r.level || '-', tone: 'neutral' }; return <Badge tone={lv.tone}>{lv.label}</Badge> } },
                 { key: 'message', title: '日志' },
               ]}
             />
@@ -239,7 +253,7 @@ export default function DigitalEmployeesModule() {
                 empty="暂无任务记录"
                 columns={[
                   { key: 'title', title: '任务' },
-                  { key: 'status', title: '结果', width: 80, render: r => <Badge tone={r.status === 'success' ? 'success' : 'danger'}>{r.status === 'success' ? '成功' : '失败'}</Badge> },
+                  { key: 'status', title: '结果', width: 80, render: r => { const st = TASK_STATUS[r.status] || { label: r.status || '-', tone: 'neutral' }; return <Badge tone={st.tone}>{st.label}</Badge> } },
                   { key: 'duration_ms', title: '耗时', width: 80, align: 'right', render: r => `${r.duration_ms} ms` },
                 ]}
               />

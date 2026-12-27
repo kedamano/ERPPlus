@@ -1,7 +1,7 @@
 import api from '../../utils/api'
 import { notifyError, notifySuccess } from '../../utils/feedback'
 import { Kpi, Section, Badge, useLoad, ErrorBox, Table, Loading } from '../finance-suite/shared'
-import { ONBOARDING_STATUS, StatusBadge, formatDateTime } from './shared'
+import { ONBOARDING_STATUS, EMPLOYMENT_STATUS, EMPLOYMENT_CHANGE_TYPES, EMPLOYMENT_CHANGE_STATUS, StatusBadge, formatDateTime } from './shared'
 
 export default function WorkbenchModule({ onNavigate }) {
   const wb = useLoad(() => api.get('/core-hr/workbench'))
@@ -60,7 +60,10 @@ export default function WorkbenchModule({ onNavigate }) {
               { key: 'full_name', title: '姓名', render: r => <div><div style={{ fontWeight: 600 }}>{r.full_name}</div><div className="fs-muted">{r.employee_no}</div></div> },
               { key: 'position', title: '岗位', render: r => r.position || '-' },
               { key: 'dept_name', title: '部门', render: r => r.dept_name || '-' },
-              { key: 'employment_status', title: '状态', render: r => <Badge tone={r.employment_status === 'active' ? 'success' : 'warning'}>{r.employment_status === 'active' ? '在职' : r.employment_status || '-'}</Badge> },
+              { key: 'employment_status', title: '状态', render: r => {
+                const tone = r.employment_status === 'active' ? 'success' : r.employment_status === 'probation' ? 'warning' : r.employment_status === 'leave' ? 'info' : 'neutral'
+                return <Badge tone={tone}>{EMPLOYMENT_STATUS[r.employment_status] || r.employment_status || '-'}</Badge>
+              } },
             ]}
           />
         </Section>
@@ -86,9 +89,9 @@ export default function WorkbenchModule({ onNavigate }) {
           columns={[
             { key: 'created_at', title: '时间', render: r => formatDateTime(r.created_at) },
             { key: 'employee_name', title: '员工', render: r => r.employee_name || '-' },
-            { key: 'change_type', title: '变动类型', render: r => <Badge tone="info">{r.change_type}</Badge> },
+            { key: 'change_type', title: '变动类型', render: r => <Badge tone="info">{EMPLOYMENT_CHANGE_TYPES[r.change_type] || r.change_type || '-'}</Badge> },
             { key: 'effective_date', title: '生效日期', render: r => r.effective_date || '-' },
-            { key: 'status', title: '状态', render: r => r.status || '-' },
+            { key: 'status', title: '状态', render: r => <StatusBadge map={EMPLOYMENT_CHANGE_STATUS} value={r.status} /> },
             { key: 'notes', title: '说明', render: r => r.notes || '-' },
           ]}
         />
