@@ -6,6 +6,7 @@
 
 ### Added
 
+- **组织架构图优化**：`/org-dev?module=overview` 的组织架构图改为紧凑纵向层级树，节点展示组织类型、负责人、岗位数、编制进度与岗位标签；新增组织搜索、展开 / 收起全部、单节点折叠、70%–130% 缩放与点击节点查看详情；移动端自动单列且无横向溢出。
 - **生产级加固**：
   - **请求追踪与日志脱敏**：新增 `requestContext` 中间件，响应携带 `X-Request-Id` 并写入 `api_logs` / `audit_logs` / `login_logs`；新增 `utils/redact.js` 递归脱敏密码、token、密钥、证件号与银行卡，URL 查询串 token 同样脱敏；生产控制台输出 JSON。
   - **健康检查与优雅关闭**：新增 `/health/live`、`/health/ready`（校验数据库与 schema），保留 `/health`；SIGTERM/SIGINT 优雅关闭 HTTP、Webhook worker 与数据库；限制请求/头部/keep-alive 超时；支持 `TRUST_PROXY` 与 `METRICS_TOKEN`。

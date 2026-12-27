@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import api from '../../utils/api'
+import { SearchInput } from '../../components/ui/FormControls'
 import { notifyError, notifySuccess } from '../../utils/feedback'
 import {
   Kpi, Section, Badge, useLoad, ErrorBox, Table, Empty,
@@ -46,33 +47,110 @@ function UnitNode({ node, selectedId, onSelect }) {
   )
 }
 
-function ChartNode({ node }) {
+function collectExpandableIds(nodes, out = new Set()) {
+  for (const node of nodes || []) {
+    if (node.children?.length) {
+      out.add(node.id)
+      collectExpandableIds(node.children, out)
+    }
+  }
+  return out
+}
+
+function countChartNodes(nodes) {
+  return (nodes || []).reduce((total, node) => total + 1 + countChartNodes(node.children), 0)
+}
+
+function filterChartTree(nodes, keyword) {
+  const q = String(keyword || '').trim().toLowerCase()
+  if (!q) return nodes || []
+  const walk = list => (list || []).map(node => {
+    const selfMatch = `${node.name || ''} ${node.code || ''}`.toLowerCase().includes(q)
+    if (selfMatch) return { ...node, children: node.children || [] }
+    const children = walk(node.children)
+    return children.length ? { ...node, children } : null
+  }).filter(Boolean)
+  return walk(nodes)
+}
+
+function ChartBranch({ node, selectedId, onSelect, collapsed, onToggle, searching }) {
   const meta = UNIT_TYPES[node.unit_type] || { label: node.unit_type, tone: 'neutral', icon: 'fa-solid fa-circle-nodes' }
+  const children = node.children || []
+  const positions = node.positions || []
+  const hasChildren = children.length > 0
+  const isCollapsed = !searching && collapsed.has(node.id)
+  const used = node.headcount_used ?? node.used_headcount ?? 0
+  const approved = node.headcount_approved ?? node.approved_headcount ?? 0
+  const positionsCount = node.positions_count ?? positions.length
+  const childrenCount = node.children_count ?? children.length
+  const usagePct = approved > 0 ? Math.min(100, Math.round((used / approved) * 100)) : 0
+  const overLimit = approved > 0 && used > approved
+  const progressTone = overLimit ? 'danger' : (usagePct >= 80 ? 'warning' : '')
+  const selected = selectedId === node.id
+
   return (
-    <div className="od-tree-node">
-      <div className="od-chart-card">
-        <div className="od-chart-head">
-          <span className="od-tree-icon"><i className={meta.icon} aria-hidden="true" /></span>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <h4>{node.name}</h4>
-            <div className="fs-muted">{node.code}{node.leader_name ? ` · ${node.leader_name}` : ''}</div>
-          </div>
-          <Badge tone={meta.tone}>{meta.label}</Badge>
-        </div>
-        {(node.positions || []).length ? (
-          <div className="od-chart-positions">
-            {node.positions.map(p => (
-              <div className="od-chart-position" key={p.id}>
-                <span>{p.name}</span>
-                <span>{p.headcount_limit ?? 0} 编</span>
-              </div>
-            ))}
-          </div>
-        ) : <span className="fs-muted">暂无岗位</span>}
+    <div className="od-chart-branch">
+      <div className={`od-chart-node ${selected ? 'selected' : ''} ${node.status === 'inactive' ? 'inactive' : ''}`.trim()}>
+        <button
+          type="button"
+          className="od-chart-node-main"
+          onClick={() => onSelect(node.id)}
+          aria-pressed={selected}
+        >
+          <span className="od-chart-node-head">
+            <span className="od-tree-icon"><i className={meta.icon} aria-hidden="true" /></span>
+            <span className="od-chart-node-title">
+              <strong>{node.name}</strong>
+              <span>{node.code}</span>
+            </span>
+            <Badge tone={meta.tone}>{meta.label}</Badge>
+          </span>
+          <span className="od-chart-node-meta">
+            <span><i className="fa-solid fa-user-tie" aria-hidden="true" /> {node.leader_name || '未指定负责人'}</span>
+            <span><i className="fa-solid fa-id-badge" aria-hidden="true" /> {positionsCount} 岗位</span>
+          </span>
+          <span className="od-chart-node-headcount">
+            <span className="od-progress"><span className={`od-progress-bar ${progressTone}`.trim()} style={{ width: `${usagePct}%` }} /></span>
+            <span className="od-chart-node-count">{approved > 0 ? `${used}/${approved} 编` : '未编制'}</span>
+          </span>
+          {positions.length > 0 ? (
+            <span className="od-chart-node-positions">
+              {positions.slice(0, 2).map(p => (
+                <span className="od-chart-position-chip" key={p.id}>
+                  {p.name}<em>{p.headcount_limit ?? 0} 编</em>
+                </span>
+              ))}
+              {positions.length > 2 ? <span className="od-chart-position-more">+{positions.length - 2}</span> : null}
+            </span>
+          ) : null}
+        </button>
+        {hasChildren ? (
+          <button
+            type="button"
+            className="od-chart-collapse"
+            onClick={() => onToggle(node.id)}
+            aria-expanded={!isCollapsed}
+            aria-label={`${isCollapsed ? '展开' : '收起'} ${node.name} 的下级组织`}
+          >
+            <i className={`fa-solid ${isCollapsed ? 'fa-chevron-down' : 'fa-chevron-up'}`} aria-hidden="true" />
+            {isCollapsed ? `${childrenCount} 个下级` : '收起'}
+          </button>
+        ) : null}
       </div>
-      {node.children?.length ? (
-        <div className="od-tree-children">
-          {node.children.map(child => <ChartNode key={child.id} node={child} />)}
+      {hasChildren && !isCollapsed ? (
+        <div className="od-chart-children">
+          {children.map(child => (
+            <div className="od-chart-child" key={child.id}>
+              <ChartBranch
+                node={child}
+                selectedId={selectedId}
+                onSelect={onSelect}
+                collapsed={collapsed}
+                onToggle={onToggle}
+                searching={searching}
+              />
+            </div>
+          ))}
         </div>
       ) : null}
     </div>
@@ -82,6 +160,9 @@ function ChartNode({ node }) {
 export default function OrgOverviewModule() {
   const canManage = useCanManage()
   const [selectedId, setSelectedId] = useState('')
+  const [chartKeyword, setChartKeyword] = useState('')
+  const [collapsed, setCollapsed] = useState(() => new Set())
+  const [chartZoom, setChartZoom] = useState(100)
   const insights = useLoad(() => api.get('/org-dev/insights'))
   const chart = useLoad(() => api.get('/org-dev/org-chart'))
   const history = useLoad(() => api.get('/org-dev/history', { params: { limit: 10 } }))
@@ -100,9 +181,24 @@ export default function OrgOverviewModule() {
   }
 
   const m = insights.data || {}
-  const chartRoots = chart.data?.data || []
+  const chartRoots = useMemo(() => chart.data?.data || [], [chart.data])
+  const filteredRoots = useMemo(() => filterChartTree(chartRoots, chartKeyword), [chartRoots, chartKeyword])
+  const expandableIds = useMemo(() => collectExpandableIds(chartRoots), [chartRoots])
+  const visibleCount = useMemo(() => countChartNodes(filteredRoots), [filteredRoots])
+  const searching = chartKeyword.trim().length > 0
   const historyRows = history.data?.data || []
   const d = detail.data
+
+  const toggleNode = (id) => {
+    setCollapsed(prev => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
+
+
 
   return (
     <div className="fs-module">
@@ -181,13 +277,52 @@ export default function OrgOverviewModule() {
         </Section>
       ) : null}
 
-      <Section title="组织架构图" subtitle="按层级展示组织与岗位编制">
+      <Section title="组织架构图" subtitle="按层级展示组织与岗位编制，点击节点查看详情">
         {chart.error ? <ErrorBox error={chart.error} onRetry={chart.reload} /> : chart.loading ? (
           <div className="fs-loading" role="status"><div className="spinner" /><span>加载架构图...</span></div>
         ) : chartRoots.length === 0 ? <Empty text="暂无组织数据" /> : (
-          <div className="od-tree">
-            {chartRoots.map(root => <ChartNode key={root.id} node={root} />)}
-          </div>
+          <>
+            <div className="od-chart-toolbar">
+              <SearchInput
+                value={chartKeyword}
+                onChange={e => setChartKeyword(e.target.value)}
+                placeholder="搜索组织名称 / 编码"
+                className="od-chart-search"
+              />
+              <div className="od-chart-actions">
+                <span className="od-chart-count">显示 {visibleCount} 个组织</span>
+                <button type="button" className="btn btn-secondary btn-sm" onClick={() => setCollapsed(new Set())} disabled={!expandableIds.size}>
+                  <i className="fa-solid fa-angles-down" aria-hidden="true" /> 展开全部
+                </button>
+                <button type="button" className="btn btn-secondary btn-sm" onClick={() => setCollapsed(new Set(expandableIds))} disabled={!expandableIds.size}>
+                  <i className="fa-solid fa-angles-up" aria-hidden="true" /> 收起全部
+                </button>
+                <div className="od-chart-zoom" role="group" aria-label="架构图缩放">
+                  <button type="button" className="btn btn-secondary btn-sm" onClick={() => setChartZoom(z => Math.max(70, z - 10))} aria-label="缩小架构图">−</button>
+                  <span>{chartZoom}%</span>
+                  <button type="button" className="btn btn-secondary btn-sm" onClick={() => setChartZoom(z => Math.min(130, z + 10))} aria-label="放大架构图">+</button>
+                  <button type="button" className="btn btn-secondary btn-sm" onClick={() => setChartZoom(100)}>重置</button>
+                </div>
+              </div>
+            </div>
+            {filteredRoots.length === 0 ? <Empty text="未找到匹配的组织" icon="fa-solid fa-magnifying-glass" /> : (
+              <div className="od-chart-canvas" role="region" aria-label="组织架构图">
+                <div className="od-chart-tree" style={{ zoom: chartZoom / 100 }}>
+                  {filteredRoots.map(root => (
+                    <ChartBranch
+                      key={root.id}
+                      node={root}
+                      selectedId={selectedId}
+                      onSelect={setSelectedId}
+                      collapsed={collapsed}
+                      onToggle={toggleNode}
+                      searching={searching}
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
+          </>
         )}
       </Section>
 
