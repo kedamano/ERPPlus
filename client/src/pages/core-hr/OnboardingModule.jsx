@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import api from '../../utils/api'
 import { notifyError, notifySuccess } from '../../utils/feedback'
 import { Kpi, Section, useLoad, ErrorBox, Table, Field, Loading } from '../finance-suite/shared'
-import { Modal, FormGrid, StatusBadge, ONBOARDING_STATUS, INFO_STATUS, useDepartments, formatDateTime } from './shared'
+import { Modal, FormGrid, StatusBadge, ONBOARDING_STATUS, INFO_STATUS, FIELD_LABELS, useDepartments, formatDateTime } from './shared'
 import { MasterDataSelect, NumberInput, SearchInput, SelectInput, TextInput } from '../../components/ui/FormControls'
 
 const EMPTY_FORM = { name: '', phone: '', email: '', department_id: '', position: '', planned_hire_date: '', notes: '' }
@@ -243,7 +243,14 @@ export default function OnboardingModule() {
             <div><span>备注</span><strong>{detail.notes || '-'}</strong></div>
           </div>
           {detail.info && Object.keys(detail.info).length ? (
-            <pre className="chr-json">{JSON.stringify(detail.info, null, 2)}</pre>
+            <>
+              <h4 className="fs-detail-subtitle">采集信息</h4>
+              <div className="chr-detail-grid">
+                {Object.entries(detail.info).map(([key, value]) => (
+                  <div key={key}><span>{FIELD_LABELS[key] || key}</span><strong>{value === null || value === undefined || value === '' ? '-' : String(value)}</strong></div>
+                ))}
+              </div>
+            </>
           ) : null}
         </Modal>
       ) : null}

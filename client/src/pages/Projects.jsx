@@ -127,7 +127,7 @@ export default function ProjectsPage() {
         <p>项目规划、任务跟踪、进度管理、资源协作一体化</p>
       </div>
 
-      <div className="stats-grid" style={{ gridTemplateColumns: 'repeat(4,1fr)' }}>
+      <div className="stats-grid">
         <div className="stat-card"><div className="stat-icon" style={{ background: 'var(--primary-light)', color: 'var(--primary)' }}><i className="fa-solid fa-diagram-project"/></div><div className="stat-content"><div className="stat-value">{stats.total}</div><div className="stat-label">项目总数</div></div></div>
         <div className="stat-card"><div className="stat-icon" style={{ background: 'var(--primary-light)', color: 'var(--primary)' }}><i className="fa-solid fa-rocket"/></div><div className="stat-content"><div className="stat-value">{stats.inProgress}</div><div className="stat-label">进行中</div></div></div>
         <div className="stat-card"><div className="stat-icon" style={{ background: 'var(--warning-soft)', color: 'var(--warning)' }}><i className="fa-solid fa-sack-dollar"/></div><div className="stat-content"><div className="stat-value">¥{((stats.totalBudget || 0) / 10000).toFixed(0)}万</div><div className="stat-label">总预算</div></div></div>

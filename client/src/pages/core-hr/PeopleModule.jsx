@@ -2,7 +2,7 @@ import { useState } from 'react'
 import api from '../../utils/api'
 import { notifyError, notifySuccess } from '../../utils/feedback'
 import { Kpi, Section, useLoad, ErrorBox, Table, Field, Loading, SubTabs, Badge } from '../finance-suite/shared'
-import { Modal, FormGrid, StatusBadge, EMPLOYMENT_TYPES, EMPLOYMENT_STATUS, ASSIGNMENT_TYPES, CONTRACT_TYPES, CONTRACT_STATUS, EMPLOYMENT_CHANGE_TYPES, EMPLOYMENT_CHANGE_STATUS, useDepartments, formatDateTime } from './shared'
+import { Modal, FormGrid, StatusBadge, EMPLOYMENT_TYPES, EMPLOYMENT_STATUS, ASSIGNMENT_TYPES, CONTRACT_TYPES, CONTRACT_STATUS, EMPLOYMENT_CHANGE_TYPES, EMPLOYMENT_CHANGE_STATUS, FIELD_LABELS, useDepartments, formatDateTime } from './shared'
 import { SearchInput, SelectInput, TextInput } from '../../components/ui/FormControls'
 
 const EMPTY_PERSON = {
@@ -235,7 +235,7 @@ export default function PeopleModule() {
               empty="暂无信息变更记录"
               columns={[
                 { key: 'employee_name', title: '员工', render: r => <div><div style={{ fontWeight: 600 }}>{r.employee_name}</div><div className="fs-muted">{r.employee_no}</div></div> },
-                { key: 'change_fields', title: '变更内容', render: r => Object.entries(r.change_fields || {}).map(([k, v]) => <div key={k} className="fs-muted">{k}: {String(v)}</div>) },
+                { key: 'change_fields', title: '变更内容', render: r => Object.entries(r.change_fields || {}).map(([k, v]) => <div key={k} className="fs-muted">{FIELD_LABELS[k] || k}：{String(v)}</div>) },
                 { key: 'reason', title: '变更原因', render: r => r.reason || '-' },
                 { key: 'status', title: '状态', render: r => <Badge tone={r.status === 'approved' ? 'success' : r.status === 'rejected' ? 'danger' : 'warning'}>{r.status === 'approved' ? '已通过' : r.status === 'rejected' ? '已驳回' : '待审批'}</Badge> },
                 { key: 'created_at', title: '申请时间', render: r => formatDateTime(r.created_at) },

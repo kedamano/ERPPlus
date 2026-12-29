@@ -282,7 +282,7 @@ export default function InventoryPage() {
         <p>产品库存监控、供应商管理、采购订单全流程管理</p>
       </div>
 
-      <div className="stats-grid" style={{ gridTemplateColumns: 'repeat(4,1fr)' }}>
+      <div className="stats-grid">
         <div className="stat-card"><div className="stat-icon" style={{ background: 'var(--primary-light)', color: 'var(--primary)' }}><i className="fa-solid fa-boxes-stacked" /></div><div className="stat-content"><div className="stat-value">{stats.totalProducts ?? '-'}</div><div className="stat-label">产品总数</div></div></div>
         <div className="stat-card"><div className="stat-icon" style={{ background: 'var(--danger-soft)', color: 'var(--danger)' }}><i className="fa-solid fa-triangle-exclamation" /></div><div className="stat-content"><div className="stat-value" style={{ color: stats.lowStock > 0 ? 'var(--danger)' : 'inherit' }}>{stats.lowStock ?? '-'}</div><div className="stat-label">库存预警</div></div></div>
         <div className="stat-card"><div className="stat-icon" style={{ background: 'var(--primary-light)', color: 'var(--primary)' }}><i className="fa-solid fa-coins" /></div><div className="stat-content"><div className="stat-value">¥{stats.totalValue ? (stats.totalValue / 10000).toFixed(0) + '万' : '0'}</div><div className="stat-label">库存总值</div></div></div>

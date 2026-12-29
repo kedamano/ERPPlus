@@ -289,7 +289,7 @@ export default function CRMPage() {
         <p>客户档案、销售线索跟踪、服务请求处理全面管理</p>
       </div>
 
-      <div className="stats-grid" style={{ gridTemplateColumns: 'repeat(4,1fr)' }}>
+      <div className="stats-grid">
         <div className="stat-card"><div className="stat-icon" style={{ background: 'var(--primary-light)', color: 'var(--primary)' }}><i className="fa-solid fa-building" /></div><div className="stat-content"><div className="stat-value">{stats.totalCustomers ?? 0}</div><div className="stat-label">客户总数</div></div></div>
         <div className="stat-card"><div className="stat-icon" style={{ background: 'var(--primary-light)', color: 'var(--primary)' }}><i className="fa-solid fa-coins" /></div><div className="stat-content"><div className="stat-value">¥{stats.wonDeals?.total ? (stats.wonDeals.total / 10000).toFixed(0) + '万' : '0'}</div><div className="stat-label">已赢单金额</div></div></div>
         <div className="stat-card"><div className="stat-icon" style={{ background: 'var(--warning-soft)', color: 'var(--warning)' }}><i className="fa-solid fa-chart-line" /></div><div className="stat-content"><div className="stat-value">¥{stats.totalLeadValue ? (stats.totalLeadValue / 10000).toFixed(0) + '万' : '0'}</div><div className="stat-label">商机总值</div></div></div>

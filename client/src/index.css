@@ -145,6 +145,7 @@ h1, h2, h3, h4 { letter-spacing: -.015em; }
 .card {
   background: var(--card); border: 1px solid var(--border);
   border-radius: var(--radius-lg); box-shadow: var(--shadow);
+  min-width: 0;
 }
 .card-header {
   padding: 13px 16px; border-bottom: 1px solid var(--border);
@@ -226,6 +227,7 @@ tbody tr:hover { background: var(--bg-hover); }
 
 /* ======== 统计卡片 ======== */
 .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-bottom: 18px; }
+.stats-grid > * { min-width: 0; }
 .stat-card {
   background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-lg);
   padding: 14px 16px; box-shadow: var(--shadow); display: flex; align-items: flex-start; gap: 12px;
@@ -254,6 +256,7 @@ tbody tr:hover { background: var(--bg-hover); }
 /* ======== 布局网格 ======== */
 .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.grid-2 > *, .grid-3 > * { min-width: 0; }
 @media (max-width: 900px) { .grid-2, .grid-3 { grid-template-columns: 1fr; } }
 
 /* ======== 模态框 ======== */
@@ -445,7 +448,8 @@ tbody tr:hover { background: var(--bg-hover); }
   display: flex; align-items: center; justify-content: space-between; padding: 0 20px; z-index: 90;
   transition: left .2s cubic-bezier(.4, 0, .2, 1);
 }
-.header-actions { display: flex; align-items: center; gap: 6px; }
+.header-left { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; }
+.header-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
 .header-icon-btn {
   width: 32px; height: 32px; background: none; border: none; font-size: 14px; color: var(--text-muted);
   border-radius: 8px; cursor: pointer; position: relative; display: inline-flex; align-items: center; justify-content: center;
@@ -568,7 +572,16 @@ tbody tr:hover { background: var(--bg-hover); }
 @media (max-width: 768px) {
   .sidebar { transform: translateX(-100%); transition: transform .2s ease, width .2s ease; }
   .sidebar.open { transform: translateX(0); box-shadow: 0 0 40px rgba(0, 0, 0, .4); }
-  .header { left: 0; padding: 0 12px; }
+  .header { left: 0; padding: 0 12px; max-width: 100vw; overflow: hidden; gap: 6px; }
+  .header-left { gap: 4px; }
+  .header-collapse-btn { display: none; }
+  .breadcrumb { min-width: 0; overflow: hidden; }
+  .breadcrumb-current { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .org-switcher-name { display: none; }
+  .header-actions { gap: 2px; }
+  .header-icon-btn { width: 30px; }
+  .header-search-trigger { padding: 0 6px; }
+  .header-ai-btn { padding: 0 8px; }
   .main-content { margin-left: 0; }
   .page-content { padding: 14px 12px 24px; }
   .stats-grid { grid-template-columns: 1fr 1fr; gap: 10px; }

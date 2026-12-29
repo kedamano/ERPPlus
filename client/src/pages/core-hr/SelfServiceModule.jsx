@@ -2,8 +2,36 @@ import { useState } from 'react'
 import api from '../../utils/api'
 import { notifyError, notifySuccess } from '../../utils/feedback'
 import { Kpi, Section, useLoad, ErrorBox, Table, Field, Loading, Badge } from '../finance-suite/shared'
-import { Modal, FormGrid, StatusBadge, REQUEST_TYPES, REQUEST_STATUS, useDepartments, formatDateTime } from './shared'
+import { Modal, FormGrid, StatusBadge, REQUEST_TYPES, REQUEST_STATUS, TRANSFER_TYPES, useDepartments, formatDateTime } from './shared'
 import { SelectInput, TextArea, TextInput } from '../../components/ui/FormControls'
+
+const PAYLOAD_LABELS = {
+  to_department_id: '目标部门',
+  to_position: '目标岗位',
+  effective_date: '期望生效日期',
+  reason: '申请原因',
+  last_working_date: '最后工作日',
+  phone: '手机号',
+  email: '邮箱',
+  address: '住址',
+  evaluation_notes: '转正说明',
+  regularization_date: '转正日期',
+  transfer_type: '调动类型',
+}
+
+function formatPayload(row, departments) {
+  const payload = row.payload || {}
+  const deptName = (id) => (departments || []).find(d => d.id === id)?.name || id
+  const parts = Object.entries(payload)
+    .filter(([key, value]) => key !== 'employee_id' && value !== null && value !== undefined && value !== '')
+    .map(([key, value]) => {
+      if (key === 'to_department_id') return `目标部门：${deptName(value)}`
+      if (key === 'to_legal_entity_id') return '目标法人主体：已指定'
+      if (key === 'transfer_type') return `调动类型：${TRANSFER_TYPES[value] || value}`
+      return `${PAYLOAD_LABELS[key] || key}：${value}`
+    })
+  return parts.length ? parts.join('；') : '-'
+}
 
 const TYPE_ICONS = {
   regularization: 'fa-solid fa-hourglass-half',
@@ -122,7 +150,7 @@ export default function SelfServiceModule({ canManage = false }) {
             columns={[
               { key: 'title', title: '申请事项', render: r => <div><div style={{ fontWeight: 600 }}>{r.title}</div><div className="fs-muted">{REQUEST_TYPES[r.request_type] || r.request_type}</div></div> },
               { key: 'employee_name', title: '申请人', render: r => <div><div>{r.employee_name || r.user_name || '-'}</div><div className="fs-muted">{formatDateTime(r.created_at)}</div></div> },
-              { key: 'payload', title: '申请内容', render: r => <span className="fs-muted">{JSON.stringify(r.payload || {})}</span> },
+              { key: 'payload', title: '申请内容', render: r => <span className="fs-muted">{formatPayload(r, departments)}</span> },
               { key: 'status', title: '状态', render: r => <StatusBadge map={REQUEST_STATUS} value={r.status} /> },
               { key: 'approver_name', title: '审批人', render: r => r.approver_name || '-' },
               {

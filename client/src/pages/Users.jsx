@@ -175,7 +175,7 @@ export default function UsersPage() {
         <p>用户账号管理、角色权限配置、组织架构设置</p>
       </div>
 
-      <div className="stats-grid" style={{ gridTemplateColumns: 'repeat(3,1fr)' }}>
+      <div className="stats-grid">
         <div className="stat-card"><div className="stat-icon" style={{ background: 'var(--primary-light)', color: 'var(--primary)' }}><i className="fa-solid fa-user"/></div><div className="stat-content"><div className="stat-value">{users.length}</div><div className="stat-label">系统用户</div></div></div>
         <div className="stat-card"><div className="stat-icon" style={{ background: 'var(--primary-light)', color: 'var(--primary)' }}><i className="fa-solid fa-lock"/></div><div className="stat-content"><div className="stat-value">{roles.length}</div><div className="stat-label">角色数量</div></div></div>
         <div className="stat-card"><div className="stat-icon" style={{ background: 'var(--warning-soft)', color: 'var(--warning)' }}><i className="fa-solid fa-building"/></div><div className="stat-content"><div className="stat-value">{depts.length}</div><div className="stat-label">部门数量</div></div></div>

@@ -237,7 +237,7 @@ export default function SalesPage() {
         <p>销售订单 → 发货出库 → 开具应收发票 → 财务收款核销</p>
       </div>
 
-      <div className="stats-grid" style={{ gridTemplateColumns: 'repeat(4,1fr)' }}>
+      <div className="stats-grid">
         <div className="stat-card"><div className="stat-icon" style={{ background: 'var(--primary-light)', color: 'var(--primary)' }}><i className="fa-solid fa-file-lines" /></div><div className="stat-content"><div className="stat-value">{stats.total}</div><div className="stat-label">订单总数</div></div></div>
         <div className="stat-card"><div className="stat-icon" style={{ background: 'var(--warning-soft)', color: 'var(--warning)' }}><i className="fa-solid fa-hourglass-half" /></div><div className="stat-content"><div className="stat-value">{stats.pending}</div><div className="stat-label">待发货</div></div></div>
         <div className="stat-card"><div className="stat-icon" style={{ background: 'var(--success-soft)', color: 'var(--success)' }}><i className="fa-solid fa-truck-fast" /></div><div className="stat-content"><div className="stat-value">{stats.shipped}</div><div className="stat-label">已发货</div></div></div>
@@ -247,7 +247,7 @@ export default function SalesPage() {
       <div className="card">
         <div className="card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
           <h3>订单列表</h3>
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', minWidth: 0 }}>
             <SelectInput  value={status} onChange={e => applyFilter({ status: e.target.value })} style={{ width: 130 }} aria-label="按状态筛选">
               <option value="">全部状态</option>
               {Object.entries(STATUS_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}

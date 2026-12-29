@@ -117,7 +117,7 @@ export default function HRPage() {
       </div>
 
       {/* KPI */}
-      <div className="stats-grid" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
+      <div className="stats-grid">
         <div className="stat-card"><div className="stat-icon" style={{ background: 'var(--primary-light)', color: 'var(--primary)' }}><i className="fa-solid fa-users"/></div><div className="stat-content"><div className="stat-value">{stats.totalEmployees}</div><div className="stat-label">在职员工</div></div></div>
         <div className="stat-card"><div className="stat-icon" style={{ background: 'var(--primary-light)', color: 'var(--primary)' }}><i className="fa-solid fa-user-plus"/></div><div className="stat-content"><div className="stat-value">{stats.newHires}</div><div className="stat-label">本月新增</div></div></div>
         <div className="stat-card"><div className="stat-icon" style={{ background: 'var(--warning-soft)', color: 'var(--warning)' }}><i className="fa-solid fa-briefcase"/></div><div className="stat-content"><div className="stat-value">{stats.openJobs}</div><div className="stat-label">在招岗位</div></div></div>

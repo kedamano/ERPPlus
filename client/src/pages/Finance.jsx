@@ -334,7 +334,7 @@ export default function FinancePage() {
 
       {tab === 'dashboard' && (
         <div>
-          <div className="stats-grid" style={{ gridTemplateColumns: 'repeat(4,1fr)' }}>
+          <div className="stats-grid">
             <div className="stat-card">
               <div className="stat-icon" style={{ background: 'var(--primary-light)', color: 'var(--primary)' }}><i className="fa-solid fa-building-columns" /></div>
               <div className="stat-content">

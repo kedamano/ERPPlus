@@ -59,6 +59,31 @@ export const CONTRACT_TYPES = {
   ancillary: '附属协议',
 }
 
+export const FIELD_LABELS = {
+  phone: '手机号',
+  email: '邮箱',
+  address: '住址',
+  emergency_contact: '紧急联系人',
+  emergency_contact_phone: '紧急联系电话',
+  bank_account: '银行卡号',
+  marital_status: '婚姻状况',
+  education: '学历',
+  gender: '性别',
+  id_card: '身份证号',
+  salary: '薪资',
+  source: '来源',
+  candidate_name: '候选人',
+  notes: '备注',
+}
+
+export const SECONDMENT_EVENT_TYPES = {
+  create: '创建计划',
+  dispatch: '派出',
+  station: '派驻确认',
+  return: '派返',
+  change: '信息变更',
+}
+
 export const EMPLOYMENT_CHANGE_TYPES = {
   hire: '入职建档',
   onboarding: '入职办理',

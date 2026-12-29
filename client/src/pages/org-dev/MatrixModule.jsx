@@ -4,7 +4,7 @@ import Modal from '../../components/ui/Modal'
 import { notifyError, notifySuccess } from '../../utils/feedback'
 import {
   Kpi, Section, Badge, useLoad, ErrorBox, Table, SubTabs, Field,
-  ASSIGNMENT_TYPES, RELATION_TYPES, STATUS_META, SEVERITY_META, useCanManage, listOf,
+  ASSIGNMENT_TYPES, RELATION_TYPES, ROLE_LABELS, STATUS_META, SEVERITY_META, useCanManage, listOf,
 } from './shared'
 import { NumberInput, SearchInput, SelectInput, TextInput } from '../../components/ui/FormControls'
 
@@ -291,7 +291,7 @@ export default function MatrixModule() {
                 { key: 'user_name', title: '人员', render: r => <div><div style={{ fontWeight: 600 }}>{r.user_name || '-'}</div><div className="fs-muted">{r.employee_no || r.username || '-'}</div></div> },
                 { key: 'org_unit_name', title: '任职组织', render: r => <div><div>{r.org_unit_name || '-'}</div><div className="fs-muted">{r.position_name || '-'}</div></div> },
                 { key: 'assignment_type', title: '类型', width: 100, render: r => { const meta = ASSIGNMENT_TYPES[r.assignment_type] || { label: r.assignment_type, tone: 'neutral' }; return <Badge tone={meta.tone}>{meta.label}</Badge> } },
-                { key: 'role', title: '角色', width: 90 },
+                { key: 'role', title: '角色', width: 90, render: r => ROLE_LABELS[r.role] || r.role || '-' },
                 { key: 'is_primary', title: '主岗', width: 80, render: r => r.is_primary ? <Badge tone="primary">主岗</Badge> : <Badge tone="neutral">兼任</Badge> },
                 { key: 'allocation_pct', title: '分配比例', align: 'right', render: r => `${r.allocation_pct}%` },
                 { key: 'counts_headcount', title: '占编', width: 70, render: r => r.counts_headcount ? <Badge tone="warning">占编</Badge> : <span className="fs-muted">不占编</span> },
@@ -481,7 +481,9 @@ export default function MatrixModule() {
               </SelectInput>
             </Field>
             <Field label="角色">
-              <TextInput  value={form.role || ''} onChange={e => setForm({ ...form, role: e.target.value })} placeholder="leader / member / sponsor / reviewer" />
+              <SelectInput value={form.role || 'member'} onChange={e => setForm({ ...form, role: e.target.value })}>
+                {Object.entries(ROLE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              </SelectInput>
             </Field>
             <Field label="汇报对象">
               <SelectInput  value={form.reporting_to_user_id || ''} onChange={e => setForm({ ...form, reporting_to_user_id: e.target.value })}>

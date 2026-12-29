@@ -11,6 +11,16 @@ const SEVERITY_META = {
   info: { label: '提示', icon: 'fa-solid fa-circle-info', color: '#6366f1' },
 }
 
+const MODULE_LABELS = {
+  finance: '财务',
+  inventory: '供应链',
+  crm: '客户关系',
+  sales: '销售',
+  projects: '项目',
+  hr: '人力资源',
+  system: '系统',
+}
+
 const CATEGORY_ICON = {
   finance: 'fa-solid fa-coins',
   inventory: 'fa-solid fa-boxes-stacked',
@@ -70,7 +80,7 @@ export function InsightCard({ insight, onAskAI }) {
           <i className={meta.icon} /> {meta.label}
         </span>
         <span className="insight-category">
-          <i className={CATEGORY_ICON[insight.category] || 'fa-solid fa-lightbulb'} /> {insight.module}
+          <i className={CATEGORY_ICON[insight.category] || 'fa-solid fa-lightbulb'} /> {MODULE_LABELS[insight.module] || insight.module}
         </span>
         {insight.metric && (
           <span className="insight-metric">{formatMetric(insight.metric)}</span>

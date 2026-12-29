@@ -3,7 +3,7 @@ import api from '../../utils/api'
 import { notifyError } from '../../utils/feedback'
 import {
   Kpi, Section, Badge, useLoad, ErrorBox, Table, SubTabs, Empty,
-  ASSIGNMENT_TYPES, RELATION_TYPES, STATUS_META, HistoryList, formatDateTime,
+  ASSIGNMENT_TYPES, RELATION_TYPES, ROLE_LABELS, STATUS_META, HistoryList, formatDateTime,
 } from './shared'
 import { TextInput } from '../../components/ui/FormControls'
 
@@ -97,7 +97,7 @@ export default function WorkspaceModule() {
                 { key: 'user_name', title: '人员' },
                 { key: 'org_unit_name', title: '任职组织' },
                 { key: 'assignment_type', title: '类型', render: r => { const meta = ASSIGNMENT_TYPES[r.assignment_type] || { label: r.assignment_type, tone: 'neutral' }; return <Badge tone={meta.tone}>{meta.label}</Badge> } },
-                { key: 'role', title: '角色' },
+                { key: 'role', title: '角色', render: r => ROLE_LABELS[r.role] || r.role || '-' },
                 { key: 'allocation_pct', title: '分配比例', align: 'right', render: r => `${r.allocation_pct}%` },
               ]}
             />

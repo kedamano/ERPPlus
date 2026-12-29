@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import api from '../../utils/api'
 import { notifyError, notifySuccess } from '../../utils/feedback'
 import { Kpi, Section, useLoad, ErrorBox, Table, Field, Loading } from '../finance-suite/shared'
-import { Modal, FormGrid, StatusBadge, SECONDMENT_TYPES, SECONDMENT_STATUS, useEmployees, formatDateTime } from './shared'
+import { Modal, FormGrid, StatusBadge, SECONDMENT_TYPES, SECONDMENT_STATUS, SECONDMENT_EVENT_TYPES, useEmployees, formatDateTime } from './shared'
 import { NumberInput, SearchInput, SelectInput, TextInput } from '../../components/ui/FormControls'
 
 const EMPTY = { employee_id: '', secondment_type: 'dispatch', host_unit: '', host_department: '', host_location: '', start_date: '', end_date: '', allowance: '', notes: '' }
@@ -210,7 +210,7 @@ export default function SecondmentsModule() {
               <div className="chr-timeline-item" key={log.id}>
                 <div className="chr-timeline-dot" />
                 <div>
-                  <div className="chr-timeline-title">{log.event_type} · {log.effective_date || '-'}</div>
+                  <div className="chr-timeline-title">{SECONDMENT_EVENT_TYPES[log.event_type] || log.event_type} · {log.effective_date || '-'}</div>
                   <div className="fs-muted">{log.notes || '-'} · {log.operator_name || '系统'} · {formatDateTime(log.created_at)}</div>
                 </div>
               </div>

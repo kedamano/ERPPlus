@@ -21,6 +21,26 @@ export const ASSIGNMENT_TYPES = {
   function: { label: '职能任职', tone: 'info' },
 }
 
+export const ROLE_LABELS = {
+  leader: '负责人',
+  member: '成员',
+  sponsor: '发起人',
+  reviewer: '审批人',
+  owner: '负责人',
+}
+
+export const HISTORY_ACTION_LABELS = {
+  create: '新增',
+  update: '更新',
+  delete: '删除',
+  restore: '回溯',
+  approve: '审批通过',
+  reject: '驳回',
+  end: '结束',
+  activate: '启用',
+  deactivate: '停用',
+}
+
 export const RELATION_TYPES = {
   solid: { label: '实线汇报', tone: 'primary' },
   dotted: { label: '虚线汇报', tone: 'warning' },
@@ -73,8 +93,8 @@ export function HistoryList({ rows, onRestore, canManage = false, empty = '暂�
           <span className="fs-timeline-dot" />
           <div style={{ flex: 1, minWidth: 0 }}>
             <div className="fs-timeline-title">
-              {row.entity_name || row.action}
-              <span className="fs-tag" style={{ marginLeft: 8 }}>{row.action}</span>
+              {row.entity_name || HISTORY_ACTION_LABELS[row.action] || row.action}
+              <span className="fs-tag" style={{ marginLeft: 8 }}>{HISTORY_ACTION_LABELS[row.action] || row.action}</span>
             </div>
             <div className="fs-timeline-desc">{row.comment || '-'}</div>
             <div className="fs-timeline-time">

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import api from '../../utils/api'
 import { Kpi, Section, useLoad, ErrorBox, Table, Loading, SubTabs, Badge } from '../finance-suite/shared'
-import { BarList, toBarItems, ProgressBar } from './shared'
+import { BarList, toBarItems, ProgressBar, EMPLOYMENT_TYPES, EMPLOYMENT_STATUS } from './shared'
 
 const FLOW_TYPES = [
   { key: 'hire', label: '入职' },
@@ -47,8 +47,8 @@ export default function AnalyticsModule() {
           {structure.error ? <ErrorBox error={structure.error} onRetry={structure.reload} /> : structure.loading ? <Loading text="加载人员结构..." /> : (
             <div className="fs-two-col">
               <Section title="部门分布" subtitle="在职人员按部门统计"><BarList items={toBarItems(st.by_dept)} /></Section>
-              <Section title="用工类型分布" subtitle="雇员 / 实习生 / 非雇员"><BarList items={toBarItems(st.by_employment_type)} /></Section>
-              <Section title="用工状态分布" subtitle="在职 / 试用期 / 休假 / 离职"><BarList items={toBarItems(st.by_employment_status)} /></Section>
+              <Section title="用工类型分布" subtitle="雇员 / 实习生 / 非雇员"><BarList items={toBarItems(st.by_employment_type).map(item => ({ ...item, label: EMPLOYMENT_TYPES[item.label] || item.label }))} /></Section>
+              <Section title="用工状态分布" subtitle="在职 / 试用期 / 休假 / 离职"><BarList items={toBarItems(st.by_employment_status).map(item => ({ ...item, label: EMPLOYMENT_STATUS[item.label] || item.label }))} /></Section>
               <Section title="性别分布" subtitle="在职人员性别结构"><BarList items={toBarItems(st.by_gender)} /></Section>
               <Section title="司龄分布" subtitle="在职人员司龄区间"><BarList items={toBarItems(st.by_tenure)} /></Section>
               <Section title="年龄分布" subtitle="在职人员年龄区间"><BarList items={toBarItems(st.by_age)} /></Section>
