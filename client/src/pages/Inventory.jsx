@@ -186,26 +186,30 @@ export default function InventoryPage() {
 
   // ======== 列定义 ========
   const productColumns = [
-    { key: 'code', title: '产品编码', sortable: true, render: p => <span style={{ fontFamily: 'monospace', fontSize: 13 }}>{p.code}</span> },
-    { key: 'name', title: '产品名称', render: p => <span style={{ fontWeight: 500 }}>{p.name}</span> },
-    { key: 'category', title: '分类', render: p => <span className="badge badge-info">{p.category}</span> },
+    { key: 'code', title: '产品编码', sortable: true, render: p => <span style={{ fontFamily: 'monospace', fontSize: 13 }}>{p.code || '-'}</span> },
+    { key: 'name', title: '产品名称', render: p => <span style={{ fontWeight: 500 }}>{p.name || '-'}</span> },
+    { key: 'category', title: '分类', render: p => <span className="badge badge-info">{p.category || '未分类'}</span> },
     {
       key: 'stock_qty', title: '当前库存', sortable: true, align: 'right',
-      render: p => (
-        <span style={{ fontWeight: 600, color: p.stock_qty <= p.min_stock ? 'var(--danger)' : p.stock_qty <= p.min_stock * 1.5 ? 'var(--warning)' : 'var(--success)' }}>
-          {p.stock_qty} {p.unit}
-        </span>
-      ),
+      render: p => {
+        const qty = p.stock_qty ?? 0
+        const min = p.min_stock ?? 0
+        return (
+          <span style={{ fontWeight: 600, color: qty <= min ? 'var(--danger)' : qty <= min * 1.5 ? 'var(--warning)' : 'var(--success)' }}>
+            {qty} {p.unit || ''}
+          </span>
+        )
+      },
     },
-    { key: 'min_stock', title: '最低库存', render: p => <span style={{ color: 'var(--text-muted)' }}>{p.min_stock} {p.unit}</span> },
+    { key: 'min_stock', title: '最低库存', render: p => <span style={{ color: 'var(--text-muted)' }}>{p.min_stock ?? 0} {p.unit || ''}</span> },
     { key: 'cost_price', title: '成本价', sortable: true, align: 'right', render: p => `¥${Number(p.cost_price || 0).toLocaleString()}` },
     { key: 'sale_price', title: '销售价', sortable: true, align: 'right', render: p => <span style={{ fontWeight: 500 }}>¥{Number(p.sale_price || 0).toLocaleString()}</span> },
     { key: 'supplier_name', title: '供应商', render: p => <span style={{ fontSize: 13 }}>{p.supplier_name || '-'}</span> },
     {
       key: 'stock_state', title: '库存状态',
       render: p => (
-        p.stock_qty <= 0 ? <span className="badge badge-danger">断货</span>
-          : p.stock_qty <= p.min_stock ? <span className="badge badge-warning">低库存</span>
+        (p.stock_qty ?? 0) <= 0 ? <span className="badge badge-danger">断货</span>
+          : (p.stock_qty ?? 0) <= (p.min_stock ?? 0) ? <span className="badge badge-warning">低库存</span>
             : <span className="badge badge-success">正常</span>
       ),
     },
@@ -227,8 +231,8 @@ export default function InventoryPage() {
         </div>
       ),
     },
-    { key: 'category', title: '分类' },
-    { key: 'contact_person', title: '联系人' },
+    { key: 'category', title: '分类', render: s => s.category || '-' },
+    { key: 'contact_person', title: '联系人', render: s => s.contact_person || '-' },
     { key: 'contact_phone', title: '联系电话', render: s => <span style={{ fontSize: 13 }}>{s.contact_phone || '-'}</span> },
     { key: 'contact_email', title: '邮箱', render: s => <span style={{ fontSize: 13 }}>{s.contact_email || '-'}</span> },
     { key: 'payment_terms', title: '账期', render: s => PAYMENT_TERMS_LABEL[s.payment_terms] || s.payment_terms || '-' },
@@ -254,7 +258,7 @@ export default function InventoryPage() {
   ]
 
   const orderColumns = [
-    { key: 'order_no', title: '订单号', sortable: true, render: o => <span style={{ fontFamily: 'monospace', fontSize: 13 }}>{o.order_no}</span> },
+    { key: 'order_no', title: '订单号', sortable: true, render: o => <span style={{ fontFamily: 'monospace', fontSize: 13 }}>{o.order_no || '-'}</span> },
     { key: 'supplier_name', title: '供应商', render: o => <span style={{ fontWeight: 500 }}>{o.supplier_name || '-'}</span> },
     {
       key: 'total_amount', title: '订单金额', sortable: true, align: 'right',
@@ -269,7 +273,7 @@ export default function InventoryPage() {
         </span>
       ),
     },
-    { key: 'order_date', title: '下单日期', sortable: true, render: o => <span style={{ fontSize: 13 }}>{o.order_date}</span> },
+    { key: 'order_date', title: '下单日期', sortable: true, render: o => <span style={{ fontSize: 13 }}>{o.order_date || '-'}</span> },
     { key: 'expected_date', title: '预计到货', render: o => <span style={{ fontSize: 13 }}>{o.expected_date || '-'}</span> },
     {
       key: 'status', title: '状态',

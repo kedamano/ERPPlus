@@ -4,6 +4,16 @@ import {
   UNIT_TYPES, SEVERITY_META,
 } from './shared'
 
+const INDUSTRY_LABELS = {
+  manufacturing: '制造业',
+  retail: '零售业',
+  technology: '科技',
+  finance: '金融',
+  healthcare: '医疗健康',
+  education: '教育',
+  services: '服务业',
+}
+
 export default function InsightsModule() {
   const insights = useLoad(() => api.get('/org-dev/insights'))
   const benchmarks = useLoad(() => api.get('/org-dev/external/benchmarks'))
@@ -52,9 +62,9 @@ export default function InsightsModule() {
                 <div className="od-bar-row" key={u.org_unit_id}>
                   <span title={u.name}>{u.name}</span>
                   <div className="od-bar-track">
-                    <div className={`od-bar-fill ${u.over_limit ? 'danger' : ''}`.trim()} style={{ width: `${(u.used / maxHeadcount) * 100}%` }} />
+                    <div className={`od-bar-fill ${u.over_limit ? 'danger' : ''}`.trim()} style={{ width: `${((u.used ?? 0) / maxHeadcount) * 100}%` }} />
                   </div>
-                  <span>{u.used}/{u.approved}</span>
+                  <span>{u.used ?? 0}/{u.approved ?? 0}</span>
                 </div>
               ))}
             </div>
@@ -80,7 +90,7 @@ export default function InsightsModule() {
 
       <Section
         title="行业对标"
-        subtitle={`行业：${b.industry || 'manufacturing'} · 优于基准 ${b.summary?.above ?? 0}/${b.summary?.total ?? 0} 项 · 对标得分 ${b.summary?.score ?? 0}`}
+        subtitle={`行业：${INDUSTRY_LABELS[b.industry] || b.industry || '制造业'} · 优于基准 ${b.summary?.above ?? 0}/${b.summary?.total ?? 0} 项 · 对标得分 ${b.summary?.score ?? 0}`}
       >
         {benchmarks.error ? <ErrorBox error={benchmarks.error} onRetry={benchmarks.reload} /> : (
           <Table
@@ -89,9 +99,9 @@ export default function InsightsModule() {
             empty="暂无对标数据"
             columns={[
               { key: 'label', title: '指标', render: r => <div><div style={{ fontWeight: 600 }}>{r.label}</div><div className="fs-muted">{r.suggestion}</div></div> },
-              { key: 'value', title: '本组织', align: 'right', render: r => `${r.value}${r.unit || ''}` },
-              { key: 'benchmark', title: '行业基准', align: 'right', render: r => `${r.benchmark}${r.unit || ''}` },
-              { key: 'gap', title: '差距', align: 'right', render: r => <span style={{ color: r.rating === 'above' ? 'var(--success)' : 'var(--danger)' }}>{r.gap > 0 ? `+${r.gap}` : r.gap}{r.unit || ''}</span> },
+              { key: 'value', title: '本组织', align: 'right', render: r => `${r.value ?? 0}${r.unit || ''}` },
+              { key: 'benchmark', title: '行业基准', align: 'right', render: r => `${r.benchmark ?? 0}${r.unit || ''}` },
+              { key: 'gap', title: '差距', align: 'right', render: r => <span style={{ color: r.rating === 'above' ? 'var(--success)' : 'var(--danger)' }}>{r.gap > 0 ? `+${r.gap}` : (r.gap ?? 0)}{r.unit || ''}</span> },
               { key: 'rating', title: '评价', width: 90, render: r => <Badge tone={r.rating === 'above' ? 'success' : 'warning'}>{r.rating === 'above' ? '优于基准' : '低于基准'}</Badge> },
             ]}
           />
@@ -118,7 +128,7 @@ export default function InsightsModule() {
                       <span style={{ marginLeft: 8 }}><Badge tone={sev.tone}>{sev.label}</Badge></span>
                     </div>
                     <div className="od-alert-detail">{f.detail}</div>
-                    <div className="fs-muted" style={{ marginTop: 4 }}><i className="fa-solid fa-lightbulb" /> 建议：{f.suggestion}</div>
+                    <div className="fs-muted" style={{ marginTop: 4 }}><i className="fa-solid fa-lightbulb" /> 建议：{f.suggestion || '-'}</div>
                   </div>
                 </div>
               )

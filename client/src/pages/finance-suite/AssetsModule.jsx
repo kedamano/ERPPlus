@@ -43,6 +43,9 @@ export default function AssetsModule() {
   const saveAsset = async () => {
     if (!form.name.trim()) { notifyError(null, '请输入资产名称'); return }
     if (!(Number(form.original_value) > 0)) { notifyError(null, '请输入有效的资产原值'); return }
+    if (form.useful_life_months !== '' && form.useful_life_months != null && !(Number(form.useful_life_months) > 0)) { notifyError(null, '预计使用月数必须大于 0'); return }
+    const residualRate = Number(form.residual_rate)
+    if (!Number.isFinite(residualRate) || residualRate < 0 || residualRate > 1) { notifyError(null, '残值率需在 0-1 之间'); return }
     setSaving(true)
     try {
       await api.post('/finance/assets/assets', {

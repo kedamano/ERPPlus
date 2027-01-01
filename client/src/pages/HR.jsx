@@ -165,22 +165,22 @@ export default function HRPage() {
                 <table>
                   <thead><tr><th>工号</th><th>姓名</th><th>部门</th><th>职位</th><th>入职日期</th><th>合同类型</th><th>薪资</th><th>状态</th><th>操作</th></tr></thead>
                   <tbody>
-                    {employees.map(e => (
+                    {employees.length === 0 ? (<tr><td colSpan={9} className="empty-cell">暂无员工档案</td></tr>) : employees.map(e => (
                       <tr key={e.id}>
-                        <td style={{ fontFamily: 'monospace', fontSize: 13 }}>{e.employee_no}</td>
+                        <td style={{ fontFamily: 'monospace', fontSize: 13 }}>{e.employee_no || '-'}</td>
                         <td>
                           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                             <div style={{ width: 32, height: 32, borderRadius: '50%', background: 'var(--primary-light)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14, fontWeight: 600, color: 'var(--primary)', flexShrink: 0 }}>{e.full_name?.[0] || '?'}</div>
                             <div>
-                              <div style={{ fontWeight: 500 }}>{e.full_name}</div>
-                              <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{e.email}</div>
+                              <div style={{ fontWeight: 500 }}>{e.full_name || '-'}</div>
+                              <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{e.email || '-'}</div>
                             </div>
                           </div>
                         </td>
-                        <td>{e.dept_name}</td>
-                        <td>{e.position}</td>
-                        <td style={{ fontSize: 13 }}>{e.hire_date}</td>
-                        <td><span className="badge badge-info">{CONTRACT_TYPE_LABEL[e.contract_type] || e.contract_type}</span></td>
+                        <td>{e.dept_name || '-'}</td>
+                        <td>{e.position || '-'}</td>
+                        <td style={{ fontSize: 13 }}>{e.hire_date || '-'}</td>
+                        <td><span className="badge badge-info">{CONTRACT_TYPE_LABEL[e.contract_type] || e.contract_type || '-'}</span></td>
                         <td style={{ fontWeight: 600 }}>¥{Number(e.salary || 0).toLocaleString()}</td>
                         <td><span className={`badge ${e.status === 'active' ? 'badge-success' : 'badge-secondary'}`}>{e.status === 'active' ? '在职' : '离职'}</span></td>
                         <td><button className="btn btn-secondary btn-sm" onClick={() => openModal('employee', e)}>编辑</button></td>
@@ -196,15 +196,15 @@ export default function HRPage() {
                 <table>
                   <thead><tr><th>职位名称</th><th>部门</th><th>招聘人数</th><th>薪资范围</th><th>应聘人数</th><th>状态</th><th>发布时间</th><th>操作</th></tr></thead>
                   <tbody>
-                    {jobs.map(j => (
+                    {jobs.length === 0 ? (<tr><td colSpan={8} className="empty-cell">暂无招聘岗位</td></tr>) : jobs.map(j => (
                       <tr key={j.id}>
-                        <td style={{ fontWeight: 500 }}>{j.title}</td>
-                        <td>{j.dept_name}</td>
+                        <td style={{ fontWeight: 500 }}>{j.title || '-'}</td>
+                        <td>{j.dept_name || '-'}</td>
                         <td>{j.headcount ?? 0} 人</td>
                         <td style={{ fontSize: 13 }}>{j.salary_min == null && j.salary_max == null ? '-' : `¥${Number(j.salary_min || 0).toLocaleString()} ~ ¥${Number(j.salary_max || 0).toLocaleString()}`}</td>
                         <td><span className="badge badge-info">{j.applicant_count ?? 0} 人</span></td>
                         <td><span className={`badge ${j.status === 'open' ? 'badge-success' : 'badge-secondary'}`}>{j.status === 'open' ? '招聘中' : '已关闭'}</span></td>
-                        <td style={{ fontSize: 13, color: 'var(--text-muted)' }}>{j.created_at?.slice(0, 10)}</td>
+                        <td style={{ fontSize: 13, color: 'var(--text-muted)' }}>{j.created_at?.slice(0, 10) || '-'}</td>
                         <td>
                           <div style={{ display: 'flex', gap: 6 }}>
                             <button className="btn btn-secondary btn-sm" onClick={() => openModal('job', j)}>编辑</button>
@@ -224,14 +224,14 @@ export default function HRPage() {
                 <table>
                   <thead><tr><th>姓名</th><th>应聘职位</th><th>联系方式</th><th>阶段</th><th>评分</th><th>投递时间</th></tr></thead>
                   <tbody>
-                    {candidates.map(c => (
+                    {candidates.length === 0 ? (<tr><td colSpan={6} className="empty-cell">暂无应聘者</td></tr>) : candidates.map(c => (
                       <tr key={c.id}>
-                        <td style={{ fontWeight: 500 }}>{c.name}</td>
-                        <td>{c.job_title}</td>
-                        <td style={{ fontSize: 13 }}>{c.phone} / {c.email}</td>
+                        <td style={{ fontWeight: 500 }}>{c.name || '-'}</td>
+                        <td>{c.job_title || '-'}</td>
+                        <td style={{ fontSize: 13 }}>{c.phone || '-'} / {c.email || '-'}</td>
                         <td><span className={`badge ${STAGE_COLOR[c.stage] || 'badge-secondary'}`}>{STAGE_MAP[c.stage] || c.stage}</span></td>
                         <td>{c.score ? <span style={{ color: 'var(--warning)', fontWeight: 600 }}><i className="fa-solid fa-star" />{(c.score/20).toFixed(1)}</span> : '-'}</td>
-                        <td style={{ fontSize: 13, color: 'var(--text-muted)' }}>{c.created_at?.slice(0, 10)}</td>
+                        <td style={{ fontSize: 13, color: 'var(--text-muted)' }}>{c.created_at?.slice(0, 10) || '-'}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -245,16 +245,16 @@ export default function HRPage() {
                 <table>
                   <thead><tr><th>员工</th><th>部门</th><th>考核周期</th><th>工作质量</th><th>工作效率</th><th>团队协作</th><th>综合得分</th><th>等级</th><th>状态</th></tr></thead>
                   <tbody>
-                    {performance.map(p => (
+                    {performance.length === 0 ? (<tr><td colSpan={9} className="empty-cell">暂无绩效考核</td></tr>) : performance.map(p => (
                       <tr key={p.id}>
-                        <td style={{ fontWeight: 500 }}>{p.emp_name}</td>
-                        <td>{p.dept_name}</td>
-                        <td>{p.period}</td>
+                        <td style={{ fontWeight: 500 }}>{p.emp_name || '-'}</td>
+                        <td>{p.dept_name || '-'}</td>
+                        <td>{p.period || '-'}</td>
                         <td><ScoreBar v={p.work_quality} /></td>
                         <td><ScoreBar v={p.work_efficiency} /></td>
                         <td><ScoreBar v={p.team_cooperation} /></td>
-                        <td style={{ fontWeight: 700, color: p.score >= 90 ? 'var(--success)' : p.score >= 75 ? 'var(--warning)' : 'var(--danger)' }}>{p.score}</td>
-                        <td><span className={`badge ${p.grade?.startsWith('A') ? 'badge-success' : 'badge-warning'}`}>{p.grade}</span></td>
+                        <td style={{ fontWeight: 700, color: (p.score ?? 0) >= 90 ? 'var(--success)' : (p.score ?? 0) >= 75 ? 'var(--warning)' : 'var(--danger)' }}>{p.score ?? '-'}</td>
+                        <td><span className={`badge ${p.grade?.startsWith('A') ? 'badge-success' : 'badge-warning'}`}>{p.grade || '-'}</span></td>
                         <td><span className={`badge ${p.status === 'approved' ? 'badge-success' : 'badge-warning'}`}>{p.status === 'approved' ? '已批准' : '草稿'}</span></td>
                       </tr>
                     ))}
@@ -269,13 +269,13 @@ export default function HRPage() {
                 <table>
                   <thead><tr><th>培训名称</th><th>类型</th><th>讲师</th><th>时间</th><th>地点</th><th>参与人数</th><th>费用</th><th>状态</th></tr></thead>
                   <tbody>
-                    {trainings.map(t => (
+                    {trainings.length === 0 ? (<tr><td colSpan={8} className="empty-cell">暂无培训计划</td></tr>) : trainings.map(t => (
                       <tr key={t.id}>
-                        <td style={{ fontWeight: 500 }}>{t.title}</td>
-                        <td>{t.type}</td>
-                        <td>{t.trainer}</td>
-                        <td style={{ fontSize: 13 }}>{t.start_date} ~ {t.end_date}</td>
-                        <td>{t.location}</td>
+                        <td style={{ fontWeight: 500 }}>{t.title || '-'}</td>
+                        <td>{t.type || '-'}</td>
+                        <td>{t.trainer || '-'}</td>
+                        <td style={{ fontSize: 13 }}>{t.start_date || '-'} ~ {t.end_date || '-'}</td>
+                        <td>{t.location || '-'}</td>
                         <td>{t.actual_participants ?? 0}/{t.max_participants ?? 0} 人</td>
                         <td>¥{Number(t.cost || 0).toLocaleString()}</td>
                         <td><span className={`badge ${t.status === 'completed' ? 'badge-success' : t.status === 'in_progress' ? 'badge-primary' : 'badge-warning'}`}>

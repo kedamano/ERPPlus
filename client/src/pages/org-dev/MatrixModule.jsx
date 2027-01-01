@@ -149,6 +149,8 @@ export default function MatrixModule() {
 
   const saveAssignment = async () => {
     if (!form.user_id || !form.org_unit_id) { notifyError(null, '请选择任职人员与任职组织'); return }
+    const allocation = Number(form.allocation_pct)
+    if (form.allocation_pct !== '' && form.allocation_pct != null && (!Number.isFinite(allocation) || allocation < 0 || allocation > 100)) { notifyError(null, '投入比例需在 0-100 之间'); return }
     setSaving(true)
     try {
       const payload = {

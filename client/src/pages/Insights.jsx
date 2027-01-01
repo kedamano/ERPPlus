@@ -487,11 +487,11 @@ export default function Insights() {
                           </td>
                           <td>
                             <span className={(item.stock_qty ?? 0) <= 0 ? 'cell-stock-danger' : 'cell-stock-warn'}>
-                              {item.stock_qty ?? 0} {item.unit}
+                              {item.stock_qty ?? 0} {item.unit || ''}
                             </span>
                             <span className="cell-muted"> / {item.min_stock ?? 0}</span>
                           </td>
-                          <td><strong>{item.suggested_qty ?? 0} {item.unit}</strong></td>
+                          <td><strong>{item.suggested_qty ?? 0} {item.unit || ''}</strong></td>
                           <td>{fmtMoney(item.estimated_cost)}</td>
                         </tr>
                       ))}

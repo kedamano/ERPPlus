@@ -166,7 +166,7 @@ export default function CRMPage() {
             {(c.name || '?')[0]}
           </div>
           <div>
-            <div style={{ fontWeight: 500 }}>{c.name}</div>
+            <div style={{ fontWeight: 500 }}>{c.name || '-'}</div>
             <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{c.contact_email || '-'}</div>
           </div>
         </div>
@@ -196,7 +196,7 @@ export default function CRMPage() {
   ]
 
   const leadColumns = [
-    { key: 'title', title: '线索标题', sortable: true, render: l => <span style={{ fontWeight: 500 }}>{l.title}</span> },
+    { key: 'title', title: '线索标题', sortable: true, render: l => <span style={{ fontWeight: 500 }}>{l.title || '-'}</span> },
     { key: 'customer', title: '客户', render: l => l.customer_full_name || l.customer_name || '-' },
     { key: 'amount', title: '金额', sortable: true, align: 'right', render: l => <span style={{ fontWeight: 600, color: 'var(--primary)' }}>¥{Number(l.amount || 0).toLocaleString()}</span> },
     { key: 'stage', title: '阶段', render: l => <span className={`badge ${STAGE_COLOR[l.stage] || 'badge-secondary'}`}>{STAGE_LABEL[l.stage] || l.stage}</span> },
@@ -225,20 +225,20 @@ export default function CRMPage() {
             <i className={`fa-solid ${s.type === 'complaint' ? 'fa-triangle-exclamation' : s.type === 'consult' ? 'fa-comments' : 'fa-screwdriver-wrench'}`} style={{ fontSize: 14, color: s.type === 'complaint' ? 'var(--danger, #ef4444)' : 'var(--primary)' }} />
           </div>
           <div>
-            <div style={{ fontWeight: 500 }}>{s.title}</div>
+            <div style={{ fontWeight: 500 }}>{s.title || '-'}</div>
             <div style={{ fontSize: 12, color: 'var(--text-muted)', maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.description || '—'}</div>
           </div>
         </div>
       ),
     },
     { key: 'customer_name', title: '客户', render: s => s.customer_name || '—' },
-    { key: 'type', title: '类型', render: s => <span className="badge badge-info">{TYPE_LABEL[s.type] || s.type}</span> },
+    { key: 'type', title: '类型', render: s => <span className="badge badge-info">{TYPE_LABEL[s.type] || s.type || '-'}</span> },
     {
       key: 'priority', title: '优先级',
       render: s => (
         <span className={`badge ${PRIORITY_COLOR[s.priority] || 'badge-secondary'}`}>
           {s.priority === 'high' && <i className="fa-solid fa-arrow-up" style={{ marginRight: 3, fontSize: 10 }} />}
-          {PRIORITY_LABEL[s.priority] || s.priority}
+          {PRIORITY_LABEL[s.priority] || s.priority || '-'}
         </span>
       ),
     },
@@ -251,7 +251,7 @@ export default function CRMPage() {
         </div>
       ) : <span style={{ color: 'var(--text-muted)' }}>未分配</span>,
     },
-    { key: 'status', title: '状态', render: s => <span className={`badge ${STATUS_COLOR[s.status] || 'badge-secondary'}`}>{STATUS_LABEL[s.status] || s.status}</span> },
+    { key: 'status', title: '状态', render: s => <span className={`badge ${STATUS_COLOR[s.status] || 'badge-secondary'}`}>{STATUS_LABEL[s.status] || s.status || '-'}</span> },
     { key: 'created_at', title: '创建时间', sortable: true, render: s => <span style={{ fontSize: 13, color: 'var(--text-muted)' }}>{s.created_at?.slice(0, 16) || '-'}</span> },
     {
       key: 'actions', title: '操作', width: 200,

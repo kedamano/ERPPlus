@@ -71,6 +71,7 @@ export default function SelfServiceModule({ canManage = false }) {
       if (!form.last_working_date) { notifyError('请填写最后工作日'); return }
       payload = { last_working_date: form.last_working_date, reason: form.reason || undefined }
     } else if (modalType === 'info_change') {
+      if (form.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) { notifyError('请输入有效的邮箱地址'); return }
       payload = {}
       for (const key of ['phone', 'email', 'address']) if (form[key]) payload[key] = form[key]
       if (Object.keys(payload).length === 0) { notifyError('请填写变更内容'); return }

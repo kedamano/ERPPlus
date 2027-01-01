@@ -90,6 +90,7 @@ export default function SharedCenterModule() {
 
   const saveTask = async () => {
     if (!taskForm.title.trim()) { notifyError(null, '请输入任务标题'); return }
+    if (taskForm.amount !== '' && taskForm.amount != null && Number(taskForm.amount) < 0) { notifyError(null, '任务金额不能为负数'); return }
     setSaving(true)
     try {
       await api.post('/finance/shared-center/tasks', {
@@ -105,6 +106,7 @@ export default function SharedCenterModule() {
 
   const saveCatalog = async () => {
     if (!catalogForm.code.trim() || !catalogForm.name.trim()) { notifyError(null, '请输入服务编码与名称'); return }
+    if (!(Number(catalogForm.sla_hours) > 0)) { notifyError(null, 'SLA 时长必须大于 0'); return }
     setSaving(true)
     try {
       await api.post('/finance/shared-center/catalog', { ...catalogForm, sla_hours: Number(catalogForm.sla_hours) || 24 })
@@ -147,6 +149,8 @@ export default function SharedCenterModule() {
 
   const saveQuality = async () => {
     if (!qcForm.task_id) { notifyError(null, '请选择抽检任务'); return }
+    const score = Number(qcForm.score)
+    if (!Number.isFinite(score) || score < 0 || score > 100) { notifyError(null, '抽检得分需在 0-100 之间'); return }
     setSaving(true)
     try {
       await api.post('/finance/shared-center/quality-checks', { task_id: qcForm.task_id, score: Number(qcForm.score), issues: qcForm.issues || null })

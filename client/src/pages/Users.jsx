@@ -210,18 +210,18 @@ export default function UsersPage() {
                   <table>
                     <thead><tr><th>用户</th><th>用户名</th><th>部门</th><th>角色</th><th>最后登录</th><th>状态</th><th>操作</th></tr></thead>
                     <tbody>
-                      {users.map(u => (
+                      {users.length === 0 ? (<tr><td colSpan={7} className="empty-cell">暂无用户</td></tr>) : users.map(u => (
                         <tr key={u.id}>
                           <td>
                             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                               <div style={{ width: 36, height: 36, borderRadius: '50%', background: 'var(--primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', fontWeight: 700, flexShrink: 0 }}>{u.full_name?.[0] || 'U'}</div>
                               <div>
-                                <div style={{ fontWeight: 500 }}>{u.full_name}</div>
+                                <div style={{ fontWeight: 500 }}>{u.full_name || '-'}</div>
                                 <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{u.email || '-'}</div>
                               </div>
                             </div>
                           </td>
-                          <td style={{ fontFamily: 'monospace', fontSize: 13 }}>{u.username}</td>
+                          <td style={{ fontFamily: 'monospace', fontSize: 13 }}>{u.username || '-'}</td>
                           <td>{u.dept_name || '-'}</td>
                           <td>
                             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
@@ -264,7 +264,7 @@ export default function UsersPage() {
             </button>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 16 }}>
-            {roles.map(r => {
+            {roles.length === 0 ? <div className="card empty-cell">暂无角色</div> : roles.map(r => {
               const perms = safeParse(r.permissions, [])
               const menus = safeParse(r.menus, [])
               const scopeLabel = (SCOPE_OPTIONS.find(s => s.key === r.data_scope) || {}).label || r.data_scope
@@ -272,12 +272,12 @@ export default function UsersPage() {
                 <div key={r.id} className="card">
                   <div className="card-header">
                     <h3 style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <i className="fa-solid fa-user-shield" style={{ fontSize: 18, color: 'var(--primary)' }} /> {r.name}
+                      <i className="fa-solid fa-user-shield" style={{ fontSize: 18, color: 'var(--primary)' }} /> {r.name || '-'}
                     </h3>
                     <span className="badge badge-primary">{r.user_count ?? 0} 人</span>
                   </div>
                   <div className="card-body">
-                    <p style={{ fontSize: 14, color: 'var(--text-muted)', marginBottom: 12 }}>{r.description}</p>
+                    <p style={{ fontSize: 14, color: 'var(--text-muted)', marginBottom: 12 }}>{r.description || '-'}</p>
                     <div style={{ marginBottom: 8, fontSize: 13 }}>
                       <span style={{ color: 'var(--text-muted)' }}>数据范围：</span>
                       <span className="badge badge-info">{scopeLabel}</span>
@@ -311,16 +311,16 @@ export default function UsersPage() {
 
       {tab === 'departments' && (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 16 }}>
-          {depts.map(d => (
+          {depts.length === 0 ? <div className="card empty-cell">暂无部门</div> : depts.map(d => (
             <div key={d.id} className="card">
               <div className="card-header">
                 <h3 style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <i className="fa-solid fa-building" style={{ fontSize: 18, color: 'var(--primary)' }} /> {d.name}
+                  <i className="fa-solid fa-building" style={{ fontSize: 18, color: 'var(--primary)' }} /> {d.name || '-'}
                 </h3>
                 <span className="badge badge-info">{d.member_count ?? 0} 人</span>
               </div>
               <div className="card-body">
-                <p style={{ fontSize: 14, color: 'var(--text-muted)', marginBottom: 8 }}>{d.description}</p>
+                <p style={{ fontSize: 14, color: 'var(--text-muted)', marginBottom: 8 }}>{d.description || '-'}</p>
                 {d.manager_name && (
                   <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>
                     部门经理：<span style={{ color: 'var(--text)', fontWeight: 500 }}>{d.manager_name}</span>

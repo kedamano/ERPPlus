@@ -689,7 +689,7 @@ function ForecastTab() {
                       <td>
                         <span className="badge badge-danger">{inv.overdueDays} 天</span>
                       </td>
-                      <td style={{ color: 'var(--text-muted)' }}>{inv.due_date?.slice(0, 10)}</td>
+                      <td style={{ color: 'var(--text-muted)' }}>{inv.due_date?.slice(0, 10) || '-'}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -923,7 +923,7 @@ function ForecastTab() {
                             <td>{emp.full_name}</td>
                             <td>{emp.department_name}</td>
                             <td>{emp.position}</td>
-                            <td style={{ color: 'var(--text-muted)' }}>{emp.hire_date?.slice(0, 10)}</td>
+                            <td style={{ color: 'var(--text-muted)' }}>{emp.hire_date?.slice(0, 10) || '-'}</td>
                             <td style={{ fontWeight: 600 }}>{moneyFmt(emp.salary)}</td>
                             <td>{emp.phone}</td>
                             <td style={{ color: 'var(--text-muted)', fontSize: 13 }}>{emp.email}</td>
@@ -990,7 +990,7 @@ function ForecastTab() {
                       <tbody>
                         {reportData.transactions.slice(0, 50).map(tx => (
                           <tr key={tx.id}>
-                            <td style={{ color: 'var(--text-muted)', fontSize: 13 }}>{tx.created_at?.slice(0, 16)}</td>
+                            <td style={{ color: 'var(--text-muted)', fontSize: 13 }}>{tx.created_at?.slice(0, 16) || '-'}</td>
                             <td style={{ fontWeight: 500 }}>{tx.product_name}</td>
                             <td><span className={`badge ${tx.type === 'in' ? 'badge-success' : 'badge-danger'}`}>{tx.type === 'in' ? '入库' : '出库'}</span></td>
                             <td style={{ fontWeight: 600, color: tx.type === 'in' ? 'var(--success)' : 'var(--danger)' }}>{tx.type === 'in' ? '+' : '-'}{tx.quantity}</td>

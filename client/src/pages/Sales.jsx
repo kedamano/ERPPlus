@@ -189,7 +189,7 @@ export default function SalesPage() {
   const columns = [
     {
       key: 'order_no', title: '订单号', sortable: true, width: 170,
-      render: o => <span style={{ fontFamily: 'monospace', fontSize: 13 }}>{o.order_no}</span>,
+      render: o => <span style={{ fontFamily: 'monospace', fontSize: 13 }}>{o.order_no || '-'}</span>,
     },
     { key: 'customer_name', title: '客户', render: o => <span style={{ fontWeight: 500 }}>{o.customer_name || '-'}</span> },
     {
@@ -205,7 +205,7 @@ export default function SalesPage() {
         </span>
       ),
     },
-    { key: 'order_date', title: '下单日期', sortable: true, render: o => <span style={{ fontSize: 13 }}>{o.order_date}</span> },
+    { key: 'order_date', title: '下单日期', sortable: true, render: o => <span style={{ fontSize: 13 }}>{o.order_date || '-'}</span> },
     { key: 'expected_date', title: '预计交付', render: o => <span style={{ fontSize: 13 }}>{o.expected_date || '-'}</span> },
     {
       key: 'status', title: '状态',

@@ -45,6 +45,7 @@ export default function OnboardingModule() {
 
   const submitCreate = async () => {
     if (!form.name.trim()) { notifyError('请填写入职人员姓名'); return }
+    if (form.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) { notifyError('请输入有效的邮箱地址'); return }
     setSaving(true)
     try {
       await api.post('/core-hr/onboarding', form)
@@ -58,6 +59,8 @@ export default function OnboardingModule() {
   const submitAction = async () => {
     if (!action) return
     const { type, row } = action
+    if (type === 'collect' && actionForm.salary !== '' && actionForm.salary != null && Number(actionForm.salary) < 0) { notifyError('薪资不能为负数'); return }
+    if (type === 'complete' && actionForm.hire_date && actionForm.probation_end_date && actionForm.probation_end_date < actionForm.hire_date) { notifyError('试用期结束日期不能早于入职日期'); return }
     setSaving(true)
     try {
       if (type === 'appointment') {

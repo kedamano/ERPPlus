@@ -46,6 +46,7 @@ export default function ArModule() {
   const saveDoc = async () => {
     if (!docForm.customer_id) { notifyError(null, '请选择客户'); return }
     if (!(Number(docForm.amount) > 0)) { notifyError(null, '请输入有效的金额'); return }
+    if (docForm.issue_date && docForm.due_date && docForm.due_date < docForm.issue_date) { notifyError(null, '到期日不能早于开票日期'); return }
     setSaving(true)
     try {
       await api.post('/finance/ar/documents', {
@@ -78,6 +79,7 @@ export default function ArModule() {
 
   const saveCollection = async () => {
     if (!collectionForm.document_id) { notifyError(null, '请选择应收单据'); return }
+    if (collectionForm.promised_amount !== '' && collectionForm.promised_amount != null && Number(collectionForm.promised_amount) < 0) { notifyError(null, '承诺金额不能为负数'); return }
     setSaving(true)
     try {
       await api.post('/finance/ar/collections', {
@@ -93,6 +95,7 @@ export default function ArModule() {
 
   const saveRec = async () => {
     if (!recForm.customer_id) { notifyError(null, '请选择客户'); return }
+    if (recForm.statement_amount !== '' && recForm.statement_amount != null && Number(recForm.statement_amount) < 0) { notifyError(null, '对账单金额不能为负数'); return }
     setSaving(true)
     try {
       await api.post('/finance/ar/reconciliations', {

@@ -65,6 +65,7 @@ export default function OffboardingModule() {
   const submitAction = async () => {
     if (!action) return
     const { type, row } = action
+    if (type === 'interview' && !actionForm.notes?.trim()) { notifyError('请填写访谈记录'); return }
     setSaving(true)
     try {
       if (type === 'approve') { await api.post(`/core-hr/offboarding/${row.id}/approve`, {}); notifySuccess('离职审批通过') }

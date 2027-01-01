@@ -37,6 +37,7 @@ export default function ApModule() {
   const saveDoc = async () => {
     if (!docForm.supplier_id) { notifyError(null, '请选择供应商'); return }
     if (!(Number(docForm.amount) > 0)) { notifyError(null, '请输入有效的金额'); return }
+    if (docForm.issue_date && docForm.due_date && docForm.due_date < docForm.issue_date) { notifyError(null, '到期日不能早于开票日期'); return }
     setSaving(true)
     try {
       await api.post('/finance/ap/documents', {
@@ -69,6 +70,7 @@ export default function ApModule() {
 
   const saveRec = async () => {
     if (!recForm.supplier_id) { notifyError(null, '请选择供应商'); return }
+    if (recForm.statement_amount !== '' && recForm.statement_amount != null && Number(recForm.statement_amount) < 0) { notifyError(null, '对账单金额不能为负数'); return }
     setSaving(true)
     try {
       await api.post('/finance/ap/reconciliations', {

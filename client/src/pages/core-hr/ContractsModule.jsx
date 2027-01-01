@@ -50,6 +50,7 @@ export default function ContractsModule() {
 
   const save = async () => {
     if (!editing && !form.employee_id) { notifyError('请选择员工'); return }
+    if (form.start_date && form.end_date && form.end_date < form.start_date) { notifyError('结束日期不能早于开始日期'); return }
     setSaving(true)
     try {
       if (editing) {
@@ -75,6 +76,11 @@ export default function ContractsModule() {
   const submitAction = async () => {
     if (!action) return
     const { type, row } = action
+    if (type === 'renew') {
+      if (!actionForm.end_date) { notifyError('请选择续签结束日期'); return }
+      if (actionForm.start_date && actionForm.end_date < actionForm.start_date) { notifyError('续签结束日期不能早于开始日期'); return }
+    }
+    if (type === 'change' && actionForm.end_date && row.start_date && actionForm.end_date < row.start_date) { notifyError('变更后结束日期不能早于合同开始日期'); return }
     setSaving(true)
     try {
       if (type === 'sign') { await api.post(`/core-hr/contracts/${row.id}/sign`, {}); notifySuccess('合同签署成功') }

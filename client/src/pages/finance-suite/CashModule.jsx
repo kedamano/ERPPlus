@@ -85,6 +85,7 @@ export default function CashModule() {
 
   const saveNote = async () => {
     if (!(Number(noteForm.amount) > 0)) { notifyError(null, '请输入有效的票据金额'); return }
+    if (noteForm.issue_date && noteForm.due_date && noteForm.due_date < noteForm.issue_date) { notifyError(null, '到期日不能早于出票日期'); return }
     setSaving(true)
     try {
       await api.post('/finance/cash/notes', {

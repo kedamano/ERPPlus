@@ -160,41 +160,41 @@ export default function ProjectsPage() {
           {loading ? <div className="loading"><div className="spinner" /></div> : (
             <>
             <div className="project-grid">
-              {projects.map(p => (
+              {projects.length === 0 ? <div className="card empty-cell">暂无项目</div> : projects.map(p => (
                 <div key={p.id} className="card project-card">
                   <div className="card-header">
                     <div style={{ minWidth: 0 }}>
-                      <div className="project-name">{p.name}</div>
-                      <div className="project-code">{p.code}</div>
+                      <div className="project-name">{p.name || '-'}</div>
+                      <div className="project-code">{p.code || '-'}</div>
                     </div>
                     <div className="project-badges">
                       <span className={`badge ${STATUS_MAP[p.status]?.[1] || 'badge-secondary'}`}>{STATUS_MAP[p.status]?.[0] || p.status}</span>
-                      <span className={`badge ${PRIORITY_MAP[p.priority]?.[1] || 'badge-secondary'}`}>{PRIORITY_MAP[p.priority]?.[0] || p.priority}优先</span>
+                      <span className={`badge ${PRIORITY_MAP[p.priority]?.[1] || 'badge-secondary'}`}>{p.priority ? `${PRIORITY_MAP[p.priority]?.[0] || p.priority}优先` : '-'}</span>
                     </div>
                   </div>
                   <div className="card-body">
                     <div style={{ marginBottom: 14 }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6, fontSize: 12.5 }}>
                         <span style={{ color: 'var(--text-muted)' }}>项目进度</span>
-                        <span style={{ fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{p.progress}%</span>
+                        <span style={{ fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{p.progress ?? 0}%</span>
                       </div>
                       <div className="progress-bar">
-                        <div className="progress-fill" style={{ width: `${p.progress}%`, background: p.progress >= 80 ? 'var(--success)' : p.progress >= 40 ? 'var(--primary)' : 'var(--warning)' }} />
+                        <div className="progress-fill" style={{ width: `${p.progress ?? 0}%`, background: (p.progress ?? 0) >= 80 ? 'var(--success)' : (p.progress ?? 0) >= 40 ? 'var(--primary)' : 'var(--warning)' }} />
                       </div>
                     </div>
 
                     <div className="project-meta-grid">
                       <div className="project-meta-item"><span>负责人</span><strong>{p.manager_name || '-'}</strong></div>
                       <div className="project-meta-item"><span>客户</span><strong>{p.customer_name || '内部项目'}</strong></div>
-                      <div className="project-meta-item"><span>预算</span><strong>¥{(p.budget / 10000).toFixed(0)}万</strong></div>
-                      <div className="project-meta-item"><span>实耗</span><strong>¥{(p.actual_cost / 10000).toFixed(0)}万</strong></div>
-                      <div className="project-meta-item"><span>开始</span><strong>{p.start_date}</strong></div>
-                      <div className="project-meta-item"><span>截止</span><strong style={{ color: p.end_date < new Date().toISOString().slice(0,10) && p.status !== 'completed' ? 'var(--danger)' : 'inherit' }}>{p.end_date}</strong></div>
+                      <div className="project-meta-item"><span>预算</span><strong>¥{(Number(p.budget || 0) / 10000).toFixed(0)}万</strong></div>
+                      <div className="project-meta-item"><span>实耗</span><strong>¥{(Number(p.actual_cost || 0) / 10000).toFixed(0)}万</strong></div>
+                      <div className="project-meta-item"><span>开始</span><strong>{p.start_date || '-'}</strong></div>
+                      <div className="project-meta-item"><span>截止</span><strong style={{ color: p.end_date && p.end_date < new Date().toISOString().slice(0,10) && p.status !== 'completed' ? 'var(--danger)' : 'inherit' }}>{p.end_date || '-'}</strong></div>
                     </div>
 
                     <div className="project-footer">
                       <span className="project-task-count">
-                        <i className="fa-solid fa-list-check" /> 任务 {p.done_count}/{p.task_count}
+                        <i className="fa-solid fa-list-check" /> 任务 {p.done_count ?? 0}/{p.task_count ?? 0}
                       </span>
                       <div className="table-actions">
                         <button className="btn btn-secondary btn-sm" onClick={() => openModal('project', p)}>编辑</button>
@@ -233,19 +233,19 @@ export default function ProjectsPage() {
                 <div className="kanban-col-body">
                   {tasksByStatus[status]?.map(task => (
                     <div key={task.id} className="kanban-card" onClick={() => openModal('task', task)}>
-                      <div style={{ fontWeight: 500, marginBottom: 8, fontSize: 14 }}>{task.title}</div>
+                      <div style={{ fontWeight: 500, marginBottom: 8, fontSize: 14 }}>{task.title || '-'}</div>
                       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
                         <span className={`badge ${PRIORITY_MAP[task.priority]?.[1] || 'badge-secondary'}`} style={{ fontSize: 11 }}>
-                          {PRIORITY_MAP[task.priority]?.[0]}
+                          {PRIORITY_MAP[task.priority]?.[0] || task.priority || '-'}
                         </span>
                       </div>
                       <div style={{ fontSize: 12, color: 'var(--text-muted)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <span>{task.assignee_name}</span>
-                        <span style={{ color: task.due_date < new Date().toISOString().slice(0,10) && task.status !== 'done' ? 'var(--danger)' : 'inherit' }}>{task.due_date}</span>
+                        <span>{task.assignee_name || '未分配'}</span>
+                        <span style={{ color: task.due_date && task.due_date < new Date().toISOString().slice(0,10) && task.status !== 'done' ? 'var(--danger)' : 'inherit' }}>{task.due_date || '-'}</span>
                       </div>
-                      {task.progress > 0 && (
+                      {(task.progress ?? 0) > 0 && (
                         <div className="progress-bar" style={{ marginTop: 8 }}>
-                          <div className="progress-fill" style={{ width: `${task.progress}%` }} />
+                          <div className="progress-fill" style={{ width: `${task.progress ?? 0}%` }} />
                         </div>
                       )}
                       {status !== 'done' && (

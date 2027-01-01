@@ -84,6 +84,7 @@ export default function PositionsModule() {
 
   const save = async () => {
     if (!form.code?.trim() || !form.name?.trim()) { notifyError(null, '请填写岗位编码与名称'); return }
+    if (Number(form.headcount_limit) < 0) { notifyError(null, '编制上限不能为负数'); return }
     setSaving(true)
     try {
       const payload = {

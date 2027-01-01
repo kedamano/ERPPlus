@@ -16,6 +16,10 @@ export default function LoginPage() {
   const handleSubmit = async (e) => {
     e.preventDefault()
     setError('')
+    if (!form.username.trim() || !form.password) {
+      setError('请输入用户名和密码')
+      return
+    }
     setLoading(true)
     try {
       const res = await api.post('/auth/login', { ...form, username: form.username.trim() })

@@ -236,8 +236,8 @@ export default function FinancePage() {
 
   // ======== 列定义 ========
   const voucherColumns = [
-    { key: 'voucher_no', title: '凭证号', sortable: true, render: v => <span style={{ fontFamily: 'monospace', fontSize: 13, color: 'var(--primary)', fontWeight: 600 }}>{v.voucher_no}</span> },
-    { key: 'date', title: '日期', sortable: true, render: v => <span style={{ fontSize: 13 }}>{v.date}</span> },
+    { key: 'voucher_no', title: '凭证号', sortable: true, render: v => <span style={{ fontFamily: 'monospace', fontSize: 13, color: 'var(--primary)', fontWeight: 600 }}>{v.voucher_no || '-'}</span> },
+    { key: 'date', title: '日期', sortable: true, render: v => <span style={{ fontSize: 13 }}>{v.date || '-'}</span> },
     { key: 'type', title: '类型', render: v => <span className="badge badge-info">{VOUCHER_TYPES[v.type] || v.type || '-'}</span> },
     { key: 'description', title: '摘要', render: v => <span style={{ display: 'inline-block', maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', verticalAlign: 'bottom' }}>{v.description || '-'}</span> },
     { key: 'total_debit', title: '借方合计', sortable: true, align: 'right', render: v => <span style={{ fontWeight: 600 }}>¥{Number(v.total_debit || 0).toLocaleString()}</span> },
@@ -248,7 +248,7 @@ export default function FinancePage() {
 
   const today = new Date().toISOString().slice(0, 10)
   const invoiceColumns = [
-    { key: 'invoice_no', title: '发票号', sortable: true, render: inv => <span style={{ fontFamily: 'monospace', fontSize: 13 }}>{inv.invoice_no}</span> },
+    { key: 'invoice_no', title: '发票号', sortable: true, render: inv => <span style={{ fontFamily: 'monospace', fontSize: 13 }}>{inv.invoice_no || '-'}</span> },
     { key: 'party', title: tab === 'sales' ? '客户' : '供应商', render: inv => <span style={{ fontWeight: 500 }}>{inv.customer_name || inv.supplier_name || '-'}</span> },
     { key: 'amount', title: '金额', sortable: true, align: 'right', render: inv => formatMoney(inv.amount, inv.currency) },
     { key: 'tax', title: '税额', align: 'right', render: inv => <span style={{ color: 'var(--text-muted)' }}>{formatMoney(inv.tax, inv.currency)}</span> },

@@ -45,6 +45,8 @@ export default function HeadcountModule() {
 
   const savePlan = async () => {
     if (!form.org_unit_id) { notifyError(null, '请选择组织单元'); return }
+    if (Number(form.planned_headcount) < 0 || Number(form.approved_headcount) < 0) { notifyError(null, '编制人数不能为负数'); return }
+    if (Number(form.approved_headcount) > Number(form.planned_headcount)) { notifyError(null, '已批准编制不能超过计划编制'); return }
     setSaving(true)
     try {
       const payload = {
@@ -87,6 +89,7 @@ export default function HeadcountModule() {
 
   const saveRule = async () => {
     if (!form.name?.trim()) { notifyError(null, '请填写规则名称'); return }
+    if (Number(form.max_occupancy) < 0) { notifyError(null, '最大占用人数不能为负数'); return }
     let condition = {}
     try { condition = JSON.parse(form.conditionText || '{}') } catch { notifyError(null, '规则条件不是合法 JSON'); return }
     setSaving(true)

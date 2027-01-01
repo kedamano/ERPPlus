@@ -290,9 +290,9 @@ export default function Dashboard() {
                         <div className="cell-code">{item.code}</div>
                       </td>
                       <td className={'cell-num ' + ((item.stock_qty ?? 0) <= 0 ? 'cell-stock-danger' : 'cell-stock-warn')}>
-                        {item.stock_qty ?? 0} {item.unit}
+                        {item.stock_qty ?? 0} {item.unit || ''}
                       </td>
-                      <td>{item.min_stock ?? 0} {item.unit}</td>
+                      <td>{item.min_stock ?? 0} {item.unit || ''}</td>
                       <td>
                         <span className={'badge ' + ((item.stock_qty ?? 0) <= 0 ? 'badge-danger' : 'badge-warning')}>
                           {(item.stock_qty ?? 0) <= 0 ? '断货' : '低库存'}

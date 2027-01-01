@@ -38,6 +38,7 @@ export default function ProbationModule() {
 
   const submitCreate = async () => {
     if (!createForm.employee_id) { notifyError('请选择员工'); return }
+    if (!(Number(createForm.probation_months) > 0)) { notifyError('试用期月数必须大于 0'); return }
     setSaving(true)
     try {
       await api.post('/core-hr/probation', createForm)
@@ -51,6 +52,14 @@ export default function ProbationModule() {
   const submitAction = async () => {
     if (!action) return
     const { type, row } = action
+    if (['update', 'regularize'].includes(type) && actionForm.evaluation_score !== '' && actionForm.evaluation_score != null) {
+      const score = Number(actionForm.evaluation_score)
+      if (!Number.isFinite(score) || score < 0 || score > 100) { notifyError('评估分数需在 0-100 之间'); return }
+    }
+    if (type === 'extend') {
+      if (!actionForm.probation_end) { notifyError('请选择延长后结束日期'); return }
+      if (row.probation_end && actionForm.probation_end <= row.probation_end) { notifyError('延长后结束日期必须晚于当前结束日期'); return }
+    }
     setSaving(true)
     try {
       if (type === 'update') {

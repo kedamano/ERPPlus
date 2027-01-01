@@ -83,6 +83,7 @@ export default function DigitalEmployeesModule() {
 
   const runTask = async () => {
     if (!target) return
+    if (!(Number(runForm.count) > 0)) { notifyError(null, '执行数量必须大于 0'); return }
     setSaving(true)
     try {
       const res = await api.post(`/finance/digital-employees/${target.id}/run`, {

@@ -44,6 +44,8 @@ export default function SecondmentsModule() {
   const save = async () => {
     if (!editing && !form.employee_id) { notifyError('请选择外派员工'); return }
     if (!form.host_unit.trim()) { notifyError('请填写派驻单位'); return }
+    if (form.start_date && form.end_date && form.end_date < form.start_date) { notifyError('结束日期不能早于开始日期'); return }
+    if (form.allowance !== '' && form.allowance != null && Number(form.allowance) < 0) { notifyError('外派补贴不能为负数'); return }
     setSaving(true)
     try {
       if (editing) {
@@ -75,6 +77,9 @@ export default function SecondmentsModule() {
 
   const submitChange = async () => {
     if (!changeTarget) return
+    if (changeForm.host_unit !== undefined && !changeForm.host_unit.trim()) { notifyError('请填写派驻单位'); return }
+    if (changeForm.end_date && changeTarget.start_date && changeForm.end_date < changeTarget.start_date) { notifyError('结束日期不能早于开始日期'); return }
+    if (changeForm.allowance !== '' && changeForm.allowance != null && Number(changeForm.allowance) < 0) { notifyError('外派补贴不能为负数'); return }
     setSaving(true)
     try {
       await api.post(`/core-hr/secondments/${changeTarget.id}/change`, changeForm)

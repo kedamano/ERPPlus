@@ -52,6 +52,7 @@ export default function PeopleModule() {
 
   const save = async () => {
     if (!form.full_name.trim()) { notifyError('请填写姓名'); return }
+    if (form.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) { notifyError('请输入有效的邮箱地址'); return }
     setSaving(true)
     try {
       if (editing) {
@@ -91,6 +92,7 @@ export default function PeopleModule() {
 
   const submitChange = async () => {
     if (!changeForm.employee_id) { notifyError('请选择员工'); return }
+    if (changeForm.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(changeForm.email.trim())) { notifyError('请输入有效的邮箱地址'); return }
     const fields = {}
     for (const key of ['phone', 'email', 'address']) if (changeForm[key]) fields[key] = changeForm[key]
     if (Object.keys(fields).length === 0) { notifyError('请填写变更内容'); return }
