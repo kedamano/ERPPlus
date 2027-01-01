@@ -31,18 +31,25 @@ export default function DocumentOcrModal({ open, onClose, defaultDocType = 'invo
 
   useEffect(() => {
     if (!open) return
+    let cancelled = false
     setDocType(defaultDocType)
+    setStatus(null)
     setFile(null)
     setPreview('')
     setResult(null)
     setError('')
     setLoading(false)
-    api.get('/ocr/status').then(setStatus).catch(() => setStatus({ configured: false }))
+    api.get('/ocr/status')
+      .then(res => { if (!cancelled) setStatus(res) })
+      .catch(() => { if (!cancelled) setStatus({ configured: false, loadError: true }) })
+    return () => { cancelled = true }
   }, [open, defaultDocType])
 
   const pickFile = (f) => {
     setError('')
     setResult(null)
+    setFile(null)
+    setPreview('')
     if (!f) return
     if (!['image/png', 'image/jpeg', 'image/webp'].includes(f.type)) {
       setError('仅支持 PNG / JPEG / WebP 格式的图片')
@@ -89,7 +96,11 @@ export default function DocumentOcrModal({ open, onClose, defaultDocType = 'invo
   }
 
   const configured = status?.configured !== false
-  const confidencePct = result ? Math.round((Number(result.confidence) || 0) * 100) : 0
+  const rawConfidence = Number(result?.confidence)
+  const normalizedConfidence = Number.isFinite(rawConfidence)
+    ? (rawConfidence > 1 ? rawConfidence / 100 : rawConfidence)
+    : 0
+  const confidencePct = result ? Math.round(Math.min(1, Math.max(0, normalizedConfidence)) * 100) : 0
 
   return (
     <Modal
@@ -115,7 +126,11 @@ export default function DocumentOcrModal({ open, onClose, defaultDocType = 'invo
       {status && !status.configured && (
         <div className="alert alert-warning ocr-alert">
           <i className="fa-solid fa-triangle-exclamation" />
-          <span>未配置 GLM_API_KEY，单据识别暂不可用；你仍可关闭弹窗后手动填写表单。</span>
+          <span>
+            {status.loadError
+              ? '无法获取识别服务状态，请检查网络后重试；你仍可关闭弹窗后手动填写表单。'
+              : '未配置 GLM_API_KEY，单据识别暂不可用；你仍可关闭弹窗后手动填写表单。'}
+          </span>
         </div>
       )}
 
@@ -225,7 +240,7 @@ export default function DocumentOcrModal({ open, onClose, defaultDocType = 'invo
                         <td><TextInput  value={item.name || ''} onChange={e => updateItem(idx, 'name', e.target.value)} /></td>
                         <td><NumberInput  type="number" min="0" value={item.quantity ?? 0} onChange={e => updateItem(idx, 'quantity', Number(e.target.value))} /></td>
                         <td><NumberInput  type="number" min="0" step="0.01" value={item.unitPrice ?? 0} onChange={e => updateItem(idx, 'unitPrice', Number(e.target.value))} /></td>
-                        <td className="ocr-item-amount">¥{((Number(item.quantity) || 0) * (Number(item.unitPrice) || 0)).toLocaleString()}</td>
+                        <td className="ocr-item-amount">¥{((Number(item.quantity) || 0) * (Number(item.unitPrice) || 0)).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                       </tr>
                     ))}
                   </tbody>

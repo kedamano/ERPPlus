@@ -21,10 +21,13 @@ export default function ImportWizard({ entity, label, onClose, onDone }) {
   const [preview, setPreview] = useState(null)
   const [result, setResult] = useState(null)
   const [loading, setLoading] = useState(false)
+  const [templateLoading, setTemplateLoading] = useState('')
   const [error, setError] = useState('')
 
   const downloadTemplate = async (format) => {
+    if (templateLoading) return
     setError('')
+    setTemplateLoading(format)
     try {
       const blob = await api.get(`/import/${entity}/template`, { params: { format }, responseType: 'blob' })
       const url = URL.createObjectURL(blob)
@@ -34,7 +37,9 @@ export default function ImportWizard({ entity, label, onClose, onDone }) {
       a.click()
       URL.revokeObjectURL(url)
     } catch (e) {
-      setError(e.error || '模板下载失败')
+      setError(e?.error || e?.message || '模板下载失败')
+    } finally {
+      setTemplateLoading('')
     }
   }
 
@@ -61,7 +66,7 @@ export default function ImportWizard({ entity, label, onClose, onDone }) {
       setStrategy(nextStrategy)
       setStep('preview')
     } catch (e) {
-      setError(e.error || '文件解析失败')
+      setError(e?.error || e?.message || '文件解析失败')
       setPreview(null)
     } finally {
       setLoading(false)
@@ -73,17 +78,26 @@ export default function ImportWizard({ entity, label, onClose, onDone }) {
     setLoading(true)
     setError('')
     try {
-      const res = await api.post(`/import/${entity}/commit`, { rows: preview.rows, strategy })
+      const res = await api.post(`/import/${entity}/commit`, { rows: preview.rows || [], strategy })
       setResult(res)
       setStep('done')
     } catch (e) {
-      setError(e.error || '导入失败')
+      setError(e?.error || e?.message || '导入失败')
     } finally {
       setLoading(false)
     }
   }
 
-  const summary = preview?.summary
+  const summary = {
+    total: preview?.summary?.total ?? preview?.rows?.length ?? 0,
+    valid: preview?.summary?.valid ?? 0,
+    invalid: preview?.summary?.invalid ?? 0,
+    willCreate: preview?.summary?.willCreate ?? 0,
+    willUpdate: preview?.summary?.willUpdate ?? 0,
+    willSkip: preview?.summary?.willSkip ?? 0,
+  }
+  const previewColumns = preview?.columns || []
+  const previewRows = preview?.rows || []
   const ACTION_BADGE = { create: ['新增', 'badge-success'], update: ['覆盖', 'badge-warning'], skip: ['已存在·跳过', 'badge-secondary'] }
 
   return (
@@ -96,7 +110,7 @@ export default function ImportWizard({ entity, label, onClose, onDone }) {
 
         <div className="modal-body">
           {error && (
-            <div style={{ padding: '10px 14px', marginBottom: 16, borderRadius: 8, background: 'var(--danger-soft)', color: 'var(--danger)', fontSize: 13 }}>
+            <div role="alert" style={{ padding: '10px 14px', marginBottom: 16, borderRadius: 8, background: 'var(--danger-soft)', color: 'var(--danger)', fontSize: 13 }}>
               <i className="fa-solid fa-circle-exclamation" style={{ marginRight: 6 }} />{error}
             </div>
           )}
@@ -110,11 +124,11 @@ export default function ImportWizard({ entity, label, onClose, onDone }) {
               </ol>
 
               <div style={{ display: 'flex', gap: 8, marginBottom: 20, flexWrap: 'wrap' }}>
-                <button className="btn btn-secondary btn-sm" onClick={() => downloadTemplate('xlsx')}>
-                  <i className="fa-solid fa-file-excel" style={{ marginRight: 6, color: 'var(--success)' }} />下载 Excel 模板
+                <button className="btn btn-secondary btn-sm" onClick={() => downloadTemplate('xlsx')} disabled={!!templateLoading}>
+                  <i className="fa-solid fa-file-excel" style={{ marginRight: 6, color: 'var(--success)' }} />{templateLoading === 'xlsx' ? '下载中…' : '下载 Excel 模板'}
                 </button>
-                <button className="btn btn-secondary btn-sm" onClick={() => downloadTemplate('csv')}>
-                  <i className="fa-solid fa-file-csv" style={{ marginRight: 6, color: 'var(--primary)' }} />下载 CSV 模板
+                <button className="btn btn-secondary btn-sm" onClick={() => downloadTemplate('csv')} disabled={!!templateLoading}>
+                  <i className="fa-solid fa-file-csv" style={{ marginRight: 6, color: 'var(--primary)' }} />{templateLoading === 'csv' ? '下载中…' : '下载 CSV 模板'}
                 </button>
               </div>
 
@@ -182,12 +196,13 @@ export default function ImportWizard({ entity, label, onClose, onDone }) {
                     <tr>
                       <th style={{ width: 60 }}>行号</th>
                       <th style={{ width: 110 }}>状态</th>
-                      {preview.columns.map(c => <th key={c.key}>{c.label}{c.required ? ' *' : ''}</th>)}
+                      {previewColumns.map(c => <th key={c.key}>{c.label}{c.required ? ' *' : ''}</th>)}
                     </tr>
                   </thead>
                   <tbody>
-                    {preview.rows.map(row => {
-                      const bad = row.errors.length > 0
+                    {previewRows.map(row => {
+                      const rowErrors = row.errors || []
+                      const bad = rowErrors.length > 0
                       const [badgeText, badgeClass] = bad ? ['错误', 'badge-danger'] : ACTION_BADGE[row.action] || ['—', 'badge-secondary']
                       return (
                         <tr key={row.rowNo} style={bad ? { background: 'var(--danger-soft)' } : undefined}>
@@ -196,11 +211,11 @@ export default function ImportWizard({ entity, label, onClose, onDone }) {
                             <span className={`badge ${badgeClass}`}>{badgeText}</span>
                             {bad && (
                               <div style={{ fontSize: 12, color: 'var(--danger)', marginTop: 4 }}>
-                                {row.errors.map((msg, i) => <div key={i}>· {msg}</div>)}
+                                {rowErrors.map((msg, i) => <div key={i}>· {msg}</div>)}
                               </div>
                             )}
                           </td>
-                          {preview.columns.map(c => (
+                          {previewColumns.map(c => (
                             <td key={c.key} style={{ fontSize: 13, maxWidth: 180, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                               {row.data?.[c.key] ?? ''}
                             </td>
@@ -223,7 +238,7 @@ export default function ImportWizard({ entity, label, onClose, onDone }) {
               <i className="fa-solid fa-circle-check" style={{ fontSize: 48, color: 'var(--success)' }} />
               <h3 style={{ margin: '16px 0 8px', fontSize: 18 }}>导入完成</h3>
               <p style={{ color: 'var(--text-muted)', fontSize: 14 }}>
-                新增 {result.created} 条 · 更新 {result.updated} 条 · 跳过 {result.skipped} 条
+                新增 {result.created ?? 0} 条 · 更新 {result.updated ?? 0} 条 · 跳过 {result.skipped ?? 0} 条
               </p>
             </div>
           )}

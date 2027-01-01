@@ -18,9 +18,17 @@ const CHART_COLORS = ['#4f46e5', '#f59e0b', '#10b981', '#7c3aed']
 
 function formatCell(value, type) {
   if (value === null || value === undefined || value === '') return '-'
-  if (type === 'money') return `¥${Number(value).toLocaleString('zh-CN', { maximumFractionDigits: 2 })}`
-  if (typeof value === 'number') return value.toLocaleString('zh-CN')
+  if (type === 'money') {
+    const n = Number(value)
+    return Number.isFinite(n) ? `¥${n.toLocaleString('zh-CN', { maximumFractionDigits: 2 })}` : '-'
+  }
+  if (typeof value === 'number') return Number.isFinite(value) ? value.toLocaleString('zh-CN') : '-'
   return String(value)
+}
+
+function formatTooltipNumber(value) {
+  const n = Number(value)
+  return Number.isFinite(n) ? n.toLocaleString('zh-CN', { maximumFractionDigits: 2 }) : '-'
 }
 
 function formatAxis(value) {
@@ -68,7 +76,7 @@ export default function NLQueryPanel() {
               <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
               <XAxis dataKey={xKey} tick={{ fontSize: 11, fill: 'var(--text-muted)' }} />
               <YAxis tick={{ fontSize: 11, fill: 'var(--text-muted)' }} tickFormatter={formatAxis} />
-              <Tooltip formatter={(v, name) => [`¥${Number(v).toLocaleString()}`, name]} />
+              <Tooltip formatter={(v, name) => [`¥${formatTooltipNumber(v)}`, name]} />
               <Legend />
               {series.map((s, i) => (
                 <Line key={s.key} type="monotone" dataKey={s.key} name={s.label} stroke={CHART_COLORS[i % CHART_COLORS.length]} strokeWidth={2} dot={{ r: 3 }} />
@@ -85,7 +93,7 @@ export default function NLQueryPanel() {
             <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
             <XAxis dataKey={xKey} tick={{ fontSize: 11, fill: 'var(--text-muted)' }} interval={0} angle={result.rows.length > 5 ? -18 : 0} textAnchor={result.rows.length > 5 ? 'end' : 'middle'} height={result.rows.length > 5 ? 58 : 30} />
             <YAxis tick={{ fontSize: 11, fill: 'var(--text-muted)' }} tickFormatter={formatAxis} />
-            <Tooltip formatter={(v, name) => [Number(v).toLocaleString(), name]} />
+            <Tooltip formatter={(v, name) => [formatTooltipNumber(v), name]} />
             <Legend />
             {series.map((s, i) => (
               <Bar key={s.key} dataKey={s.key} name={s.label} fill={CHART_COLORS[i % CHART_COLORS.length]} radius={[6, 6, 0, 0]} maxBarSize={42} />
@@ -129,7 +137,7 @@ export default function NLQueryPanel() {
         ))}
       </div>
 
-      {error && <div className="nlq-error"><i className="fa-solid fa-circle-exclamation" /> {error}</div>}
+      {error && <div className="nlq-error" role="alert"><i className="fa-solid fa-circle-exclamation" /> {error}</div>}
 
       {result && !result.matched && (
         <div className="nlq-unmatched">

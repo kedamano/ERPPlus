@@ -30,15 +30,18 @@ const CATEGORY_ICON = {
 }
 
 function scoreColor(score) {
-  if (score >= 85) return '#10b981'
-  if (score >= 70) return '#4f46e5'
-  if (score >= 55) return '#f59e0b'
+  const n = Number(score)
+  if (!Number.isFinite(n)) return '#94a3b8'
+  if (n >= 85) return '#10b981'
+  if (n >= 70) return '#4f46e5'
+  if (n >= 55) return '#f59e0b'
   return '#ef4444'
 }
 
 function formatMetric(metric) {
-  if (!metric) return null
+  if (!metric || metric.value == null) return null
   const value = Number(metric.value)
+  if (!Number.isFinite(value)) return null
   if (metric.unit === '¥') return `¥${value.toLocaleString()}`
   if (metric.unit === '%') return `${value}%`
   if (metric.unit === '月') return `${value} 个月`
@@ -46,7 +49,8 @@ function formatMetric(metric) {
 }
 
 export function HealthRing({ health, size = 132 }) {
-  const score = health?.score ?? 0
+  const rawScore = Number(health?.score)
+  const score = Number.isFinite(rawScore) ? Math.max(0, Math.min(100, rawScore)) : 0
   const radius = 46
   const circumference = 2 * Math.PI * radius
   const color = scoreColor(score)
@@ -73,6 +77,7 @@ export function HealthRing({ health, size = 132 }) {
 
 export function InsightCard({ insight, onAskAI }) {
   const meta = SEVERITY_META[insight.severity] || SEVERITY_META.info
+  const metricText = formatMetric(insight.metric)
   return (
     <article className={`insight-card insight-${insight.severity}`} style={{ '--insight-color': meta.color }}>
       <div className="insight-card-top">
@@ -82,8 +87,8 @@ export function InsightCard({ insight, onAskAI }) {
         <span className="insight-category">
           <i className={CATEGORY_ICON[insight.category] || 'fa-solid fa-lightbulb'} /> {MODULE_LABELS[insight.module] || insight.module}
         </span>
-        {insight.metric && (
-          <span className="insight-metric">{formatMetric(insight.metric)}</span>
+        {metricText && (
+          <span className="insight-metric">{metricText}</span>
         )}
       </div>
       <h4 className="insight-title">{insight.title}</h4>
@@ -157,8 +162,12 @@ export default function InsightsPanel({ data, loading, compact = false, onAskAI,
     )
   }
 
-  const { health, summary, insights = [] } = data
+  const { health, summary } = data
+  const insights = Array.isArray(data.insights) ? data.insights : []
   const trend = data.history?.trend
+  const scoreChange = Number(trend?.scoreChange)
+  const hasScoreChange = Number.isFinite(scoreChange)
+  const hasTrend = trend && (hasScoreChange || trend.resolvedCount > 0 || trend.newCount > 0)
   const visibleInsights = compact ? insights.slice(0, 3) : insights
 
   return (
@@ -172,12 +181,14 @@ export default function InsightsPanel({ data, loading, compact = false, onAskAI,
               <span className="insights-live-dot" /> 实时
             </div>
             <h3 className="insights-headline">{summary?.headline || '经营健康度分析'}</h3>
-            {trend && (
+            {hasTrend && (
               <div className="insights-trend-line">
-                <span className={`insights-delta ${trend.scoreChange > 0 ? 'up' : trend.scoreChange < 0 ? 'down' : 'flat'}`}>
-                  <i className={`fa-solid ${trend.scoreChange > 0 ? 'fa-arrow-trend-up' : trend.scoreChange < 0 ? 'fa-arrow-trend-down' : 'fa-minus'}`} />
-                  较 7 天前 {trend.scoreChange > 0 ? '+' : ''}{trend.scoreChange} 分
-                </span>
+                {hasScoreChange && (
+                  <span className={`insights-delta ${scoreChange > 0 ? 'up' : scoreChange < 0 ? 'down' : 'flat'}`}>
+                    <i className={`fa-solid ${scoreChange > 0 ? 'fa-arrow-trend-up' : scoreChange < 0 ? 'fa-arrow-trend-down' : 'fa-minus'}`} />
+                    较 7 天前 {scoreChange > 0 ? '+' : ''}{scoreChange} 分
+                  </span>
+                )}
                 {trend.resolvedCount > 0 && (
                   <span className="insights-resolved"><i className="fa-solid fa-circle-check" /> 已关闭 {trend.resolvedCount} 项风险</span>
                 )}
@@ -217,7 +228,7 @@ export default function InsightsPanel({ data, loading, compact = false, onAskAI,
                 <strong style={{ color: scoreColor(d.score) }}>{d.score}</strong>
               </div>
               <div className="insight-dimension-bar">
-                <div style={{ width: `${d.score}%`, background: scoreColor(d.score) }} />
+                <div style={{ width: `${Math.max(0, Math.min(100, Number(d.score) || 0))}%`, background: scoreColor(d.score) }} />
               </div>
               <div className="insight-dimension-detail">{d.detail}</div>
             </div>
@@ -225,7 +236,7 @@ export default function InsightsPanel({ data, loading, compact = false, onAskAI,
         </div>
       )}
 
-      {briefError && <div className="insights-brief-error"><i className="fa-solid fa-circle-exclamation" /> {briefError}</div>}
+      {briefError && <div className="insights-brief-error" role="alert"><i className="fa-solid fa-circle-exclamation" /> {briefError}</div>}
 
       {brief && (
         <div className="insights-brief">
@@ -238,7 +249,7 @@ export default function InsightsPanel({ data, loading, compact = false, onAskAI,
               <i className="fa-solid fa-xmark" />
             </button>
           </div>
-          <div className="insights-brief-body" dangerouslySetInnerHTML={{ __html: renderSafeMarkdown(brief.brief || '') }} />
+          <div className="insights-brief-body" dangerouslySetInnerHTML={{ __html: renderSafeMarkdown(brief.brief || '暂无简报内容') }} />
         </div>
       )}
 
