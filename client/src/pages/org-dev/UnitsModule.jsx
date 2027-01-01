@@ -42,8 +42,8 @@ export default function UnitsModule({ unitType = 'admin' }) {
     return true
   })
   const activeCount = rows.filter(r => r.status === 'active').length
-  const totalApproved = rows.reduce((s, r) => s + (r.headcount_approved ?? r.approved_headcount ?? 0), 0)
-  const totalUsed = rows.reduce((s, r) => s + (r.headcount_used ?? r.used_headcount ?? 0), 0)
+  const totalApproved = rows.reduce((s, r) => s + (Number(r.headcount_approved ?? r.approved_headcount) || 0), 0)
+  const totalUsed = rows.reduce((s, r) => s + (Number(r.headcount_used ?? r.used_headcount) || 0), 0)
   const userList = listOf(users.data)
   const unitList = listOf(allUnits.data)
 
@@ -251,7 +251,7 @@ export default function UnitsModule({ unitType = 'admin' }) {
                 <div className="od-detail-item"><span>负责人</span><strong>{d.leader_name || '-'}</strong></div>
                 <div className="od-detail-item"><span>成本中心</span><strong>{d.cost_center || '-'}</strong></div>
                 <div className="od-detail-item"><span>状态</span><strong>{(STATUS_META[d.status] || {}).label || d.status}</strong></div>
-                <div className="od-detail-item"><span>编制使用</span><strong>{d.headcount ? `${d.headcount.used_headcount}/${d.headcount.approved_headcount}（${d.headcount.usage_rate}%）` : '-'}</strong></div>
+                <div className="od-detail-item"><span>编制使用</span><strong>{d.headcount ? `${d.headcount.used_headcount ?? 0}/${d.headcount.approved_headcount ?? 0}（${d.headcount.usage_rate ?? 0}%）` : '-'}</strong></div>
                 <div className="od-detail-item"><span>组织路径</span><strong>{d.path || '-'}</strong></div>
               </div>
               {d.description ? <p className="fs-detail-notes">{d.description}</p> : null}
@@ -275,7 +275,7 @@ export default function UnitsModule({ unitType = 'admin' }) {
                   { key: 'position_name', title: '岗位' },
                   { key: 'assignment_type', title: '任职类型', render: r => { const meta = ASSIGNMENT_TYPES[r.assignment_type] || { label: r.assignment_type, tone: 'neutral' }; return <Badge tone={meta.tone}>{meta.label}</Badge> } },
                   { key: 'is_primary', title: '主岗', render: r => r.is_primary ? <Badge tone="primary">主岗</Badge> : <Badge tone="neutral">兼任</Badge> },
-                  { key: 'allocation_pct', title: '分配比例', align: 'right', render: r => `${r.allocation_pct}%` },
+                  { key: 'allocation_pct', title: '分配比例', align: 'right', render: r => `${r.allocation_pct ?? 0}%` },
                 ]}
               />
               <h4 className="fs-detail-subtitle">变更历史</h4>

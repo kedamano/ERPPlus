@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import api from '../../utils/api'
 import { notifyError } from '../../utils/feedback'
 import {
@@ -21,6 +21,7 @@ export default function WorkspaceModule() {
   const [query, setQuery] = useState('')
   const [searching, setSearching] = useState(false)
   const [searchResult, setSearchResult] = useState(null)
+  const searchSeq = useRef(0)
 
   const hrbp = useLoad(() => api.get('/org-dev/workspace/hrbp'))
   const manager = useLoad(() => api.get('/org-dev/workspace/manager'))
@@ -33,12 +34,23 @@ export default function WorkspaceModule() {
   const runSearch = async (e) => {
     e?.preventDefault?.()
     const q = query.trim()
-    if (!q) { setSearchResult(null); return }
+    if (!q) {
+      searchSeq.current += 1
+      setSearchResult(null)
+      setSearching(false)
+      return
+    }
+    const seq = ++searchSeq.current
     setSearching(true)
     try {
       const res = await api.get('/org-dev/search', { params: { q } })
+      if (seq !== searchSeq.current) return
       setSearchResult(res)
-    } catch (err) { notifyError(err, '搜索失败') } finally { setSearching(false) }
+    } catch (err) {
+      if (seq === searchSeq.current) notifyError(err, '搜索失败')
+    } finally {
+      if (seq === searchSeq.current) setSearching(false)
+    }
   }
 
   return (
@@ -56,7 +68,7 @@ export default function WorkspaceModule() {
       {tab === 'hrbp' ? (
         <div className="fs-module">
           <div className="fs-kpi-grid">
-            <Kpi label="管理组织" value={hOps.units ?? 0} hint={`${h.year || ''} 年度`} icon="fa-solid fa-sitemap" />
+            <Kpi label="管理组织" value={hOps.units ?? 0} hint={h.year ? `${h.year} 年度` : '当前年度'} icon="fa-solid fa-sitemap" />
             <Kpi label="编制使用" value={`${hOps.headcount_used ?? 0}/${hOps.headcount_approved ?? 0}`} hint="已用 / 批准编制" icon="fa-solid fa-gauge-high" tone="info" />
             <Kpi label="空缺岗位" value={hOps.open_positions ?? 0} hint="可启动招聘或内部调配" icon="fa-solid fa-user-slash" tone="warning" />
             <Kpi label="组织预警" value={hOps.alerts ?? 0} hint="需 HRBP 关注" icon="fa-solid fa-triangle-exclamation" tone={hOps.alerts ? 'danger' : 'success'} />
@@ -70,8 +82,8 @@ export default function WorkspaceModule() {
                 empty="暂无团队数据"
                 columns={[
                   { key: 'org_unit_name', title: '组织', render: r => <div><div style={{ fontWeight: 600 }}>{r.org_unit_name}</div><div className="fs-muted">{r.code}</div></div> },
-                  { key: 'used_headcount', title: '已用/批准', align: 'right', render: r => `${r.used_headcount}/${r.approved_headcount}` },
-                  { key: 'usage_rate', title: '使用率', align: 'right', render: r => `${r.usage_rate}%` },
+                  { key: 'used_headcount', title: '已用/批准', align: 'right', render: r => `${r.used_headcount ?? 0}/${r.approved_headcount ?? 0}` },
+                  { key: 'usage_rate', title: '使用率', align: 'right', render: r => `${r.usage_rate ?? 0}%` },
                   { key: 'status', title: '状态', width: 80, render: r => r.over_limit ? <Badge tone="danger">超编</Badge> : <Badge tone="success">正常</Badge> },
                 ]}
               />
@@ -83,7 +95,7 @@ export default function WorkspaceModule() {
                 empty="暂无空缺岗位"
                 columns={[
                   { key: 'name', title: '岗位', render: r => <div><div style={{ fontWeight: 600 }}>{r.name}</div><div className="fs-muted">{r.code} · {r.org_unit_name || '-'}</div></div> },
-                  { key: 'used', title: '在岗/编制', align: 'right', render: r => `${r.used}/${r.headcount_limit}` },
+                  { key: 'used', title: '在岗/编制', align: 'right', render: r => `${r.used ?? 0}/${r.headcount_limit ?? 0}` },
                 ]}
               />
             </Section>
@@ -98,7 +110,7 @@ export default function WorkspaceModule() {
                 { key: 'org_unit_name', title: '任职组织' },
                 { key: 'assignment_type', title: '类型', render: r => { const meta = ASSIGNMENT_TYPES[r.assignment_type] || { label: r.assignment_type, tone: 'neutral' }; return <Badge tone={meta.tone}>{meta.label}</Badge> } },
                 { key: 'role', title: '角色', render: r => ROLE_LABELS[r.role] || r.role || '-' },
-                { key: 'allocation_pct', title: '分配比例', align: 'right', render: r => `${r.allocation_pct}%` },
+                { key: 'allocation_pct', title: '分配比例', align: 'right', render: r => `${r.allocation_pct ?? 0}%` },
               ]}
             />
           </Section>
@@ -135,7 +147,7 @@ export default function WorkspaceModule() {
                   { key: 'org_unit_name', title: '组织', render: r => <div><div style={{ fontWeight: 600 }}>{r.org_unit_name}</div><div className="fs-muted">{r.position_name || '-'}</div></div> },
                   { key: 'assignment_type', title: '类型', render: r => { const meta = ASSIGNMENT_TYPES[r.assignment_type] || { label: r.assignment_type, tone: 'neutral' }; return <Badge tone={meta.tone}>{meta.label}</Badge> } },
                   { key: 'is_primary', title: '主岗', render: r => r.is_primary ? <Badge tone="primary">主岗</Badge> : <Badge tone="neutral">兼任</Badge> },
-                  { key: 'allocation_pct', title: '比例', align: 'right', render: r => `${r.allocation_pct}%` },
+                  { key: 'allocation_pct', title: '比例', align: 'right', render: r => `${r.allocation_pct ?? 0}%` },
                 ]}
               />
             </Section>
@@ -162,7 +174,7 @@ export default function WorkspaceModule() {
                 { key: 'org_unit_name', title: '组织' },
                 { key: 'position_name', title: '岗位', render: r => r.position_name || '-' },
                 { key: 'assignment_type', title: '任职类型', render: r => { const meta = ASSIGNMENT_TYPES[r.assignment_type] || { label: r.assignment_type, tone: 'neutral' }; return <Badge tone={meta.tone}>{meta.label}</Badge> } },
-                { key: 'allocation_pct', title: '比例', align: 'right', render: r => `${r.allocation_pct}%` },
+                { key: 'allocation_pct', title: '比例', align: 'right', render: r => `${r.allocation_pct ?? 0}%` },
               ]}
             />
           </Section>
@@ -191,7 +203,7 @@ export default function WorkspaceModule() {
                 empty="团队暂无空缺岗位"
                 columns={[
                   { key: 'name', title: '空缺岗位', render: r => <div><div style={{ fontWeight: 600 }}>{r.name}</div><div className="fs-muted">{r.code} · {r.org_unit_name || '-'}</div></div> },
-                  { key: 'used', title: '在岗/编制', align: 'right', render: r => `${r.used}/${r.headcount_limit}` },
+                  { key: 'used', title: '在岗/编制', align: 'right', render: r => `${r.used ?? 0}/${r.headcount_limit ?? 0}` },
                 ]}
               />
             </Section>
@@ -207,7 +219,7 @@ export default function WorkspaceModule() {
               <button type="submit" className="btn btn-primary" disabled={searching}><i className="fa-solid fa-magnifying-glass" /> {searching ? '搜索中...' : '搜索'}</button>
             </form>
             {searchResult ? (
-              searchResult.total === 0 ? <Empty text={`未找到与「${searchResult.query}」相关的结果`} icon="fa-solid fa-magnifying-glass" /> : (
+              !searchResult.total ? <Empty text={`未找到与「${searchResult.query || query}」相关的结果`} icon="fa-solid fa-magnifying-glass" /> : (
                 <div className="fs-module">
                   <div className="fs-muted">共找到 {searchResult.total} 条结果</div>
                   {SEARCH_GROUPS.map(group => {
@@ -242,7 +254,7 @@ export default function WorkspaceModule() {
                 { key: 'org_unit_name', title: '组织', render: r => <div><div style={{ fontWeight: 600 }}>{r.org_unit_name}</div><div className="fs-muted">{r.position_name || '-'}</div></div> },
                 { key: 'assignment_type', title: '类型', render: r => { const meta = ASSIGNMENT_TYPES[r.assignment_type] || { label: r.assignment_type, tone: 'neutral' }; return <Badge tone={meta.tone}>{meta.label}</Badge> } },
                 { key: 'is_primary', title: '主岗', render: r => r.is_primary ? <Badge tone="primary">主岗</Badge> : <Badge tone="neutral">兼任</Badge> },
-                { key: 'allocation_pct', title: '比例', align: 'right', render: r => `${r.allocation_pct}%` },
+                { key: 'allocation_pct', title: '比例', align: 'right', render: r => `${r.allocation_pct ?? 0}%` },
                 { key: 'start_date', title: '生效日期', render: r => formatDateTime(r.start_date) },
               ]}
             />

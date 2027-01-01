@@ -101,7 +101,12 @@ export function HistoryList({ rows, onRestore, canManage = false, empty = '暂�
               {row.operator_name ? ` · ${row.operator_name}` : ''}
             </div>
             {canManage && onRestore && row.action === 'update' ? (
-              <button type="button" className="btn btn-secondary btn-sm" style={{ marginTop: 6 }} onClick={() => onRestore(row)}>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                style={{ marginTop: 6 }}
+                onClick={() => { if (window.confirm('确定回溯到该历史版本吗？当前数据将被覆盖。')) onRestore(row) }}
+              >
                 <i className="fa-solid fa-rotate-left" /> 回溯到此版本
               </button>
             ) : null}

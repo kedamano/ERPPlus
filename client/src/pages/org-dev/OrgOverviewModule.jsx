@@ -242,7 +242,7 @@ export default function OrgOverviewModule() {
                 <div className="od-detail-item"><span>上级组织</span><strong>{d.parent_name || '-'}</strong></div>
                 <div className="od-detail-item"><span>成本中心</span><strong>{d.cost_center || '-'}</strong></div>
                 <div className="od-detail-item"><span>法人主体</span><strong>{d.legal_entity_name || '-'}</strong></div>
-                <div className="od-detail-item"><span>编制使用</span><strong>{d.headcount ? `${d.headcount.used_headcount}/${d.headcount.approved_headcount}（${d.headcount.usage_rate}%）` : '-'}</strong></div>
+                <div className="od-detail-item"><span>编制使用</span><strong>{d.headcount ? `${d.headcount.used_headcount ?? 0}/${d.headcount.approved_headcount ?? 0}（${d.headcount.usage_rate ?? 0}%）` : '-'}</strong></div>
                 <div className="od-detail-item"><span>生效日期</span><strong>{d.effective_from || '-'}</strong></div>
               </div>
               {d.description ? <p className="fs-detail-notes">{d.description}</p> : null}
@@ -267,7 +267,7 @@ export default function OrgOverviewModule() {
                   { key: 'position_name', title: '岗位' },
                   { key: 'assignment_type', title: '任职类型', render: r => { const meta = ASSIGNMENT_TYPES[r.assignment_type] || { label: r.assignment_type, tone: 'neutral' }; return <Badge tone={meta.tone}>{meta.label}</Badge> } },
                   { key: 'is_primary', title: '主岗', render: r => r.is_primary ? <Badge tone="primary">主岗</Badge> : <Badge tone="neutral">兼任</Badge> },
-                  { key: 'allocation_pct', title: '分配比例', align: 'right', render: r => `${r.allocation_pct}%` },
+                  { key: 'allocation_pct', title: '分配比例', align: 'right', render: r => `${r.allocation_pct ?? 0}%` },
                 ]}
               />
               <h4 className="fs-detail-subtitle">变更历史</h4>
@@ -344,7 +344,9 @@ export default function OrgOverviewModule() {
         </Section>
 
         <Section title="最近组织变更" subtitle="组织单元、岗位、职位与编制变更轨迹">
-          {history.error ? <ErrorBox error={history.error} onRetry={history.reload} /> : (
+          {history.error ? <ErrorBox error={history.error} onRetry={history.reload} /> : history.loading ? (
+            <div className="fs-loading" role="status"><div className="spinner" /><span>加载变更记录...</span></div>
+          ) : (
             <HistoryList rows={historyRows} canManage={canManage} onRestore={restore} />
           )}
         </Section>

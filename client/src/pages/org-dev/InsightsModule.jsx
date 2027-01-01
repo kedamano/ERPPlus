@@ -23,9 +23,9 @@ export default function InsightsModule() {
   const b = benchmarks.data || {}
   const d = diagnostics.data || {}
   const distribution = Object.entries(m.unit_distribution || {})
-  const maxDist = Math.max(1, ...distribution.map(([, v]) => v))
+  const maxDist = Math.max(1, ...distribution.map(([, v]) => Number(v) || 0))
   const headcountByUnit = m.headcount_by_unit || []
-  const maxHeadcount = Math.max(1, ...headcountByUnit.map(u => Math.max(u.approved || 0, u.used || 0)))
+  const maxHeadcount = Math.max(1, ...headcountByUnit.map(u => Math.max(Number(u.approved) || 0, Number(u.used) || 0)))
   const benchmarkRows = b.rows || []
   const findings = d.findings || []
 

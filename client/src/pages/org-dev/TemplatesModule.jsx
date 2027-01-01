@@ -35,7 +35,7 @@ export default function TemplatesModule() {
   const usages = usage.data?.usages || []
   const orgCount = rows.filter(r => r.type === 'org').length
   const posCount = rows.filter(r => r.type === 'position').length
-  const totalUsage = rows.reduce((s, r) => s + (r.usage_count || 0), 0)
+  const totalUsage = rows.reduce((s, r) => s + (Number(r.usage_count) || 0), 0)
 
   const openCreate = () => {
     setForm({ code: '', name: '', type: 'org', description: '', payloadText: DEFAULT_PAYLOAD })
@@ -77,6 +77,7 @@ export default function TemplatesModule() {
 
   const applyTemplate = async () => {
     if (!applyTarget) return
+    if (applyTarget.type !== 'org' && !applyForm.org_unit_id) { notifyError(null, '请选择目标组织'); return }
     setSaving(true)
     try {
       const res = await api.post(`/org-dev/templates/${applyTarget.id}/apply`, {
@@ -192,19 +193,21 @@ export default function TemplatesModule() {
             )}
           </Section>
           <Section title="应用记录" subtitle="最近 50 次模板应用明细">
-            <Table
-              loading={usage.loading}
-              rows={usages}
-              empty="暂无应用记录"
-              columns={[
-                { key: 'created_at', title: '应用时间', width: 150, render: r => formatDateTime(r.created_at) },
-                { key: 'template_name', title: '模板', render: r => <div><div style={{ fontWeight: 600 }}>{r.template_name}</div><div className="fs-muted">{r.template_code}</div></div> },
-                { key: 'applied_by_name', title: '操作人', render: r => r.applied_by_name || '-' },
-                { key: 'created_units', title: '创建组织', align: 'right' },
-                { key: 'created_positions', title: '创建岗位', align: 'right' },
-                { key: 'notes', title: '备注', render: r => r.notes || '-' },
-              ]}
-            />
+            {usage.error ? <ErrorBox error={usage.error} onRetry={usage.reload} /> : (
+              <Table
+                loading={usage.loading}
+                rows={usages}
+                empty="暂无应用记录"
+                columns={[
+                  { key: 'created_at', title: '应用时间', width: 150, render: r => formatDateTime(r.created_at) },
+                  { key: 'template_name', title: '模板', render: r => <div><div style={{ fontWeight: 600 }}>{r.template_name}</div><div className="fs-muted">{r.template_code}</div></div> },
+                  { key: 'applied_by_name', title: '操作人', render: r => r.applied_by_name || '-' },
+                  { key: 'created_units', title: '创建组织', align: 'right' },
+                  { key: 'created_positions', title: '创建岗位', align: 'right' },
+                  { key: 'notes', title: '备注', render: r => r.notes || '-' },
+                ]}
+              />
+            )}
           </Section>
         </div>
       ) : null}

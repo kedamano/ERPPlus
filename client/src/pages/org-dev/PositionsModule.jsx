@@ -65,8 +65,8 @@ export default function PositionsModule() {
   const jobList = listOf(jobPositions.data)
   const treeRoots = listOf(tree.data)
   const activeCount = rows.filter(r => r.status === 'active').length
-  const totalLimit = rows.reduce((s, r) => s + (r.headcount_limit || 0), 0)
-  const totalUsed = rows.reduce((s, r) => s + (r.headcount_used || 0), 0)
+  const totalLimit = rows.reduce((s, r) => s + (Number(r.headcount_limit) || 0), 0)
+  const totalUsed = rows.reduce((s, r) => s + (Number(r.headcount_used) || 0), 0)
 
   const openCreate = () => {
     setForm({ code: '', name: '', org_unit_id: '', job_position_id: '', reports_to_position_id: '', headcount_limit: 1, description: '' })
@@ -84,7 +84,8 @@ export default function PositionsModule() {
 
   const save = async () => {
     if (!form.code?.trim() || !form.name?.trim()) { notifyError(null, '请填写岗位编码与名称'); return }
-    if (Number(form.headcount_limit) < 0) { notifyError(null, '编制上限不能为负数'); return }
+    const headcountLimit = Number(form.headcount_limit)
+    if (!Number.isFinite(headcountLimit) || headcountLimit < 0) { notifyError(null, '编制上限必须为不小于 0 的数字'); return }
     setSaving(true)
     try {
       const payload = {

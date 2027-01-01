@@ -14,6 +14,7 @@ export default function HeadcountModule() {
   const canManage = useCanManage()
   const [tab, setTab] = useState('usage')
   const [year, setYear] = useState(currentYear)
+  const [yearInput, setYearInput] = useState(String(currentYear))
   const [keyword, setKeyword] = useState('')
   const [modal, setModal] = useState(null)
   const [form, setForm] = useState({})
@@ -43,10 +44,22 @@ export default function HeadcountModule() {
     setModal('plan')
   }
 
+  const applyYearInput = () => {
+    const next = Number(yearInput)
+    if (Number.isInteger(next) && next >= 2000 && next <= 2100) {
+      setYear(next)
+      setYearInput(String(next))
+    } else {
+      setYearInput(String(year))
+    }
+  }
+
   const savePlan = async () => {
     if (!form.org_unit_id) { notifyError(null, '请选择组织单元'); return }
-    if (Number(form.planned_headcount) < 0 || Number(form.approved_headcount) < 0) { notifyError(null, '编制人数不能为负数'); return }
-    if (Number(form.approved_headcount) > Number(form.planned_headcount)) { notifyError(null, '已批准编制不能超过计划编制'); return }
+    const planned = Number(form.planned_headcount)
+    const approved = Number(form.approved_headcount)
+    if (!Number.isFinite(planned) || !Number.isFinite(approved) || planned < 0 || approved < 0) { notifyError(null, '编制人数必须为不小于 0 的数字'); return }
+    if (approved > planned) { notifyError(null, '已批准编制不能超过计划编制'); return }
     setSaving(true)
     try {
       const payload = {
@@ -89,7 +102,8 @@ export default function HeadcountModule() {
 
   const saveRule = async () => {
     if (!form.name?.trim()) { notifyError(null, '请填写规则名称'); return }
-    if (Number(form.max_occupancy) < 0) { notifyError(null, '最大占用人数不能为负数'); return }
+    const maxOccupancy = Number(form.max_occupancy)
+    if (!Number.isFinite(maxOccupancy) || maxOccupancy < 0) { notifyError(null, '最大占用人数必须为不小于 0 的数字'); return }
     let condition = {}
     try { condition = JSON.parse(form.conditionText || '{}') } catch { notifyError(null, '规则条件不是合法 JSON'); return }
     setSaving(true)
@@ -168,7 +182,7 @@ export default function HeadcountModule() {
                 { key: 'available_headcount', title: '可用', align: 'right', render: r => <span style={{ color: r.available_headcount < 0 ? 'var(--danger)' : undefined }}>{r.available_headcount}</span> },
                 { key: 'usage_rate', title: '使用率', width: 170, render: r => (
                   <div className="od-progress-label">
-                    <div className="od-progress"><div className={`od-progress-bar ${r.over_limit ? 'danger' : r.usage_rate >= 90 ? 'warning' : ''}`.trim()} style={{ width: `${Math.min(100, r.usage_rate || 0)}%` }} /></div>
+                    <div className="od-progress"><div className={`od-progress-bar ${r.over_limit ? 'danger' : r.usage_rate >= 90 ? 'warning' : ''}`.trim()} style={{ width: `${Math.max(0, Math.min(100, Number(r.usage_rate) || 0))}%` }} /></div>
                     <span>{r.usage_rate ?? 0}%</span>
                   </div>
                 ) },
@@ -188,7 +202,15 @@ export default function HeadcountModule() {
           subtitle={`${year} 年度 · 支持新增、调整与审批`}
           actions={(
             <div className="fs-row-actions">
-              <NumberInput  type="number" style={{ width: 100 }} value={year} onChange={e => setYear(Number(e.target.value) || currentYear)} aria-label="编制年度" />
+              <NumberInput
+                type="number"
+                style={{ width: 100 }}
+                value={yearInput}
+                onChange={e => setYearInput(e.target.value)}
+                onBlur={applyYearInput}
+                onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); applyYearInput() } }}
+                aria-label="编制年度"
+              />
               {canManage ? <button type="button" className="btn btn-primary btn-sm" onClick={() => openPlanModal()}><i className="fa-solid fa-plus" /> 新增编制计划</button> : null}
             </div>
           )}

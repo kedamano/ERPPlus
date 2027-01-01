@@ -295,7 +295,7 @@ export default function MatrixModule() {
                 { key: 'assignment_type', title: '类型', width: 100, render: r => { const meta = ASSIGNMENT_TYPES[r.assignment_type] || { label: r.assignment_type, tone: 'neutral' }; return <Badge tone={meta.tone}>{meta.label}</Badge> } },
                 { key: 'role', title: '角色', width: 90, render: r => ROLE_LABELS[r.role] || r.role || '-' },
                 { key: 'is_primary', title: '主岗', width: 80, render: r => r.is_primary ? <Badge tone="primary">主岗</Badge> : <Badge tone="neutral">兼任</Badge> },
-                { key: 'allocation_pct', title: '分配比例', align: 'right', render: r => `${r.allocation_pct}%` },
+                { key: 'allocation_pct', title: '分配比例', align: 'right', render: r => `${r.allocation_pct ?? 0}%` },
                 { key: 'counts_headcount', title: '占编', width: 70, render: r => r.counts_headcount ? <Badge tone="warning">占编</Badge> : <span className="fs-muted">不占编</span> },
                 { key: 'reporting_to_name', title: '汇报对象', render: r => r.reporting_to_name || '-' },
                 { key: 'status', title: '状态', width: 80, render: r => { const st = STATUS_META[r.status] || { label: r.status, tone: 'neutral' }; return <Badge tone={st.tone}>{st.label}</Badge> } },
@@ -372,11 +372,11 @@ export default function MatrixModule() {
                       <h4>{u.full_name}</h4>
                       <div className="fs-muted">{u.username} · {u.department_name || '-'}</div>
                     </div>
-                    <Badge tone={u.total_allocation_pct > 100 ? 'danger' : 'success'}>{u.total_allocation_pct}%</Badge>
+                    <Badge tone={u.total_allocation_pct > 100 ? 'danger' : 'success'}>{u.total_allocation_pct ?? 0}%</Badge>
                   </div>
                   <div className="od-detail-grid">
                     <div className="od-detail-item"><span>主岗</span><strong>{u.primary_unit_name || '未设置'}</strong></div>
-                    <div className="od-detail-item"><span>任职数</span><strong>{u.assignment_count}</strong></div>
+                    <div className="od-detail-item"><span>任职数</span><strong>{u.assignment_count ?? 0}</strong></div>
                     <div className="od-detail-item"><span>实线汇报</span><strong>{(u.solid_managers || []).join('、') || '-'}</strong></div>
                     <div className="od-detail-item"><span>虚线汇报</span><strong>{(u.dotted_managers || []).join('、') || '-'}</strong></div>
                   </div>

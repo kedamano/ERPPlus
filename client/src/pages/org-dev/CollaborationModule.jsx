@@ -58,7 +58,7 @@ export default function CollaborationModule() {
       <Section title="数据服务" subtitle="组织发展云对外开放的数据服务目录，支持一键调用预览">
         {services.error ? <ErrorBox error={services.error} onRetry={services.reload} /> : services.loading ? (
           <div className="fs-loading" role="status"><div className="spinner" /><span>加载服务目录...</span></div>
-        ) : (
+        ) : dataServices.length === 0 ? <Empty text="暂无数据服务" /> : (
           <div className="od-service-grid">
             {dataServices.map(svc => (
               <div className="od-service-card" key={svc.key}>
@@ -78,22 +78,26 @@ export default function CollaborationModule() {
       </Section>
 
       <Section title="外部服务" subtitle="行业对标与组织诊断服务接入">
-        <div className="od-service-grid">
-          {externalServices.map(svc => (
-            <div className="od-service-card" key={svc.key}>
-              <div className="od-service-head">
-                <span className="od-service-method">{svc.method}</span>
-                <h4>{svc.name}</h4>
-                <Badge tone={svc.status === 'connected' ? 'success' : svc.status === 'error' ? 'danger' : 'neutral'}>{svc.status === 'connected' ? '已连接' : svc.status === 'error' ? '连接异常' : '未连接'}</Badge>
-                <button type="button" className="btn btn-secondary btn-sm" disabled={calling === svc.key} onClick={() => callService(svc)}>
-                  {calling === svc.key ? '调用中...' : '调用'}
-                </button>
+        {services.error ? <ErrorBox error={services.error} onRetry={services.reload} /> : services.loading ? (
+          <div className="fs-loading" role="status"><div className="spinner" /><span>加载外部服务...</span></div>
+        ) : externalServices.length === 0 ? <Empty text="暂无外部服务" /> : (
+          <div className="od-service-grid">
+            {externalServices.map(svc => (
+              <div className="od-service-card" key={svc.key}>
+                <div className="od-service-head">
+                  <span className="od-service-method">{svc.method}</span>
+                  <h4>{svc.name}</h4>
+                  <Badge tone={svc.status === 'connected' ? 'success' : svc.status === 'error' ? 'danger' : 'neutral'}>{svc.status === 'connected' ? '已连接' : svc.status === 'error' ? '连接异常' : '未连接'}</Badge>
+                  <button type="button" className="btn btn-secondary btn-sm" disabled={calling === svc.key} onClick={() => callService(svc)}>
+                    {calling === svc.key ? '调用中...' : '调用'}
+                  </button>
+                </div>
+                <div className="od-service-endpoint">{svc.endpoint}</div>
+                <p className="od-service-desc">{svc.description}</p>
               </div>
-              <div className="od-service-endpoint">{svc.endpoint}</div>
-              <p className="od-service-desc">{svc.description}</p>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
       </Section>
 
       {preview ? (
