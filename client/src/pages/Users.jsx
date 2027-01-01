@@ -217,12 +217,12 @@ export default function UsersPage() {
                               <div style={{ width: 36, height: 36, borderRadius: '50%', background: 'var(--primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', fontWeight: 700, flexShrink: 0 }}>{u.full_name?.[0] || 'U'}</div>
                               <div>
                                 <div style={{ fontWeight: 500 }}>{u.full_name}</div>
-                                <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{u.email}</div>
+                                <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{u.email || '-'}</div>
                               </div>
                             </div>
                           </td>
                           <td style={{ fontFamily: 'monospace', fontSize: 13 }}>{u.username}</td>
-                          <td>{u.dept_name}</td>
+                          <td>{u.dept_name || '-'}</td>
                           <td>
                             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
                               {(u.role_names && u.role_names.length ? u.role_names : [u.role_name]).filter(Boolean).map(name => (
@@ -317,7 +317,7 @@ export default function UsersPage() {
                 <h3 style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                   <i className="fa-solid fa-building" style={{ fontSize: 18, color: 'var(--primary)' }} /> {d.name}
                 </h3>
-                <span className="badge badge-info">{d.member_count} 人</span>
+                <span className="badge badge-info">{d.member_count ?? 0} 人</span>
               </div>
               <div className="card-body">
                 <p style={{ fontSize: 14, color: 'var(--text-muted)', marginBottom: 8 }}>{d.description}</p>
@@ -467,7 +467,7 @@ export default function UsersPage() {
                 {(fieldRegistry.entities || []).map(ent => (
                   <div key={ent.entity} style={{ marginBottom: 8 }}>
                     <div style={{ fontSize: 13, fontWeight: 500, marginBottom: 6 }}>
-                      {ent.entity === 'employees' ? '员工档案' : ent.entity}
+                      {{ employees: '员工档案', users: '用户账号' }[ent.entity] || ent.entity}
                     </div>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                       {ent.fields.map(field => (

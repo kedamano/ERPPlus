@@ -70,6 +70,7 @@ export default function HRPage() {
 
   const saveEmployee = async () => {
     if (!form.full_name?.trim()) return notifyError('请填写员工姓名')
+    if (form.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) return notifyError('请输入有效的邮箱地址')
     try {
       if (form.id) await api.put(`/hr/employees/${form.id}`, form)
       else await api.post('/hr/employees', form)
@@ -80,6 +81,7 @@ export default function HRPage() {
 
   const saveJob = async () => {
     if (!form.title?.trim()) return notifyError('请填写职位名称')
+    if (form.headcount != null && form.headcount !== '' && !(Number(form.headcount) > 0)) return notifyError('招聘人数必须大于 0')
     if (form.salary_min && form.salary_max && Number(form.salary_min) > Number(form.salary_max)) return notifyError('最低薪资不能高于最高薪资')
     try {
       if (form.id) await api.put(`/hr/jobs/${form.id}`, form)
@@ -125,9 +127,9 @@ export default function HRPage() {
 
       {/* KPI */}
       <div className="stats-grid">
-        <div className="stat-card"><div className="stat-icon" style={{ background: 'var(--primary-light)', color: 'var(--primary)' }}><i className="fa-solid fa-users"/></div><div className="stat-content"><div className="stat-value">{stats.totalEmployees}</div><div className="stat-label">在职员工</div></div></div>
-        <div className="stat-card"><div className="stat-icon" style={{ background: 'var(--primary-light)', color: 'var(--primary)' }}><i className="fa-solid fa-user-plus"/></div><div className="stat-content"><div className="stat-value">{stats.newHires}</div><div className="stat-label">本月新增</div></div></div>
-        <div className="stat-card"><div className="stat-icon" style={{ background: 'var(--warning-soft)', color: 'var(--warning)' }}><i className="fa-solid fa-briefcase"/></div><div className="stat-content"><div className="stat-value">{stats.openJobs}</div><div className="stat-label">在招岗位</div></div></div>
+        <div className="stat-card"><div className="stat-icon" style={{ background: 'var(--primary-light)', color: 'var(--primary)' }}><i className="fa-solid fa-users"/></div><div className="stat-content"><div className="stat-value">{stats.totalEmployees ?? 0}</div><div className="stat-label">在职员工</div></div></div>
+        <div className="stat-card"><div className="stat-icon" style={{ background: 'var(--primary-light)', color: 'var(--primary)' }}><i className="fa-solid fa-user-plus"/></div><div className="stat-content"><div className="stat-value">{stats.newHires ?? 0}</div><div className="stat-label">本月新增</div></div></div>
+        <div className="stat-card"><div className="stat-icon" style={{ background: 'var(--warning-soft)', color: 'var(--warning)' }}><i className="fa-solid fa-briefcase"/></div><div className="stat-content"><div className="stat-value">{stats.openJobs ?? 0}</div><div className="stat-label">在招岗位</div></div></div>
         <div className="stat-card"><div className="stat-icon" style={{ background: 'var(--primary-light)', color: 'var(--primary)' }}><i className="fa-solid fa-coins"/></div><div className="stat-content"><div className="stat-value">¥{Number(stats.avgSalary || 0).toLocaleString()}</div><div className="stat-label">平均薪资</div></div></div>
       </div>
 
@@ -193,9 +195,9 @@ export default function HRPage() {
                       <tr key={j.id}>
                         <td style={{ fontWeight: 500 }}>{j.title}</td>
                         <td>{j.dept_name}</td>
-                        <td>{j.headcount} 人</td>
+                        <td>{j.headcount ?? 0} 人</td>
                         <td style={{ fontSize: 13 }}>{j.salary_min == null && j.salary_max == null ? '-' : `¥${Number(j.salary_min || 0).toLocaleString()} ~ ¥${Number(j.salary_max || 0).toLocaleString()}`}</td>
-                        <td><span className="badge badge-info">{j.applicant_count} 人</span></td>
+                        <td><span className="badge badge-info">{j.applicant_count ?? 0} 人</span></td>
                         <td><span className={`badge ${j.status === 'open' ? 'badge-success' : 'badge-secondary'}`}>{j.status === 'open' ? '招聘中' : '已关闭'}</span></td>
                         <td style={{ fontSize: 13, color: 'var(--text-muted)' }}>{j.created_at?.slice(0, 10)}</td>
                         <td>
@@ -269,7 +271,7 @@ export default function HRPage() {
                         <td>{t.trainer}</td>
                         <td style={{ fontSize: 13 }}>{t.start_date} ~ {t.end_date}</td>
                         <td>{t.location}</td>
-                        <td>{t.actual_participants}/{t.max_participants} 人</td>
+                        <td>{t.actual_participants ?? 0}/{t.max_participants ?? 0} 人</td>
                         <td>¥{Number(t.cost || 0).toLocaleString()}</td>
                         <td><span className={`badge ${t.status === 'completed' ? 'badge-success' : t.status === 'in_progress' ? 'badge-primary' : 'badge-warning'}`}>
                           {t.status === 'completed' ? '已完成' : t.status === 'in_progress' ? '进行中' : '计划中'}
