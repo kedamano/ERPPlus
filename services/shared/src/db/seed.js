@@ -1,8 +1,9 @@
 /**
  * 种子数据 — 所有微服务共享
  */
-const bcrypt = require('bcryptjs')
-const { v4: uuidv4 } = require('uuid')
+const { requireSharedDep } = require('../utils/deps')
+const bcrypt = requireSharedDep('bcryptjs')
+const { v4: uuidv4 } = requireSharedDep('uuid')
 const { getDb } = require('./db')
 
 function seedDatabase() {

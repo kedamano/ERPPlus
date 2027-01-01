@@ -9,7 +9,8 @@
  * 多角色模型：用户角色存于 user_roles 表，权限/菜单取并集，数据范围取最宽。
  * JWT 中的 permissions 仅作兼容兜底，真实授权以数据库聚合结果为准。
  */
-const jwt = require('jsonwebtoken')
+const { requireSharedDep } = require('../utils/deps')
+const jwt = requireSharedDep('jsonwebtoken')
 const { buildAuthz, hasPermission, hasAnyPermission, hasMenu } = require('./authz')
 const { COMMON, AUTH } = require('../errors')
 

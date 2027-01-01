@@ -4,7 +4,8 @@
  * 以单体 server 的完整规则为准，单体与微服务共享同一份校验逻辑（单一来源）。
  * 规则改动请只在此处进行，避免双轨漂移。
  */
-const { body, param, query, validationResult } = require('express-validator')
+const { requireSharedDep } = require('../utils/deps')
+const { body, param, query, validationResult } = requireSharedDep('express-validator')
 const { COMMON } = require('../errors')
 
 const handleValidationErrors = (req, res, next) => {
