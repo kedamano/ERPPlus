@@ -62,17 +62,17 @@ ERPPlus 是一套面向中小团队的开源 AI 原生 ERP：以 React + Express
     </td>
     <td width="50%">
       <img src="docs/images/finance-suite.png" alt="财务云" />
-      <p align="center"><b>财务云</b> · 总账、资产、报表、共享中心、应收应付与出纳</p>
+      <p align="center"><b>财务云</b> · 10 大模块导航：总账、资产、报表、共享中心、应收应付与出纳</p>
     </td>
   </tr>
   <tr>
     <td width="50%">
       <img src="docs/images/org-dev.png" alt="组织发展云" />
-      <p align="center"><b>组织发展云</b> · 集团组织树、架构图与健康预警</p>
+      <p align="center"><b>组织发展云</b> · 12 大模块导航：集团组织、矩阵管理与编制管控</p>
     </td>
     <td width="50%">
       <img src="docs/images/core-hr-workbench.png" alt="核心人力云工作台" />
-      <p align="center"><b>核心人力云</b> · HR 智能助手、团队成员与待办事项</p>
+      <p align="center"><b>核心人力云</b> · 人事工作台：HR 智能助手、团队成员与待办事项</p>
     </td>
   </tr>
 </table>
