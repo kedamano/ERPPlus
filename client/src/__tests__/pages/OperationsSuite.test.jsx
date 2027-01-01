@@ -66,13 +66,15 @@ function renderPage(user = { permissions: '["*"]', menus: '["*"]' }) {
 describe('OperationsSuite page', () => {
   beforeEach(() => vi.clearAllMocks())
 
-  it('renders all five operations modules for super admin', async () => {
+  it('renders all five operations modules on the navigation page', async () => {
     renderPage()
     expect(screen.getByText('运营协同云')).toBeInTheDocument()
     expect(OPERATIONS_MODULES).toHaveLength(5)
     for (const mod of OPERATIONS_MODULES) {
       expect(screen.getAllByText(mod.name).length).toBeGreaterThan(0)
     }
+    expect(document.querySelector('.cloud-nav')).toBeNull()
+    fireEvent.click(screen.getAllByRole('button', { name: /生产管理/ })[0])
     await waitFor(() => expect(api.get).toHaveBeenCalledWith('/operations/production/summary'))
     expect(await screen.findByText('车间生产负荷')).toBeInTheDocument()
     expect(await screen.findByText('WO2026001')).toBeInTheDocument()
@@ -84,26 +86,29 @@ describe('OperationsSuite page', () => {
     expect(screen.getAllByText('生产管理').length).toBeGreaterThan(0)
     expect(screen.queryByText('物流管理')).not.toBeInTheDocument()
     expect(screen.queryByText('合规风控')).not.toBeInTheDocument()
+    fireEvent.click(screen.getAllByRole('button', { name: /生产管理/ })[0])
     await waitFor(() => expect(api.get).toHaveBeenCalledWith('/operations/production/summary'))
   })
 
   it('switches between logistics, collaboration, integration and compliance modules', async () => {
     renderPage()
-    await waitFor(() => expect(api.get).toHaveBeenCalledWith('/operations/production/summary'))
 
-    fireEvent.click(screen.getByRole('button', { name: /物流管理/ }))
+    fireEvent.click(screen.getAllByRole('button', { name: /物流管理/ })[0])
     expect(await screen.findByText('承运商分布')).toBeInTheDocument()
     expect(await screen.findByText('SH2026001')).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: /协同工作流/ }))
+    fireEvent.click(screen.getByRole('link', { name: /返回导航/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /协同工作流/ }))
     expect(await screen.findByText('最近协同任务')).toBeInTheDocument()
     expect(await screen.findByText('完成工艺文件评审')).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: /开放集成/ }))
+    fireEvent.click(screen.getByRole('link', { name: /返回导航/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /开放集成/ }))
     expect(await screen.findByText('最近 API 调用')).toBeInTheDocument()
     expect(await screen.findByText('钉钉审批同步')).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: /合规风控/ }))
+    fireEvent.click(screen.getByRole('link', { name: /返回导航/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /合规风控/ }))
     expect(await screen.findByText('高风险事项')).toBeInTheDocument()
     expect(await screen.findByText('核心供应商单一来源风险')).toBeInTheDocument()
   })

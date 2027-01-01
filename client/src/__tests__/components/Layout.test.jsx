@@ -90,29 +90,36 @@ describe('Layout component', () => {
     expect(logout).toHaveBeenCalled()
   })
 
-  it(' shows only authorized finance child menu and hides legacy finance ', () => {
+  it(' shows finance hub entry without secondary menus ', () => {
     renderLayout({ user: { permissions: '["dashboard","finance.gl"]', menus: '["dashboard","finance.gl"]' } })
-    const parent = screen.getByRole('button', { name: /财务云/ })
-    fireEvent.click(parent)
-    expect(screen.getByRole('link', { name: /总账/ })).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: /固定资产/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /财务云/ })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /总账/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /财务云/ })).not.toBeInTheDocument()
     expect(screen.queryByText('财务管理')).not.toBeInTheDocument()
+    expect(document.querySelector('.nav-children')).toBeNull()
   })
 
-  it(' shows only authorized core HR child menu and hides legacy HR ', () => {
+  it(' shows core HR hub entry without secondary menus ', () => {
     renderLayout({ user: { permissions: '["dashboard","hr.onboarding"]', menus: '["dashboard","hr.onboarding"]' } })
-    const parent = screen.getByRole('button', { name: /核心人力云/ })
-    fireEvent.click(parent)
-    expect(screen.getByRole('link', { name: /入职管理/ })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /核心人力云/ })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /入职管理/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /劳动合同/ })).not.toBeInTheDocument()
     expect(screen.queryByText('人力资源')).not.toBeInTheDocument()
+    expect(document.querySelector('.nav-children')).toBeNull()
   })
 
-  it(' shows only authorized org development child menu ', () => {
+  it(' shows org development hub entry without secondary menus ', () => {
     renderLayout({ user: { permissions: '["dashboard","org_dev.overview"]', menus: '["dashboard","org_dev.overview"]' } })
-    const parent = screen.getByRole('button', { name: /组织发展云/ })
-    fireEvent.click(parent)
-    expect(screen.getByRole('link', { name: /组织架构/ })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /组织发展云/ })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /组织架构/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /编制管控/ })).not.toBeInTheDocument()
+    expect(document.querySelector('.nav-children')).toBeNull()
+  })
+
+  it(' shows operations hub entry without secondary menus ', () => {
+    renderLayout({ user: { permissions: '["dashboard","operations.production"]', menus: '["dashboard","operations.production"]' } })
+    expect(screen.getByRole('link', { name: /运营协同云/ })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /生产管理/ })).not.toBeInTheDocument()
+    expect(document.querySelector('.nav-children')).toBeNull()
   })
 })

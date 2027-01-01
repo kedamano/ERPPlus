@@ -78,8 +78,17 @@ router.get('/:id', (req, res) => {
     const org = db.prepare(`SELECT o.*, u.full_name as leader_name, p.name as parent_name
       FROM organizations o LEFT JOIN users u ON u.id = o.leader_id LEFT JOIN organizations p ON p.id = o.parent_id
       WHERE o.id = ?`).get(req.params.id);
-    if (!org) return res.status(404).json(COMMON.NOT_FOUND.toJSON());
-    const children = db.prepare('SELECT * FROM organizations WHERE parent_id = ? ORDER BY COALESCE(sort_order, 0), created_at').all(org.id);
+    if (!org || org.status === 'deleted') return res.status(404).json(COMMON.NOT_FOUND.toJSON());
+    const isSuper = !!req.authz?.isSuperAdmin;
+    if (!isSuper) {
+      const access = db.prepare('SELECT 1 FROM user_organizations WHERE user_id = ? AND org_id = ?').get(req.user.id, org.id);
+      if (!access || org.status !== 'active') return res.status(403).json(COMMON.FORBIDDEN.toJSON());
+    }
+    let children = db.prepare("SELECT * FROM organizations WHERE parent_id = ? AND status != 'deleted' ORDER BY COALESCE(sort_order, 0), created_at").all(org.id);
+    if (!isSuper) {
+      const accessibleIds = new Set(accessibleOrgs(db, req).map(o => o.id));
+      children = children.filter(c => accessibleIds.has(c.id));
+    }
     res.json({ ...org, children });
   } catch (e) {
     res.status(500).json({ error: '获取组织详情失败: ' + e.message });

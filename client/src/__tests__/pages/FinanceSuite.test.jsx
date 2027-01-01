@@ -50,10 +50,10 @@ vi.mock('@/utils/api', () => ({
   },
 }))
 
-function renderPage(user = { permissions: '["*"]' }) {
+function renderPage(user = { permissions: '["*"]' }, entry = '/finance-suite') {
   return render(
     <AuthContext.Provider value={{ user, login: vi.fn(), logout: vi.fn() }}>
-      <MemoryRouter><FinanceSuitePage /></MemoryRouter>
+      <MemoryRouter initialEntries={[entry]}><FinanceSuitePage /></MemoryRouter>
     </AuthContext.Provider>
   )
 }
@@ -61,13 +61,19 @@ function renderPage(user = { permissions: '["*"]' }) {
 describe('FinanceSuite page', () => {
   beforeEach(() => vi.clearAllMocks())
 
-  it('renders 10 finance modules and the active general ledger view', async () => {
+  it('renders 10 finance modules on the navigation page', async () => {
     renderPage()
     expect(screen.getByText('财务云')).toBeInTheDocument()
     expect(FINANCE_MODULES).toHaveLength(10)
     for (const mod of FINANCE_MODULES) {
       expect(screen.getAllByText(mod.name).length).toBeGreaterThan(0)
     }
+    expect(document.querySelector('.cloud-nav')).toBeNull()
+    expect(api.get).not.toHaveBeenCalledWith('/finance/gl/summary')
+  })
+
+  it('renders the general ledger module page', async () => {
+    renderPage({ permissions: '["*"]' }, '/finance-suite/gl')
     await waitFor(() => expect(api.get).toHaveBeenCalledWith('/finance/gl/summary'), { timeout: 5000 })
     expect(await screen.findByText('试算平衡表', {}, { timeout: 5000 })).toBeInTheDocument()
     expect(await screen.findByText('借贷平衡', {}, { timeout: 5000 })).toBeInTheDocument()
@@ -78,6 +84,7 @@ describe('FinanceSuite page', () => {
     expect(screen.getByText('财务云')).toBeInTheDocument()
     expect(screen.getAllByText('总账').length).toBeGreaterThan(0)
     expect(screen.queryByText('固定资产')).not.toBeInTheDocument()
+    fireEvent.click(screen.getAllByRole('button', { name: /总账/ })[0])
     await waitFor(() => expect(api.get).toHaveBeenCalledWith('/finance/gl/summary'))
   })
 

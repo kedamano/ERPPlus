@@ -333,6 +333,18 @@ router.post('/workflow-instances/:id/action', auditLog('collaboration', 'workflo
   if (!['approve', 'reject'].includes(action)) throw badRequest('审批动作必须为 approve 或 reject');
   const steps = parseJson(instance.steps_json, []);
   const currentStep = steps[instance.current_step] || { name: '审批' };
+  const isSuper = !!req.authz?.isSuperAdmin;
+  if (!isSuper) {
+    if (instance.applicant_id === req.user.id) throw badRequest('不能审批本人提交的申请', 403);
+    if (currentStep.approver_id && currentStep.approver_id !== req.user.id) {
+      throw badRequest('当前节点未指定您为审批人', 403);
+    }
+    if (!currentStep.approver_id && currentStep.role) {
+      const hasRole = db.prepare(`SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.role_id WHERE ur.user_id = ? AND r.name = ?`).get(req.user.id, currentStep.role)
+        || db.prepare(`SELECT 1 FROM users u JOIN roles r ON r.id = u.role_id WHERE u.id = ? AND r.name = ?`).get(req.user.id, currentStep.role);
+      if (!hasRole) throw badRequest('当前节点需要指定角色审批', 403);
+    }
+  }
   db.prepare(`INSERT INTO workflow_actions (id, instance_id, step_index, step_name, action, actor_id, comment)
     VALUES (?, ?, ?, ?, ?, ?, ?)`).run(
     uuidv4(), instance.id, instance.current_step, currentStep.name, action, req.user.id, d.comment || null

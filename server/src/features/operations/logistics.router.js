@@ -1,6 +1,7 @@
 const express = require('express');
 const { authenticate, requireAnyPermission } = require('../../middleware/auth');
 const { orgContext } = require('../../middleware/org');
+const { publish } = require('../../utils/events');
 const {
   getDb, currentOrgId, uuidv4, today, genNo, wrap, badRequest,
   pagedQuery, auditLog, requireFields, toNumber,
@@ -23,6 +24,43 @@ function shipmentDetail(db, id, orgId) {
   const items = db.prepare('SELECT * FROM logistics_shipment_items WHERE shipment_id = ? ORDER BY created_at').all(id);
   const events = db.prepare('SELECT * FROM logistics_tracking_events WHERE shipment_id = ? ORDER BY event_time DESC, created_at DESC').all(id);
   return { ...shipment, items, events };
+}
+
+function syncSalesOrderForShipment(db, shipment, operatorId) {
+  if (!shipment?.sales_order_id) return;
+  if (!['in_transit', 'delivered'].includes(shipment.status)) return;
+  const order = db.prepare('SELECT * FROM sales_orders WHERE id = ? AND org_id = ?').get(shipment.sales_order_id, shipment.org_id);
+  if (!order) return;
+  if (!['draft', 'pending', 'confirmed'].includes(order.status)) return;
+  const items = db.prepare('SELECT * FROM sales_order_items WHERE order_id = ?').all(order.id);
+  if (!items.length) return;
+  for (const item of items) {
+    const prod = db.prepare('SELECT id, name, stock_qty FROM products WHERE id = ?').get(item.product_id);
+    if (!prod) throw badRequest(`明细产品不存在（${item.product_id}），无法出库`);
+    if ((prod.stock_qty || 0) < item.quantity) {
+      throw badRequest(`产品「${prod.name}」库存不足：现有 ${prod.stock_qty || 0}，需要 ${item.quantity}`);
+    }
+  }
+  const tx = db.transaction(() => {
+    db.prepare("UPDATE sales_orders SET status = 'shipped', shipped_at = datetime('now') WHERE id = ?").run(order.id);
+    for (const item of items) {
+      const prod = db.prepare('SELECT stock_qty FROM products WHERE id = ?').get(item.product_id);
+      const before = prod.stock_qty || 0;
+      const after = before - item.quantity;
+      db.prepare("UPDATE products SET stock_qty = ?, updated_at = datetime('now') WHERE id = ?").run(after, item.product_id);
+      db.prepare(`INSERT INTO inventory_transactions (id, product_id, type, quantity, before_qty, after_qty, reference_id, reference_type, operator_id, notes)
+        VALUES (?, ?, 'out', ?, ?, ?, ?, 'sales_order', ?, ?)`).run(
+        uuidv4(), item.product_id, item.quantity, before, after, order.id, operatorId || null, '物流发运驱动销售订单出库'
+      );
+    }
+  });
+  tx();
+  publish('sales.order.shipped', {
+    order_id: order.id,
+    order_no: order.order_no,
+    customer_id: order.customer_id,
+    items,
+  }, { actorId: operatorId });
 }
 
 router.get('/summary', wrap((req) => {
@@ -99,25 +137,30 @@ router.post('/shipments', auditLog('logistics', 'create_shipment'), wrap((req) =
   }
   const id = uuidv4();
   const status = d.status || 'pending';
-  db.prepare(`INSERT INTO logistics_shipments
-    (id, org_id, shipment_no, sales_order_id, customer_id, customer_name, carrier, tracking_no, origin, destination, ship_date, expected_date, delivered_at, status, freight_cost, notes, created_by)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
-    id, orgId, shipmentNo, d.sales_order_id || null, customer.id, customer.name,
-    d.carrier || null, d.tracking_no || null, d.origin || null, d.destination,
-    d.ship_date || today(), d.expected_date || null,
-    status === 'delivered' ? (d.delivered_at || new Date().toISOString().slice(0, 19).replace('T', ' ')) : null,
-    status, toNumber(d.freight_cost), d.notes || null, req.user.id
-  );
-  const insertItem = db.prepare('INSERT INTO logistics_shipment_items (id, shipment_id, product_id, product_name, quantity) VALUES (?, ?, ?, ?, ?)');
-  for (const item of items) {
-    const product = db.prepare('SELECT id, name FROM products WHERE id = ?').get(item.product_id);
-    insertItem.run(uuidv4(), id, product.id, product.name, toNumber(item.quantity));
-  }
-  db.prepare(`INSERT INTO logistics_tracking_events (id, shipment_id, event_time, location, status, description)
-    VALUES (?, ?, ?, ?, ?, ?)`).run(
-    uuidv4(), id, new Date().toISOString().slice(0, 19).replace('T', ' '),
-    d.origin || '发货仓', status, status === 'pending' ? '物流单已创建，等待发运' : `物流单已创建（${STATUS_LABELS[status] || status}）`
-  );
+  const tx = db.transaction(() => {
+    db.prepare(`INSERT INTO logistics_shipments
+      (id, org_id, shipment_no, sales_order_id, customer_id, customer_name, carrier, tracking_no, origin, destination, ship_date, expected_date, delivered_at, status, freight_cost, notes, created_by)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+      id, orgId, shipmentNo, d.sales_order_id || null, customer.id, customer.name,
+      d.carrier || null, d.tracking_no || null, d.origin || null, d.destination,
+      d.ship_date || today(), d.expected_date || null,
+      status === 'delivered' ? (d.delivered_at || new Date().toISOString().slice(0, 19).replace('T', ' ')) : null,
+      status, toNumber(d.freight_cost), d.notes || null, req.user.id
+    );
+    const insertItem = db.prepare('INSERT INTO logistics_shipment_items (id, shipment_id, product_id, product_name, quantity) VALUES (?, ?, ?, ?, ?)');
+    for (const item of items) {
+      const product = db.prepare('SELECT id, name FROM products WHERE id = ?').get(item.product_id);
+      insertItem.run(uuidv4(), id, product.id, product.name, toNumber(item.quantity));
+    }
+    db.prepare(`INSERT INTO logistics_tracking_events (id, shipment_id, event_time, location, status, description)
+      VALUES (?, ?, ?, ?, ?, ?)`).run(
+      uuidv4(), id, new Date().toISOString().slice(0, 19).replace('T', ' '),
+      d.origin || '发货仓', status, status === 'pending' ? '物流单已创建，等待发运' : `物流单已创建（${STATUS_LABELS[status] || status}）`
+    );
+    const created = db.prepare('SELECT * FROM logistics_shipments WHERE id = ?').get(id);
+    syncSalesOrderForShipment(db, created, req.user.id);
+  });
+  tx();
   return { id, shipment_no: shipmentNo, message: '物流单创建成功' };
 }));
 
@@ -137,41 +180,46 @@ router.put('/shipments/:id', auditLog('logistics', 'update_shipment'), wrap((req
   const deliveredAt = status === 'delivered'
     ? (existing.delivered_at || d.delivered_at || new Date().toISOString().slice(0, 19).replace('T', ' '))
     : null;
-  db.prepare(`UPDATE logistics_shipments SET
-    sales_order_id = ?, customer_id = ?, customer_name = ?, carrier = ?, tracking_no = ?,
-    origin = ?, destination = ?, ship_date = ?, expected_date = ?, delivered_at = ?,
-    status = ?, freight_cost = ?, notes = ?, updated_at = datetime('now') WHERE id = ?`).run(
-    d.sales_order_id !== undefined ? (d.sales_order_id || null) : existing.sales_order_id,
-    d.customer_id !== undefined ? d.customer_id : existing.customer_id,
-    customerName,
-    d.carrier !== undefined ? d.carrier : existing.carrier,
-    d.tracking_no !== undefined ? d.tracking_no : existing.tracking_no,
-    d.origin !== undefined ? d.origin : existing.origin,
-    d.destination !== undefined ? d.destination : existing.destination,
-    d.ship_date !== undefined ? d.ship_date : existing.ship_date,
-    d.expected_date !== undefined ? d.expected_date : existing.expected_date,
-    deliveredAt, status,
-    d.freight_cost !== undefined ? toNumber(d.freight_cost) : existing.freight_cost,
-    d.notes !== undefined ? d.notes : existing.notes,
-    existing.id
-  );
-  if (Array.isArray(d.items)) {
-    db.prepare('DELETE FROM logistics_shipment_items WHERE shipment_id = ?').run(existing.id);
-    const insertItem = db.prepare('INSERT INTO logistics_shipment_items (id, shipment_id, product_id, product_name, quantity) VALUES (?, ?, ?, ?, ?)');
-    for (const item of d.items) {
-      if (!item.product_id || toNumber(item.quantity) <= 0) throw badRequest('发货明细的产品与数量不能为空');
-      const product = db.prepare('SELECT id, name FROM products WHERE id = ?').get(item.product_id);
-      if (!product) throw badRequest('发货明细中的产品不存在');
-      insertItem.run(uuidv4(), existing.id, product.id, product.name, toNumber(item.quantity));
-    }
-  }
-  if (status !== existing.status) {
-    db.prepare(`INSERT INTO logistics_tracking_events (id, shipment_id, event_time, location, status, description)
-      VALUES (?, ?, ?, ?, ?, ?)`).run(
-      uuidv4(), existing.id, new Date().toISOString().slice(0, 19).replace('T', ' '),
-      d.location || existing.destination || '运输节点', status, `状态更新为：${STATUS_LABELS[status] || status}`
+  const tx = db.transaction(() => {
+    db.prepare(`UPDATE logistics_shipments SET
+      sales_order_id = ?, customer_id = ?, customer_name = ?, carrier = ?, tracking_no = ?,
+      origin = ?, destination = ?, ship_date = ?, expected_date = ?, delivered_at = ?,
+      status = ?, freight_cost = ?, notes = ?, updated_at = datetime('now') WHERE id = ?`).run(
+      d.sales_order_id !== undefined ? (d.sales_order_id || null) : existing.sales_order_id,
+      d.customer_id !== undefined ? d.customer_id : existing.customer_id,
+      customerName,
+      d.carrier !== undefined ? d.carrier : existing.carrier,
+      d.tracking_no !== undefined ? d.tracking_no : existing.tracking_no,
+      d.origin !== undefined ? d.origin : existing.origin,
+      d.destination !== undefined ? d.destination : existing.destination,
+      d.ship_date !== undefined ? d.ship_date : existing.ship_date,
+      d.expected_date !== undefined ? d.expected_date : existing.expected_date,
+      deliveredAt, status,
+      d.freight_cost !== undefined ? toNumber(d.freight_cost) : existing.freight_cost,
+      d.notes !== undefined ? d.notes : existing.notes,
+      existing.id
     );
-  }
+    if (Array.isArray(d.items)) {
+      db.prepare('DELETE FROM logistics_shipment_items WHERE shipment_id = ?').run(existing.id);
+      const insertItem = db.prepare('INSERT INTO logistics_shipment_items (id, shipment_id, product_id, product_name, quantity) VALUES (?, ?, ?, ?, ?)');
+      for (const item of d.items) {
+        if (!item.product_id || toNumber(item.quantity) <= 0) throw badRequest('发货明细的产品与数量不能为空');
+        const product = db.prepare('SELECT id, name FROM products WHERE id = ?').get(item.product_id);
+        if (!product) throw badRequest('发货明细中的产品不存在');
+        insertItem.run(uuidv4(), existing.id, product.id, product.name, toNumber(item.quantity));
+      }
+    }
+    if (status !== existing.status) {
+      db.prepare(`INSERT INTO logistics_tracking_events (id, shipment_id, event_time, location, status, description)
+        VALUES (?, ?, ?, ?, ?, ?)`).run(
+        uuidv4(), existing.id, new Date().toISOString().slice(0, 19).replace('T', ' '),
+        d.location || existing.destination || '运输节点', status, `状态更新为：${STATUS_LABELS[status] || status}`
+      );
+    }
+    const updated = db.prepare('SELECT * FROM logistics_shipments WHERE id = ?').get(existing.id);
+    syncSalesOrderForShipment(db, updated, req.user.id);
+  });
+  tx();
   return { id: existing.id, message: '物流单更新成功' };
 }));
 
@@ -198,8 +246,13 @@ router.post('/shipments/:id/events', auditLog('logistics', 'add_tracking_event')
   db.prepare(`INSERT INTO logistics_tracking_events (id, shipment_id, event_time, location, status, description)
     VALUES (?, ?, ?, ?, ?, ?)`).run(uuidv4(), shipment.id, eventTime, d.location || null, status, d.description);
   if (d.status && d.status !== shipment.status) {
-    db.prepare("UPDATE logistics_shipments SET status = ?, delivered_at = CASE WHEN ? = 'delivered' THEN COALESCE(delivered_at, ?) ELSE NULL END, updated_at = datetime('now') WHERE id = ?")
-      .run(status, status, eventTime, shipment.id);
+    const tx = db.transaction(() => {
+      db.prepare("UPDATE logistics_shipments SET status = ?, delivered_at = CASE WHEN ? = 'delivered' THEN COALESCE(delivered_at, ?) ELSE NULL END, updated_at = datetime('now') WHERE id = ?")
+        .run(status, status, eventTime, shipment.id);
+      const updated = db.prepare('SELECT * FROM logistics_shipments WHERE id = ?').get(shipment.id);
+      syncSalesOrderForShipment(db, updated, req.user.id);
+    });
+    tx();
   }
   return { message: '物流轨迹已更新' };
 }));

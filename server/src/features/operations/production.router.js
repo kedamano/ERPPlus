@@ -20,6 +20,41 @@ function syncPlanProgress(db, planId) {
   db.prepare("UPDATE production_plans SET completed_qty = ?, status = ?, updated_at = datetime('now') WHERE id = ?").run(done, status, planId);
 }
 
+function getPostedWorkOrderQty(db, workOrderId) {
+  const rows = db.prepare(`SELECT product_id, SUM(CASE WHEN type='in' THEN quantity ELSE -quantity END) as qty
+    FROM inventory_transactions WHERE reference_id = ? AND reference_type = 'work_order' GROUP BY product_id`).all(workOrderId);
+  const map = new Map();
+  for (const row of rows) map.set(row.product_id, row.qty || 0);
+  return map;
+}
+
+function syncWorkOrderInventory(db, workOrder, operatorId) {
+  if (!workOrder) return;
+  const desired = new Map();
+  if (workOrder.status === 'completed') {
+    const qty = toNumber(workOrder.completed_qty) || toNumber(workOrder.quantity);
+    if (workOrder.product_id && qty > 0) desired.set(workOrder.product_id, qty);
+  }
+  const current = getPostedWorkOrderQty(db, workOrder.id);
+  const productIds = new Set([...desired.keys(), ...current.keys()]);
+  for (const productId of productIds) {
+    const target = desired.get(productId) || 0;
+    const posted = current.get(productId) || 0;
+    const delta = target - posted;
+    if (Math.abs(delta) < 1e-9) continue;
+    const prod = db.prepare('SELECT id, stock_qty FROM products WHERE id = ?').get(productId);
+    if (!prod) continue;
+    const before = prod.stock_qty || 0;
+    const after = before + delta;
+    db.prepare("UPDATE products SET stock_qty = ?, updated_at = datetime('now') WHERE id = ?").run(after, productId);
+    db.prepare(`INSERT INTO inventory_transactions (id, product_id, type, quantity, before_qty, after_qty, reference_id, reference_type, operator_id, notes)
+      VALUES (?, ?, ?, ?, ?, ?, ?, 'work_order', ?, ?)`).run(
+      uuidv4(), productId, delta > 0 ? 'in' : 'out', Math.abs(delta), before, after, workOrder.id, operatorId || null,
+      delta > 0 ? '生产工单完工入库' : '生产工单库存冲回'
+    );
+  }
+}
+
 router.get('/summary', wrap((req) => {
   const db = getDb();
   const orgId = currentOrgId(req);
@@ -184,14 +219,19 @@ router.post('/work-orders', auditLog('production', 'create_work_order'), wrap((r
   const id = uuidv4();
   const status = d.status || 'pending';
   const completedQty = status === 'completed' ? quantity : toNumber(d.completed_qty);
-  db.prepare(`INSERT INTO work_orders
-    (id, org_id, order_no, plan_id, product_id, product_name, quantity, completed_qty, workshop, assignee_id, priority, status, start_date, due_date, completed_at, notes, created_by)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
-    id, orgId, orderNo, d.plan_id || null, product.id, product.name, quantity, completedQty,
-    d.workshop || null, d.assignee_id || null, d.priority || 'normal', status,
-    d.start_date || today(), d.due_date || null, status === 'completed' ? new Date().toISOString().slice(0, 19).replace('T', ' ') : null,
-    d.notes || null, req.user.id
-  );
+  const tx = db.transaction(() => {
+    db.prepare(`INSERT INTO work_orders
+      (id, org_id, order_no, plan_id, product_id, product_name, quantity, completed_qty, workshop, assignee_id, priority, status, start_date, due_date, completed_at, notes, created_by)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+      id, orgId, orderNo, d.plan_id || null, product.id, product.name, quantity, completedQty,
+      d.workshop || null, d.assignee_id || null, d.priority || 'normal', status,
+      d.start_date || today(), d.due_date || null, status === 'completed' ? new Date().toISOString().slice(0, 19).replace('T', ' ') : null,
+      d.notes || null, req.user.id
+    );
+    const created = db.prepare('SELECT * FROM work_orders WHERE id = ?').get(id);
+    syncWorkOrderInventory(db, created, req.user.id);
+  });
+  tx();
   syncPlanProgress(db, d.plan_id);
   return { id, order_no: orderNo, message: '生产工单创建成功' };
 }));
@@ -210,24 +250,29 @@ router.put('/work-orders/:id', auditLog('production', 'update_work_order'), wrap
   const completedAt = status === 'completed'
     ? (existing.completed_at || new Date().toISOString().slice(0, 19).replace('T', ' '))
     : null;
-  db.prepare(`UPDATE work_orders SET
-    plan_id = ?, product_id = ?, product_name = ?, quantity = ?, completed_qty = ?, workshop = ?,
-    assignee_id = ?, priority = ?, status = ?, start_date = ?, due_date = ?, completed_at = ?,
-    notes = ?, updated_at = datetime('now') WHERE id = ?`).run(
-    d.plan_id !== undefined ? (d.plan_id || null) : existing.plan_id,
-    d.product_id !== undefined ? d.product_id : existing.product_id,
-    d.product_name !== undefined ? d.product_name : existing.product_name,
-    quantity, completedQty,
-    d.workshop !== undefined ? d.workshop : existing.workshop,
-    d.assignee_id !== undefined ? (d.assignee_id || null) : existing.assignee_id,
-    d.priority !== undefined ? d.priority : existing.priority,
-    status,
-    d.start_date !== undefined ? d.start_date : existing.start_date,
-    d.due_date !== undefined ? d.due_date : existing.due_date,
-    completedAt,
-    d.notes !== undefined ? d.notes : existing.notes,
-    existing.id
-  );
+  const tx = db.transaction(() => {
+    db.prepare(`UPDATE work_orders SET
+      plan_id = ?, product_id = ?, product_name = ?, quantity = ?, completed_qty = ?, workshop = ?,
+      assignee_id = ?, priority = ?, status = ?, start_date = ?, due_date = ?, completed_at = ?,
+      notes = ?, updated_at = datetime('now') WHERE id = ?`).run(
+      d.plan_id !== undefined ? (d.plan_id || null) : existing.plan_id,
+      d.product_id !== undefined ? d.product_id : existing.product_id,
+      d.product_name !== undefined ? d.product_name : existing.product_name,
+      quantity, completedQty,
+      d.workshop !== undefined ? d.workshop : existing.workshop,
+      d.assignee_id !== undefined ? (d.assignee_id || null) : existing.assignee_id,
+      d.priority !== undefined ? d.priority : existing.priority,
+      status,
+      d.start_date !== undefined ? d.start_date : existing.start_date,
+      d.due_date !== undefined ? d.due_date : existing.due_date,
+      completedAt,
+      d.notes !== undefined ? d.notes : existing.notes,
+      existing.id
+    );
+    const updated = db.prepare('SELECT * FROM work_orders WHERE id = ?').get(existing.id);
+    syncWorkOrderInventory(db, updated, req.user.id);
+  });
+  tx();
   syncPlanProgress(db, existing.plan_id);
   if (d.plan_id !== undefined && d.plan_id !== existing.plan_id) syncPlanProgress(db, d.plan_id);
   return { id: existing.id, message: '生产工单更新成功' };
@@ -238,8 +283,12 @@ router.delete('/work-orders/:id', auditLog('production', 'delete_work_order'), w
   const orgId = currentOrgId(req);
   const existing = db.prepare('SELECT * FROM work_orders WHERE id = ? AND org_id = ?').get(req.params.id, orgId);
   if (!existing) throw badRequest('生产工单不存在', 404);
-  db.prepare('DELETE FROM quality_inspections WHERE work_order_id = ?').run(existing.id);
-  db.prepare('DELETE FROM work_orders WHERE id = ?').run(existing.id);
+  const tx = db.transaction(() => {
+    syncWorkOrderInventory(db, { ...existing, status: 'cancelled' }, req.user.id);
+    db.prepare('DELETE FROM quality_inspections WHERE work_order_id = ?').run(existing.id);
+    db.prepare('DELETE FROM work_orders WHERE id = ?').run(existing.id);
+  });
+  tx();
   syncPlanProgress(db, existing.plan_id);
   return { message: '生产工单删除成功' };
 }));

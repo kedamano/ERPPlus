@@ -8,6 +8,7 @@ import {
 import InsightsPanel from '../components/InsightsPanel'
 import { CopilotContext } from '../context/CopilotContext'
 import { AuthContext } from '../App'
+import { hasPermission } from '../utils/permissions'
 import './Dashboard.css'
 
 const COLORS = ['#4f46e5', '#6366f1', '#0ea5e9', '#f59e0b', '#ef4444', '#8b5cf6']
@@ -65,6 +66,12 @@ function DashboardSkeleton() {
 export default function Dashboard() {
   const { user } = useContext(AuthContext)
   const { ask } = useContext(CopilotContext)
+  const can = (perm) => hasPermission(user?.permissions, perm)
+  const canFinance = can('finance')
+  const canHr = can('hr')
+  const canCrm = can('crm')
+  const canProjects = can('projects')
+  const canInventory = can('inventory')
   const [data, setData] = useState(null)
   const [insights, setInsights] = useState(null)
   const [insightsLoading, setInsightsLoading] = useState(true)
@@ -132,70 +139,90 @@ export default function Dashboard() {
 
       {/* 快捷入口 */}
       <div className="quick-actions">
-        <Link to="/sales" className="quick-action"><i className="fa-solid fa-file-invoice-dollar" /> 销售订单</Link>
-        <Link to="/inventory?tab=orders" className="quick-action"><i className="fa-solid fa-cart-flatbed" /> 采购订单</Link>
-        <Link to="/crm?tab=customers" className="quick-action"><i className="fa-solid fa-user-plus" /> 客户档案</Link>
-        <Link to="/finance?tab=sales" className="quick-action"><i className="fa-solid fa-coins" /> 应收账款</Link>
-        <Link to="/projects" className="quick-action"><i className="fa-solid fa-diagram-project" /> 项目看板</Link>
-        <Link to="/finance?tab=sales" className="quick-action"><i className="fa-solid fa-file-circle-check" /> AI 单据识别</Link>
+        {canCrm && <Link to="/sales" className="quick-action"><i className="fa-solid fa-file-invoice-dollar" /> 销售订单</Link>}
+        {canInventory && <Link to="/inventory?tab=orders" className="quick-action"><i className="fa-solid fa-cart-flatbed" /> 采购订单</Link>}
+        {canCrm && <Link to="/crm?tab=customers" className="quick-action"><i className="fa-solid fa-user-plus" /> 客户档案</Link>}
+        {canFinance && <Link to="/finance?tab=sales" className="quick-action"><i className="fa-solid fa-coins" /> 应收账款</Link>}
+        {canProjects && <Link to="/projects" className="quick-action"><i className="fa-solid fa-diagram-project" /> 项目看板</Link>}
+        {canFinance && <Link to="/finance?tab=sales" className="quick-action"><i className="fa-solid fa-file-circle-check" /> AI 单据识别</Link>}
         <Link to="/ai" className="quick-action"><i className="fa-solid fa-robot" /> AI 助手</Link>
       </div>
 
       {/* KPI */}
       <div className="stats-grid">
-        <KpiCard
-          icon="fa-solid fa-building-columns" label="银行余额" value={kpis.bankBalance} color="#4f46e5" prefix="¥"
-          to="/finance?tab=dashboard"
-          sub={fin?.runwayMonths != null ? `现金可支撑 ${fin.runwayMonths.toFixed(1)} 个月` : undefined}
-          subTone={fin?.runwayMonths != null && fin.runwayMonths < 6 ? 'warn' : 'good'}
-        />
-        <KpiCard
-          icon="fa-solid fa-users" label="在职员工" value={kpis.totalEmployees} color="#0ea5e9"
-          to="/hr"
-          sub={hr ? `本月新入职 ${hr.newHires ?? 0} 人` : undefined}
-        />
-        <KpiCard
-          icon="fa-solid fa-handshake" label="活跃客户" value={kpis.totalCustomers} color="#0891b2"
-          to="/crm?tab=customers"
-          sub={crm ? `线索转化率 ${crm.conversionRate ?? 0}%` : undefined}
-        />
-        <KpiCard
-          icon="fa-solid fa-diagram-project" label="进行中项目" value={kpis.activeProjects} color="#7c3aed"
-          to="/projects"
-          sub={proj ? ((proj.atRiskCount ?? 0) > 0 ? `${proj.atRiskCount} 个存在风险` : '全部按计划推进') : undefined}
-          subTone={proj?.atRiskCount > 0 ? 'warn' : 'good'}
-        />
-        <KpiCard
-          icon="fa-solid fa-boxes-stacked" label="采购订单" value={kpis.totalOrders} color="#f59e0b"
-          to="/inventory?tab=orders"
-          sub={`${kpis.pendingOrders ?? 0} 个待处理`}
-        />
-        <KpiCard
-          icon="fa-solid fa-triangle-exclamation" label="库存预警" value={kpis.lowStockItems} color="#ef4444"
-          to="/inventory?tab=products"
-          sub={inv ? `${inv.outOfStock ?? 0} 个断货 · ${inv.lowStock ?? 0} 个低库存` : undefined}
-          subTone={inv?.outOfStock > 0 ? 'danger' : inv?.lowStock > 0 ? 'warn' : 'good'}
-        />
-        <KpiCard
-          icon="fa-solid fa-clipboard-list" label="待处理订单" value={kpis.pendingOrders} color="#0891b2"
-          to="/inventory?tab=orders"
-          sub="草稿 / 待审批采购单"
-        />
-        <KpiCard
-          icon="fa-solid fa-credit-card" label="应收账款" value={kpis.receivables} color="#4f46e5" prefix="¥"
-          to="/finance?tab=sales"
-          sub={fin ? (fin.overdueReceivables > 0 ? `其中逾期 ¥${fmt(fin.overdueReceivables)}` : '无逾期应收') : undefined}
-          subTone={fin?.overdueReceivables > 0 ? 'danger' : 'good'}
-        />
+        {canFinance && (
+          <KpiCard
+            icon="fa-solid fa-building-columns" label="银行余额" value={kpis.bankBalance} color="#4f46e5" prefix="¥"
+            to="/finance?tab=dashboard"
+            sub={fin?.runwayMonths != null ? `现金可支撑 ${fin.runwayMonths.toFixed(1)} 个月` : undefined}
+            subTone={fin?.runwayMonths != null && fin.runwayMonths < 6 ? 'warn' : 'good'}
+          />
+        )}
+        {canHr && (
+          <KpiCard
+            icon="fa-solid fa-users" label="在职员工" value={kpis.totalEmployees} color="#0ea5e9"
+            to="/hr"
+            sub={hr ? `本月新入职 ${hr.newHires ?? 0} 人` : undefined}
+          />
+        )}
+        {canCrm && (
+          <KpiCard
+            icon="fa-solid fa-handshake" label="活跃客户" value={kpis.totalCustomers} color="#0891b2"
+            to="/crm?tab=customers"
+            sub={crm ? `线索转化率 ${crm.conversionRate ?? 0}%` : undefined}
+          />
+        )}
+        {canProjects && (
+          <KpiCard
+            icon="fa-solid fa-diagram-project" label="进行中项目" value={kpis.activeProjects} color="#7c3aed"
+            to="/projects"
+            sub={proj ? ((proj.atRiskCount ?? 0) > 0 ? `${proj.atRiskCount} 个存在风险` : '全部按计划推进') : undefined}
+            subTone={proj?.atRiskCount > 0 ? 'warn' : 'good'}
+          />
+        )}
+        {canInventory && (
+          <KpiCard
+            icon="fa-solid fa-boxes-stacked" label="采购订单" value={kpis.totalOrders} color="#f59e0b"
+            to="/inventory?tab=orders"
+            sub={`${kpis.pendingOrders ?? 0} 个待处理`}
+          />
+        )}
+        {canInventory && (
+          <KpiCard
+            icon="fa-solid fa-triangle-exclamation" label="库存预警" value={kpis.lowStockItems} color="#ef4444"
+            to="/inventory?tab=products"
+            sub={inv ? `${inv.outOfStock ?? 0} 个断货 · ${inv.lowStock ?? 0} 个低库存` : undefined}
+            subTone={inv?.outOfStock > 0 ? 'danger' : inv?.lowStock > 0 ? 'warn' : 'good'}
+          />
+        )}
+        {canInventory && (
+          <KpiCard
+            icon="fa-solid fa-clipboard-list" label="待处理订单" value={kpis.pendingOrders} color="#0891b2"
+            to="/inventory?tab=orders"
+            sub="草稿 / 待审批采购单"
+          />
+        )}
+        {canFinance && (
+          <KpiCard
+            icon="fa-solid fa-credit-card" label="应收账款" value={kpis.receivables} color="#4f46e5" prefix="¥"
+            to="/finance?tab=sales"
+            sub={fin ? (fin.overdueReceivables > 0 ? `其中逾期 ¥${fmt(fin.overdueReceivables)}` : '无逾期应收') : undefined}
+            subTone={fin?.overdueReceivables > 0 ? 'danger' : 'good'}
+          />
+        )}
       </div>
 
       {/* AI 经营洞察 */}
-      <div className="dashboard-section">
-        <InsightsPanel data={insights} loading={insightsLoading} compact onAskAI={ask} />
-      </div>
+      {(canFinance || canHr || canCrm || canProjects || canInventory) && (
+        <div className="dashboard-section">
+          <InsightsPanel data={insights} loading={insightsLoading} compact onAskAI={ask} />
+        </div>
+      )}
 
       {/* 图表行1 */}
+      {(canFinance || canHr) && (
       <div className="grid-2" style={{ marginBottom: 20 }}>
+        {canFinance && (
         <div className="card">
           <div className="card-header">
             <h3><i className="fa-solid fa-chart-line header-icon-inline" />收支趋势（近6个月）</h3>
@@ -228,7 +255,9 @@ export default function Dashboard() {
             </div>
           </div>
         </div>
+        )}
 
+        {canHr && (
         <div className="card">
           <div className="card-header">
             <h3><i className="fa-solid fa-building-user header-icon-inline" />部门人员分布</h3>
@@ -253,10 +282,14 @@ export default function Dashboard() {
             </div>
           </div>
         </div>
+        )}
       </div>
+      )}
 
       {/* 图表行2 */}
+      {(canCrm || canInventory) && (
       <div className="grid-2" style={{ marginBottom: 20 }}>
+        {canCrm && (
         <div className="card">
           <div className="card-header">
             <h3><i className="fa-solid fa-filter header-icon-inline" />销售漏斗</h3>
@@ -284,7 +317,9 @@ export default function Dashboard() {
             })()}
           </div>
         </div>
+        )}
 
+        {canInventory && (
         <div className="card">
           <div className="card-header">
             <h3><i className="fa-solid fa-triangle-exclamation header-icon-danger" />库存预警</h3>
@@ -319,10 +354,13 @@ export default function Dashboard() {
             </div>
           </div>
         </div>
+        )}
       </div>
+      )}
 
       {/* 项目进度 & 任务 */}
       <div className="grid-2" style={{ marginBottom: 20 }}>
+        {canProjects && (
         <div className="card">
           <div className="card-header">
             <h3><i className="fa-solid fa-diagram-project header-icon-inline" />项目进度</h3>
@@ -359,6 +397,7 @@ export default function Dashboard() {
             </div>
           </div>
         </div>
+        )}
 
         <div className="card">
           <div className="card-header">
@@ -392,6 +431,7 @@ export default function Dashboard() {
       </div>
 
       {/* 近期任务 */}
+      {canProjects && (
       <div className="card">
         <div className="card-header">
           <h3><i className="fa-solid fa-list-check header-icon-inline" />近期任务</h3>
@@ -424,6 +464,7 @@ export default function Dashboard() {
           </div>
         </div>
       </div>
+      )}
     </div>
   )
 }

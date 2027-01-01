@@ -39,7 +39,7 @@ export default function WorkbenchModule({ onNavigate }) {
       <Section title="HR 智能助手 · 待办事项" subtitle="点击待办直达对应核心人力模块">
         <div className="chr-todo-grid">
           {todos.map(todo => (
-            <button key={todo.key} type="button" className="chr-todo-card" onClick={() => onNavigate?.(todo.route?.split('module=')[1] || 'workbench')}>
+            <button key={todo.key} type="button" className="chr-todo-card" onClick={() => onNavigate?.(todo.route?.includes('module=') ? todo.route.split('module=')[1] : (todo.route?.split('/').filter(Boolean).pop() || 'workbench'))}>
               <span className="chr-todo-icon"><i className={todo.icon || 'fa-solid fa-circle-check'} aria-hidden="true" /></span>
               <span className="chr-todo-main">
                 <span className="chr-todo-label">{todo.label}</span>

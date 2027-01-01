@@ -3,6 +3,9 @@ const { getDb } = require('../../database/db');
 const { authenticate, requirePermission } = require('../../middleware/auth');
 const { orgContext } = require('../../middleware/org');
 const { currentOrgId } = require('../../utils/org');
+const { scopeFilter } = require('../../utils/scope');
+const { hasModuleAccess } = require('../insights/actions.service');
+const { canViewField } = require('../../../../services/shared/src/middleware/authz');
 
 const router = express.Router();
 router.use(authenticate, requirePermission('dashboard'), orgContext);
@@ -22,48 +25,68 @@ for (const evt of ['finance.invoice.created', 'finance.invoice.paid', 'inventory
 router.get('/overview', (req, res) => {
   try {
     const orgId = currentOrgId(req);
-    const cacheKey = `${OVERVIEW_CACHE_PREFIX}:${orgId}`;
+    const can = (m) => hasModuleAccess(req.authz, m);
+    const cacheKey = `${OVERVIEW_CACHE_PREFIX}:${orgId}:${req.user.id}:${req.authz?.dataScope || 'self'}:${(req.authz?.permissions || []).slice().sort().join(',')}`;
     const cached = cache.get(cacheKey);
     if (cached !== undefined) return res.json(cached);
     const db = getDb();
-    // 人力资源 KPI（员工为集团共享档案）
-    const totalEmployees = db.prepare("SELECT COUNT(*) as cnt FROM employees WHERE status='active'").get().cnt;
-    const newEmployeesMonth = db.prepare("SELECT COUNT(*) as cnt FROM employees WHERE status='active' AND hire_date >= date('now', '-30 days')").get().cnt;
-    const avgSalary = db.prepare("SELECT AVG(salary) as val FROM employees WHERE status='active'").get().val || 0;
-    const openJobs = db.prepare("SELECT COUNT(*) as cnt FROM job_postings WHERE status='open'").get().cnt;
-    const totalCandidates = db.prepare("SELECT COUNT(*) as cnt FROM candidates").get().cnt;
 
-    // CRM KPI
-    const totalCustomers = db.prepare("SELECT COUNT(*) as cnt FROM customers WHERE status='active' AND org_id = ?").get(orgId).cnt;
-    const wonDealAmount = db.prepare("SELECT SUM(amount) as total FROM sales_leads WHERE stage='won' AND org_id = ?").get(orgId).total || 0;
-    const openLeads = db.prepare("SELECT COUNT(*) as cnt FROM sales_leads WHERE stage NOT IN ('won','lost') AND org_id = ?").get(orgId).cnt;
-    const openTickets = db.prepare("SELECT COUNT(*) as cnt FROM service_requests WHERE status IN ('open','in_progress') AND org_id = ?").get(orgId).cnt;
+    const hrScope = scopeFilter(req, { deptColumn: 'e.department_id' });
+    const customerScope = scopeFilter(req, { ownerColumns: 'c.owner_id', orgColumn: 'c.org_id' });
+    const leadScope = scopeFilter(req, { ownerColumns: 'l.owner_id', orgColumn: 'l.org_id' });
+    const ticketScope = scopeFilter(req, { ownerColumns: ['s.assignee_id', 's.created_by'], orgColumn: 's.org_id' });
+    const orderScope = scopeFilter(req, { ownerColumns: 'po.created_by', orgColumn: 'po.org_id' });
+    const invoiceScope = scopeFilter(req, { ownerColumns: 'i.created_by', orgColumn: 'i.org_id' });
+    const projectScope = scopeFilter(req, { ownerColumns: 'p.manager_id', orgColumn: 'p.org_id' });
 
-    // 供应链 KPI
-    const totalProducts = db.prepare("SELECT COUNT(*) as cnt FROM products WHERE status='active' AND org_id = ?").get(orgId).cnt;
-    const lowStock = db.prepare("SELECT COUNT(*) as cnt FROM products WHERE stock_qty <= min_stock AND status='active' AND org_id = ?").get(orgId).cnt;
-    const inventoryValue = db.prepare("SELECT SUM(stock_qty * cost_price) as val FROM products WHERE status='active' AND org_id = ?").get(orgId).val || 0;
-    const pendingOrders = db.prepare("SELECT COUNT(*) as cnt FROM purchase_orders WHERE status IN ('draft','pending','approved') AND org_id = ?").get(orgId).cnt;
+    let hr = null;
+    if (can('hr')) {
+      const empWhere = `FROM employees e WHERE e.status='active' AND e.org_id = ?${hrScope.sql}`;
+      const totalEmployees = db.prepare(`SELECT COUNT(*) as cnt ${empWhere}`).get(orgId, ...hrScope.params).cnt;
+      const newEmployeesMonth = db.prepare(`SELECT COUNT(*) as cnt ${empWhere} AND e.hire_date >= date('now', '-30 days')`).get(orgId, ...hrScope.params).cnt;
+      const avgSalary = db.prepare(`SELECT AVG(e.salary) as val ${empWhere}`).get(orgId, ...hrScope.params).val || 0;
+      const openJobs = db.prepare("SELECT COUNT(*) as cnt FROM job_postings WHERE status='open'").get().cnt;
+      const totalCandidates = db.prepare("SELECT COUNT(*) as cnt FROM candidates").get().cnt;
+      hr = { totalEmployees, newEmployeesMonth, avgSalary: Math.round(avgSalary), openJobs, totalCandidates };
+    }
 
-    // 财务 KPI（金额按本位币 base_total 汇总）
-    const bankBalance = db.prepare("SELECT balance FROM accounts WHERE code='1002'").get()?.balance || 0;
-    const receivables = db.prepare("SELECT SUM(COALESCE(NULLIF(base_total,0), total) - paid_amount * COALESCE(exchange_rate,1)) as amt FROM invoices WHERE type='sales' AND status!='paid' AND org_id = ?").get(orgId)?.amt || 0;
-    const payables = db.prepare("SELECT SUM(COALESCE(NULLIF(base_total,0), total) - paid_amount * COALESCE(exchange_rate,1)) as amt FROM invoices WHERE type='purchase' AND status!='paid' AND org_id = ?").get(orgId)?.amt || 0;
-    const monthRevenue = db.prepare("SELECT SUM(amount * COALESCE(exchange_rate,1)) as total FROM invoices WHERE type='sales' AND org_id = ? AND created_at >= date('now', '-30 days')").get(orgId).total || 0;
+    let crm = null;
+    if (can('crm')) {
+      const totalCustomers = db.prepare(`SELECT COUNT(*) as cnt FROM customers c WHERE c.status='active'${customerScope.sql}`).get(...customerScope.params).cnt;
+      const wonDealAmount = db.prepare(`SELECT SUM(l.amount) as total FROM sales_leads l WHERE l.stage='won'${leadScope.sql}`).get(...leadScope.params).total || 0;
+      const openLeads = db.prepare(`SELECT COUNT(*) as cnt FROM sales_leads l WHERE l.stage NOT IN ('won','lost')${leadScope.sql}`).get(...leadScope.params).cnt;
+      const openTickets = db.prepare(`SELECT COUNT(*) as cnt FROM service_requests s WHERE s.status IN ('open','in_progress')${ticketScope.sql}`).get(...ticketScope.params).cnt;
+      crm = { totalCustomers, wonDealAmount, openLeads, openTickets };
+    }
 
-    // 项目 KPI
-    const activeProjects = db.prepare("SELECT COUNT(*) as cnt FROM projects WHERE status='in_progress' AND org_id = ?").get(orgId).cnt;
-    const overdueTasks = db.prepare("SELECT COUNT(*) as cnt FROM tasks t JOIN projects p ON p.id = t.project_id WHERE t.status != 'done' AND t.due_date < date('now') AND p.org_id = ?").get(orgId).cnt;
-    const totalTasks = db.prepare("SELECT COUNT(*) as cnt FROM tasks t JOIN projects p ON p.id = t.project_id WHERE p.org_id = ?").get(orgId).cnt;
-    const doneTasks = db.prepare("SELECT COUNT(*) as cnt FROM tasks t JOIN projects p ON p.id = t.project_id WHERE t.status='done' AND p.org_id = ?").get(orgId).cnt;
+    let inventory = null;
+    if (can('inventory')) {
+      const totalProducts = db.prepare("SELECT COUNT(*) as cnt FROM products WHERE status='active' AND org_id = ?").get(orgId).cnt;
+      const lowStock = db.prepare("SELECT COUNT(*) as cnt FROM products WHERE stock_qty <= min_stock AND status='active' AND org_id = ?").get(orgId).cnt;
+      const inventoryValue = db.prepare("SELECT SUM(stock_qty * cost_price) as val FROM products WHERE status='active' AND org_id = ?").get(orgId).val || 0;
+      const pendingOrders = db.prepare(`SELECT COUNT(*) as cnt FROM purchase_orders po WHERE po.status IN ('draft','pending','approved')${orderScope.sql}`).get(...orderScope.params).cnt;
+      inventory = { totalProducts, lowStock, inventoryValue: Math.round(inventoryValue), pendingOrders };
+    }
 
-    const payload = {
-      hr: { totalEmployees, newEmployeesMonth, avgSalary: Math.round(avgSalary), openJobs, totalCandidates },
-      crm: { totalCustomers, wonDealAmount, openLeads, openTickets },
-      inventory: { totalProducts, lowStock, inventoryValue: Math.round(inventoryValue), pendingOrders },
-      finance: { bankBalance, receivables, payables, monthRevenue },
-      projects: { activeProjects, overdueTasks, totalTasks, doneTasks, completionRate: totalTasks ? Math.round(doneTasks / totalTasks * 100) : 0 },
-    };
+    let finance = null;
+    if (can('finance')) {
+      const bankBalance = db.prepare("SELECT balance FROM accounts WHERE code='1002'").get()?.balance || 0;
+      const receivables = db.prepare(`SELECT SUM(COALESCE(NULLIF(i.base_total,0), i.total) - i.paid_amount * COALESCE(i.exchange_rate,1)) as amt FROM invoices i WHERE i.type='sales' AND i.status!='paid'${invoiceScope.sql}`).get(...invoiceScope.params)?.amt || 0;
+      const payables = db.prepare(`SELECT SUM(COALESCE(NULLIF(i.base_total,0), i.total) - i.paid_amount * COALESCE(i.exchange_rate,1)) as amt FROM invoices i WHERE i.type='purchase' AND i.status!='paid'${invoiceScope.sql}`).get(...invoiceScope.params)?.amt || 0;
+      const monthRevenue = db.prepare(`SELECT SUM(i.amount * COALESCE(i.exchange_rate,1)) as total FROM invoices i WHERE i.type='sales' AND i.created_at >= date('now', '-30 days')${invoiceScope.sql}`).get(...invoiceScope.params).total || 0;
+      finance = { bankBalance, receivables, payables, monthRevenue };
+    }
+
+    let projects = null;
+    if (can('projects')) {
+      const activeProjects = db.prepare(`SELECT COUNT(*) as cnt FROM projects p WHERE p.status='in_progress'${projectScope.sql}`).get(...projectScope.params).cnt;
+      const overdueTasks = db.prepare(`SELECT COUNT(*) as cnt FROM tasks t JOIN projects p ON p.id = t.project_id WHERE t.status != 'done' AND t.due_date < date('now')${projectScope.sql}`).get(...projectScope.params).cnt;
+      const totalTasks = db.prepare(`SELECT COUNT(*) as cnt FROM tasks t JOIN projects p ON p.id = t.project_id WHERE 1=1${projectScope.sql}`).get(...projectScope.params).cnt;
+      const doneTasks = db.prepare(`SELECT COUNT(*) as cnt FROM tasks t JOIN projects p ON p.id = t.project_id WHERE t.status='done'${projectScope.sql}`).get(...projectScope.params).cnt;
+      projects = { activeProjects, overdueTasks, totalTasks, doneTasks, completionRate: totalTasks ? Math.round(doneTasks / totalTasks * 100) : 0 };
+    }
+
+    const payload = { hr, crm, inventory, finance, projects };
     cache.set(cacheKey, payload, 15000);
     res.json(payload);
   } catch (e) {
@@ -77,24 +100,28 @@ router.get('/multi-dimension', (req, res) => {
   try {
     const db = getDb();
     const orgId = currentOrgId(req);
+    const can = (m) => hasModuleAccess(req.authz, m);
+    const customerScope = scopeFilter(req, { ownerColumns: 'c.owner_id', orgColumn: 'c.org_id' });
+    const leadScope = scopeFilter(req, { ownerColumns: 'l.owner_id', orgColumn: 'l.org_id' });
+    const hrScope = scopeFilter(req, { deptColumn: 'e.department_id' });
+    const projectScope = scopeFilter(req, { ownerColumns: 'p.manager_id', orgColumn: 'p.org_id' });
+    const orderScope = scopeFilter(req, { ownerColumns: 'po.created_by', orgColumn: 'po.org_id' });
+    const invoiceScope = scopeFilter(req, { ownerColumns: 'i.created_by', orgColumn: 'i.org_id' });
 
-    // 按客户行业分布
-    const byIndustry = db.prepare(`
-      SELECT COALESCE(NULLIF(industry, ''), '其他') as name, COUNT(*) as count, SUM(annual_value) as totalValue
-      FROM customers WHERE status='active' AND org_id = ?
-      GROUP BY CASE WHEN industry IS NULL OR industry='' THEN '其他' ELSE industry END
+    const byIndustry = can('crm') ? db.prepare(`
+      SELECT COALESCE(NULLIF(c.industry, ''), '其他') as name, COUNT(*) as count, SUM(c.annual_value) as totalValue
+      FROM customers c WHERE c.status='active'${customerScope.sql}
+      GROUP BY CASE WHEN c.industry IS NULL OR c.industry='' THEN '其他' ELSE c.industry END
       ORDER BY count DESC LIMIT 10
-    `).all(orgId);
+    `).all(...customerScope.params) : null;
 
-    // 按客户地区分布
-    const byRegion = db.prepare(`
-      SELECT COALESCE(province, '未知') as name, COUNT(*) as count
-      FROM customers WHERE status='active' AND org_id = ?
-      GROUP BY province ORDER BY count DESC LIMIT 10
-    `).all(orgId);
+    const byRegion = can('crm') ? db.prepare(`
+      SELECT COALESCE(c.province, '未知') as name, COUNT(*) as count
+      FROM customers c WHERE c.status='active'${customerScope.sql}
+      GROUP BY c.province ORDER BY count DESC LIMIT 10
+    `).all(...customerScope.params) : null;
 
-    // 按产品分类的库存和销量
-    const byProductCategory = db.prepare(`
+    const byProductCategory = can('inventory') ? db.prepare(`
       SELECT category as name,
              COUNT(*) as count,
              SUM(stock_qty) as totalStock,
@@ -102,60 +129,54 @@ router.get('/multi-dimension', (req, res) => {
              SUM(stock_qty * sale_price) as totalSaleValue
       FROM products WHERE status='active' AND org_id = ?
       GROUP BY category ORDER BY totalCost DESC LIMIT 10
-    `).all(orgId);
+    `).all(orgId) : null;
 
-    // 按供应商信用评级分布
-    const bySupplierRating = db.prepare(`
+    const bySupplierRating = can('inventory') ? db.prepare(`
       SELECT credit_rating as name, COUNT(*) as count
       FROM suppliers WHERE status='active' AND org_id = ?
       GROUP BY credit_rating
-    `).all(orgId);
+    `).all(orgId) : null;
 
-    // 按部门人数和薪资分布
-    const byDepartment = db.prepare(`
+    const byDepartment = can('hr') ? db.prepare(`
       SELECT d.name, COUNT(e.id) as count,
              AVG(e.salary) as avgSalary,
              SUM(e.salary) as totalSalary
       FROM departments d
-      LEFT JOIN employees e ON d.id = e.department_id AND e.status='active'
+      LEFT JOIN employees e ON d.id = e.department_id AND e.status='active' AND e.org_id = ?
+      WHERE 1=1${hrScope.sql}
       GROUP BY d.id ORDER BY count DESC
-    `).all();
+    `).all(orgId, ...hrScope.params) : null;
 
-    // 按项目状态分布
-    const byProjectStatus = db.prepare(`
-      SELECT status as name, COUNT(*) as count, SUM(budget) as totalBudget, SUM(actual_cost) as totalCost
-      FROM projects WHERE org_id = ? GROUP BY status
-    `).all(orgId);
+    const byProjectStatus = can('projects') ? db.prepare(`
+      SELECT p.status as name, COUNT(*) as count, SUM(p.budget) as totalBudget, SUM(p.actual_cost) as totalCost
+      FROM projects p WHERE 1=1${projectScope.sql} GROUP BY p.status
+    `).all(...projectScope.params) : null;
 
-    // 按任务优先级分布
-    const byTaskPriority = db.prepare(`
+    const byTaskPriority = can('projects') ? db.prepare(`
       SELECT t.priority as name, COUNT(*) as count,
              SUM(CASE WHEN t.status='done' THEN 1 ELSE 0 END) as done
       FROM tasks t JOIN projects p ON p.id = t.project_id
-      WHERE p.org_id = ? GROUP BY t.priority
-    `).all(orgId);
+      WHERE 1=1${projectScope.sql} GROUP BY t.priority
+    `).all(...projectScope.params) : null;
 
-    // 采购订单按状态
-    const byOrderStatus = db.prepare(`
-      SELECT status as name, COUNT(*) as count, SUM(COALESCE(NULLIF(base_total,0), total_amount)) as totalAmount
-      FROM purchase_orders WHERE org_id = ? GROUP BY status
-    `).all(orgId);
+    const byOrderStatus = can('inventory') ? db.prepare(`
+      SELECT po.status as name, COUNT(*) as count, SUM(COALESCE(NULLIF(po.base_total,0), po.total_amount)) as totalAmount
+      FROM purchase_orders po WHERE 1=1${orderScope.sql} GROUP BY po.status
+    `).all(...orderScope.params) : null;
 
-    // 发票按状态
-    const byInvoiceStatus = db.prepare(`
-      SELECT status as name, COUNT(*) as count, SUM(COALESCE(NULLIF(base_total,0), total)) as totalAmount
-      FROM invoices WHERE org_id = ? GROUP BY status
-    `).all(orgId);
+    const byInvoiceStatus = can('finance') ? db.prepare(`
+      SELECT i.status as name, COUNT(*) as count, SUM(COALESCE(NULLIF(i.base_total,0), i.total)) as totalAmount
+      FROM invoices i WHERE 1=1${invoiceScope.sql} GROUP BY i.status
+    `).all(...invoiceScope.params) : null;
 
-    // 按月份的销售趋势（近12个月）
-    const salesTrend = db.prepare(`
-      SELECT strftime('%Y-%m', created_at) as month,
-             SUM(CASE WHEN stage='won' THEN amount ELSE 0 END) as wonAmount,
-             COUNT(CASE WHEN stage='won' THEN 1 END) as wonCount,
+    const salesTrend = can('crm') ? db.prepare(`
+      SELECT strftime('%Y-%m', l.created_at) as month,
+             SUM(CASE WHEN l.stage='won' THEN l.amount ELSE 0 END) as wonAmount,
+             COUNT(CASE WHEN l.stage='won' THEN 1 END) as wonCount,
              COUNT(*) as totalCount
-      FROM sales_leads WHERE org_id = ? AND created_at >= date('now', '-12 months')
-      GROUP BY strftime('%Y-%m', created_at) ORDER BY month
-    `).all(orgId);
+      FROM sales_leads l WHERE l.created_at >= date('now', '-12 months')${leadScope.sql}
+      GROUP BY strftime('%Y-%m', l.created_at) ORDER BY month
+    `).all(...leadScope.params) : null;
 
     res.json({
       byIndustry, byRegion, byProductCategory, bySupplierRating,
@@ -173,69 +194,69 @@ router.get('/trend', (req, res) => {
   try {
     const db = getDb();
     const orgId = currentOrgId(req);
+    const can = (m) => hasModuleAccess(req.authz, m);
     const { period = '6m' } = req.query;
     const months = period === '12m' ? 12 : period === '3m' ? 3 : 6;
 
-    // 财务收支趋势（本位币）
-    const financeTrend = db.prepare(`
-      SELECT strftime('%Y-%m', created_at) as month,
-             SUM(CASE WHEN type='sales' THEN amount * COALESCE(exchange_rate,1) ELSE 0 END) as income,
-             SUM(CASE WHEN type='purchase' THEN amount * COALESCE(exchange_rate,1) ELSE 0 END) as expense
-      FROM invoices WHERE org_id = ? AND created_at >= date('now', '-${months} months')
-      GROUP BY strftime('%Y-%m', created_at) ORDER BY month
-    `).all(orgId);
+    const invoiceScope = scopeFilter(req, { ownerColumns: 'i.created_by', orgColumn: 'i.org_id' });
+    const customerScope = scopeFilter(req, { ownerColumns: 'c.owner_id', orgColumn: 'c.org_id' });
+    const leadScope = scopeFilter(req, { ownerColumns: 'l.owner_id', orgColumn: 'l.org_id' });
+    const ticketScope = scopeFilter(req, { ownerColumns: ['s.assignee_id', 's.created_by'], orgColumn: 's.org_id' });
+    const projectScope = scopeFilter(req, { ownerColumns: 'p.manager_id', orgColumn: 'p.org_id' });
 
-    // 应收应付趋势（本位币）
-    const arApTrend = db.prepare(`
-      SELECT strftime('%Y-%m', created_at) as month,
-             SUM(CASE WHEN type='sales' THEN COALESCE(NULLIF(base_total,0), total) ELSE 0 END) as arTotal,
-             SUM(CASE WHEN type='sales' THEN paid_amount * COALESCE(exchange_rate,1) ELSE 0 END) as arPaid,
-             SUM(CASE WHEN type='purchase' THEN COALESCE(NULLIF(base_total,0), total) ELSE 0 END) as apTotal,
-             SUM(CASE WHEN type='purchase' THEN paid_amount * COALESCE(exchange_rate,1) ELSE 0 END) as apPaid
-      FROM invoices WHERE org_id = ? AND created_at >= date('now', '-${months} months')
-      GROUP BY strftime('%Y-%m', created_at) ORDER BY month
-    `).all(orgId);
+    const financeTrend = can('finance') ? db.prepare(`
+      SELECT strftime('%Y-%m', i.created_at) as month,
+             SUM(CASE WHEN i.type='sales' THEN i.amount * COALESCE(i.exchange_rate,1) ELSE 0 END) as income,
+             SUM(CASE WHEN i.type='purchase' THEN i.amount * COALESCE(i.exchange_rate,1) ELSE 0 END) as expense
+      FROM invoices i WHERE i.created_at >= date('now', '-${months} months')${invoiceScope.sql}
+      GROUP BY strftime('%Y-%m', i.created_at) ORDER BY month
+    `).all(...invoiceScope.params) : null;
 
-    // 新增客户趋势
-    const customerTrend = db.prepare(`
-      SELECT strftime('%Y-%m', created_at) as month, COUNT(*) as count
-      FROM customers WHERE org_id = ? AND created_at >= date('now', '-${months} months')
-      GROUP BY strftime('%Y-%m', created_at) ORDER BY month
-    `).all(orgId);
+    const arApTrend = can('finance') ? db.prepare(`
+      SELECT strftime('%Y-%m', i.created_at) as month,
+             SUM(CASE WHEN i.type='sales' THEN COALESCE(NULLIF(i.base_total,0), i.total) ELSE 0 END) as arTotal,
+             SUM(CASE WHEN i.type='sales' THEN i.paid_amount * COALESCE(i.exchange_rate,1) ELSE 0 END) as arPaid,
+             SUM(CASE WHEN i.type='purchase' THEN COALESCE(NULLIF(i.base_total,0), i.total) ELSE 0 END) as apTotal,
+             SUM(CASE WHEN i.type='purchase' THEN i.paid_amount * COALESCE(i.exchange_rate,1) ELSE 0 END) as apPaid
+      FROM invoices i WHERE i.created_at >= date('now', '-${months} months')${invoiceScope.sql}
+      GROUP BY strftime('%Y-%m', i.created_at) ORDER BY month
+    `).all(...invoiceScope.params) : null;
 
-    // 新增线索趋势
-    const leadTrend = db.prepare(`
-      SELECT strftime('%Y-%m', created_at) as month, COUNT(*) as count, SUM(amount) as amount
-      FROM sales_leads WHERE org_id = ? AND created_at >= date('now', '-${months} months')
-      GROUP BY strftime('%Y-%m', created_at) ORDER BY month
-    `).all(orgId);
+    const customerTrend = can('crm') ? db.prepare(`
+      SELECT strftime('%Y-%m', c.created_at) as month, COUNT(*) as count
+      FROM customers c WHERE c.created_at >= date('now', '-${months} months')${customerScope.sql}
+      GROUP BY strftime('%Y-%m', c.created_at) ORDER BY month
+    `).all(...customerScope.params) : null;
 
-    // 入库出库趋势
-    const inventoryTrend = db.prepare(`
+    const leadTrend = can('crm') ? db.prepare(`
+      SELECT strftime('%Y-%m', l.created_at) as month, COUNT(*) as count, SUM(l.amount) as amount
+      FROM sales_leads l WHERE l.created_at >= date('now', '-${months} months')${leadScope.sql}
+      GROUP BY strftime('%Y-%m', l.created_at) ORDER BY month
+    `).all(...leadScope.params) : null;
+
+    const inventoryTrend = can('inventory') ? db.prepare(`
       SELECT strftime('%Y-%m', it.created_at) as month,
              SUM(CASE WHEN it.type='in' THEN it.quantity ELSE 0 END) as inbound,
              SUM(CASE WHEN it.type='out' THEN it.quantity ELSE 0 END) as outbound
       FROM inventory_transactions it JOIN products p ON p.id = it.product_id
       WHERE p.org_id = ? AND it.created_at >= date('now', '-${months} months')
       GROUP BY strftime('%Y-%m', it.created_at) ORDER BY month
-    `).all(orgId);
+    `).all(orgId) : null;
 
-    // 任务完成趋势
-    const taskTrend = db.prepare(`
+    const taskTrend = can('projects') ? db.prepare(`
       SELECT strftime('%Y-%m', t.completed_at) as month, COUNT(*) as count
       FROM tasks t JOIN projects p ON p.id = t.project_id
-      WHERE p.org_id = ? AND t.completed_at IS NOT NULL AND t.completed_at >= date('now', '-${months} months')
+      WHERE t.completed_at IS NOT NULL AND t.completed_at >= date('now', '-${months} months')${projectScope.sql}
       GROUP BY strftime('%Y-%m', t.completed_at) ORDER BY month
-    `).all(orgId);
+    `).all(...projectScope.params) : null;
 
-    // 工单趋势
-    const ticketTrend = db.prepare(`
-      SELECT strftime('%Y-%m', created_at) as month,
+    const ticketTrend = can('crm') ? db.prepare(`
+      SELECT strftime('%Y-%m', s.created_at) as month,
              COUNT(*) as total,
-             SUM(CASE WHEN status='resolved' OR status='closed' THEN 1 ELSE 0 END) as resolved
-      FROM service_requests WHERE org_id = ? AND created_at >= date('now', '-${months} months')
-      GROUP BY strftime('%Y-%m', created_at) ORDER BY month
-    `).all(orgId);
+             SUM(CASE WHEN s.status='resolved' OR s.status='closed' THEN 1 ELSE 0 END) as resolved
+      FROM service_requests s WHERE s.created_at >= date('now', '-${months} months')${ticketScope.sql}
+      GROUP BY strftime('%Y-%m', s.created_at) ORDER BY month
+    `).all(...ticketScope.params) : null;
 
     res.json({
       financeTrend, arApTrend, customerTrend, leadTrend,
@@ -252,11 +273,11 @@ router.get('/forecast', (req, res) => {
   try {
     const db = getDb();
     const orgId = currentOrgId(req);
+    const can = (m) => hasModuleAccess(req.authz, m);
 
-    // 简单线性回归预测下一期
     function linearForecast(data, key) {
+      if (!data || data.length < 2) return null;
       const vals = data.map(d => d[key] || 0);
-      if (vals.length < 2) return null;
       const n = vals.length;
       const xs = vals.map((_, i) => i);
       const sumX = xs.reduce((a, b) => a + b, 0);
@@ -268,75 +289,85 @@ router.get('/forecast', (req, res) => {
       return Math.round(slope * n + intercept);
     }
 
-    // 获取最近6个月收入数据（本位币）
-    const incomeData = db.prepare(`
-      SELECT strftime('%Y-%m', created_at) as month, SUM(amount * COALESCE(exchange_rate,1)) as total
-      FROM invoices WHERE type='sales' AND org_id = ? AND created_at >= date('now', '-6 months')
-      GROUP BY strftime('%Y-%m', created_at) ORDER BY month
-    `).all(orgId);
+    const invoiceScope = scopeFilter(req, { ownerColumns: 'i.created_by', orgColumn: 'i.org_id' });
+    const customerScope = scopeFilter(req, { ownerColumns: 'c.owner_id', orgColumn: 'c.org_id' });
+    const leadScope = scopeFilter(req, { ownerColumns: 'l.owner_id', orgColumn: 'l.org_id' });
 
-    const expenseData = db.prepare(`
-      SELECT strftime('%Y-%m', created_at) as month, SUM(amount * COALESCE(exchange_rate,1)) as total
-      FROM invoices WHERE type='purchase' AND org_id = ? AND created_at >= date('now', '-6 months')
-      GROUP BY strftime('%Y-%m', created_at) ORDER BY month
-    `).all(orgId);
+    let incomeData = null;
+    let expenseData = null;
+    let forecastIncome = null;
+    let forecastExpense = null;
+    let overdueInvoices = null;
+    if (can('finance')) {
+      incomeData = db.prepare(`
+        SELECT strftime('%Y-%m', i.created_at) as month, SUM(i.amount * COALESCE(i.exchange_rate,1)) as total
+        FROM invoices i WHERE i.type='sales' AND i.created_at >= date('now', '-6 months')${invoiceScope.sql}
+        GROUP BY strftime('%Y-%m', i.created_at) ORDER BY month
+      `).all(...invoiceScope.params);
+      expenseData = db.prepare(`
+        SELECT strftime('%Y-%m', i.created_at) as month, SUM(i.amount * COALESCE(i.exchange_rate,1)) as total
+        FROM invoices i WHERE i.type='purchase' AND i.created_at >= date('now', '-6 months')${invoiceScope.sql}
+        GROUP BY strftime('%Y-%m', i.created_at) ORDER BY month
+      `).all(...invoiceScope.params);
+      forecastIncome = linearForecast(incomeData, 'total');
+      forecastExpense = linearForecast(expenseData, 'total');
+      overdueInvoices = db.prepare(`
+        SELECT i.invoice_no, c.name as customer_name, i.total, i.paid_amount,
+               (COALESCE(NULLIF(i.base_total,0), i.total) - i.paid_amount * COALESCE(i.exchange_rate,1)) as remaining,
+               i.due_date,
+               JULIANDAY(date('now')) - JULIANDAY(i.due_date) as overdueDays
+        FROM invoices i
+        LEFT JOIN customers c ON i.customer_id = c.id
+        WHERE i.type='sales' AND i.status != 'paid' AND i.due_date < date('now')${invoiceScope.sql}
+        ORDER BY overdueDays DESC LIMIT 10
+      `).all(...invoiceScope.params);
+    }
 
-    const customerData = db.prepare(`
-      SELECT strftime('%Y-%m', created_at) as month, COUNT(*) as total
-      FROM customers WHERE org_id = ? AND created_at >= date('now', '-6 months')
-      GROUP BY strftime('%Y-%m', created_at) ORDER BY month
-    `).all(orgId);
+    let forecastCustomers = null;
+    let forecastLeadValue = null;
+    let winRate = null;
+    let pipelineValue = null;
+    if (can('crm')) {
+      const customerData = db.prepare(`
+        SELECT strftime('%Y-%m', c.created_at) as month, COUNT(*) as total
+        FROM customers c WHERE c.created_at >= date('now', '-6 months')${customerScope.sql}
+        GROUP BY strftime('%Y-%m', c.created_at) ORDER BY month
+      `).all(...customerScope.params);
+      const leadData = db.prepare(`
+        SELECT strftime('%Y-%m', l.created_at) as month, SUM(l.amount) as total
+        FROM sales_leads l WHERE l.created_at >= date('now', '-6 months')${leadScope.sql}
+        GROUP BY strftime('%Y-%m', l.created_at) ORDER BY month
+      `).all(...leadScope.params);
+      forecastCustomers = linearForecast(customerData, 'total');
+      forecastLeadValue = linearForecast(leadData, 'total');
+      const leadStages = db.prepare(`
+        SELECT l.stage, COUNT(*) as count, SUM(l.amount) as amount FROM sales_leads l WHERE 1=1${leadScope.sql} GROUP BY l.stage
+      `).all(...leadScope.params);
+      const totalLeads = leadStages.reduce((s, l) => s + l.count, 0);
+      const wonLeads = leadStages.find(l => l.stage === 'won')?.count || 0;
+      winRate = totalLeads > 0 ? Math.round(wonLeads / totalLeads * 100) : 0;
+      pipelineValue = leadStages.filter(l => !['won', 'lost'].includes(l.stage))
+        .reduce((s, l) => s + (l.amount || 0), 0);
+    }
 
-    const leadData = db.prepare(`
-      SELECT strftime('%Y-%m', created_at) as month, SUM(amount) as total
-      FROM sales_leads WHERE org_id = ? AND created_at >= date('now', '-6 months')
-      GROUP BY strftime('%Y-%m', created_at) ORDER BY month
-    `).all(orgId);
-
-    // 预测下月值
-    const forecastIncome = linearForecast(incomeData, 'total');
-    const forecastExpense = linearForecast(expenseData, 'total');
-    const forecastCustomers = linearForecast(customerData, 'total');
-    const forecastLeadValue = linearForecast(leadData, 'total');
-
-    // 库存消耗预测（基于最近出库记录）
-    const consumption = db.prepare(`
-      SELECT p.id, p.name, p.category, p.stock_qty, p.min_stock, p.unit,
-             SUM(CASE WHEN it.type='out' THEN it.quantity ELSE 0 END) as outQty,
-             COUNT(CASE WHEN it.type='out' THEN 1 END) as outDays
-      FROM products p
-      LEFT JOIN inventory_transactions it ON p.id = it.product_id AND it.created_at >= date('now', '-30 days')
-      WHERE p.status='active' AND p.org_id = ?
-      GROUP BY p.id
-      HAVING outQty > 0
-      ORDER BY p.stock_qty ASC LIMIT 10
-    `).all(orgId).map(item => ({
-      ...item,
-      dailyConsumption: Math.round(item.outQty / 30 * 10) / 10,
-      daysRemaining: item.outQty > 0 ? Math.round(item.stock_qty / (item.outQty / 30)) : 999,
-    }));
-
-    // 销售赢单率预测
-    const leadStages = db.prepare(`
-      SELECT stage, COUNT(*) as count, SUM(amount) as amount FROM sales_leads WHERE org_id = ? GROUP BY stage
-    `).all(orgId);
-    const totalLeads = leadStages.reduce((s, l) => s + l.count, 0);
-    const wonLeads = leadStages.find(l => l.stage === 'won')?.count || 0;
-    const winRate = totalLeads > 0 ? Math.round(wonLeads / totalLeads * 100) : 0;
-    const pipelineValue = leadStages.filter(l => !['won', 'lost'].includes(l.stage))
-      .reduce((s, l) => s + (l.amount || 0), 0);
-
-    // 逾期应收分析（本位币）
-    const overdueInvoices = db.prepare(`
-      SELECT i.invoice_no, c.name as customer_name, i.total, i.paid_amount,
-             (COALESCE(NULLIF(i.base_total,0), i.total) - i.paid_amount * COALESCE(i.exchange_rate,1)) as remaining,
-             i.due_date,
-             JULIANDAY(date('now')) - JULIANDAY(i.due_date) as overdueDays
-      FROM invoices i
-      LEFT JOIN customers c ON i.customer_id = c.id
-      WHERE i.type='sales' AND i.status != 'paid' AND i.due_date < date('now') AND i.org_id = ?
-      ORDER BY overdueDays DESC LIMIT 10
-    `).all(orgId);
+    let consumption = null;
+    if (can('inventory')) {
+      consumption = db.prepare(`
+        SELECT p.id, p.name, p.category, p.stock_qty, p.min_stock, p.unit,
+               SUM(CASE WHEN it.type='out' THEN it.quantity ELSE 0 END) as outQty,
+               COUNT(CASE WHEN it.type='out' THEN 1 END) as outDays
+        FROM products p
+        LEFT JOIN inventory_transactions it ON p.id = it.product_id AND it.created_at >= date('now', '-30 days')
+        WHERE p.status='active' AND p.org_id = ?
+        GROUP BY p.id
+        HAVING outQty > 0
+        ORDER BY p.stock_qty ASC LIMIT 10
+      `).all(orgId).map(item => ({
+        ...item,
+        dailyConsumption: Math.round(item.outQty / 30 * 10) / 10,
+        daysRemaining: item.outQty > 0 ? Math.round(item.stock_qty / (item.outQty / 30)) : 999,
+      }));
+    }
 
     res.json({
       forecastIncome, forecastExpense, forecastCustomers, forecastLeadValue,
@@ -359,63 +390,71 @@ router.get('/report/:type', (req, res) => {
     const { type } = req.params;
     const { start_date, end_date, group_by } = req.query;
 
+    const reportModule = { sales: 'crm', finance: 'finance', inventory: 'inventory', hr: 'hr', projects: 'projects' }[type];
+    if (!reportModule) return res.status(400).json({ error: '不支持的报表类型: ' + type });
+    if (!hasModuleAccess(req.authz, reportModule)) {
+      return res.status(403).json({ error: '无权查看该报表' });
+    }
+
     const sd = sanitizeDate(start_date);
     const ed = sanitizeDate(end_date);
     if ((start_date && sd === undefined) || (end_date && ed === undefined)) {
       return res.status(400).json({ error: '日期格式无效，必须为 YYYY-MM-DD' });
     }
-    const dateRange = sd && ed
-      ? `AND created_at >= '${sd}' AND created_at <= '${ed} 23:59:59'`
-      : "AND created_at >= date('now', '-30 days')";
+    const range = (alias) => sd && ed
+      ? `AND ${alias}.created_at >= '${sd}' AND ${alias}.created_at <= '${ed} 23:59:59'`
+      : `AND ${alias}.created_at >= date('now', '-30 days')`;
+
+    const leadScope = scopeFilter(req, { ownerColumns: 'l.owner_id', orgColumn: 'l.org_id' });
+    const invoiceScope = scopeFilter(req, { ownerColumns: 'i.created_by', orgColumn: 'i.org_id' });
+    const projectScope = scopeFilter(req, { ownerColumns: 'p.manager_id', orgColumn: 'p.org_id' });
+    const hrScope = scopeFilter(req, { deptColumn: 'e.department_id' });
+    const canSalary = canViewField(req.authz, 'employees', 'salary');
 
     let data = {};
 
     switch (type) {
       case 'sales': {
-        // 销售报表 - 使用独立日期条件，避免共享 dateRange 被污染
-        const salesDateRange = sd && ed
-          ? `AND created_at >= '${sd}' AND created_at <= '${ed} 23:59:59'`
-          : "AND created_at >= date('now', '-30 days')";
         data.main = db.prepare(`
           SELECT
-            CASE WHEN ? = 'customer' THEN COALESCE(customer_name, '未关联')
-                 WHEN ? = 'stage' THEN stage
-                 ELSE strftime('%Y-%m', created_at) END as groupKey,
-            COUNT(*) as count, SUM(amount) as totalAmount, AVG(amount) as avgAmount
-          FROM sales_leads WHERE org_id = ? ${salesDateRange}
+            CASE WHEN ? = 'customer' THEN COALESCE(l.customer_name, '未关联')
+                 WHEN ? = 'stage' THEN l.stage
+                 ELSE strftime('%Y-%m', l.created_at) END as groupKey,
+            COUNT(*) as count, SUM(l.amount) as totalAmount, AVG(l.amount) as avgAmount
+          FROM sales_leads l WHERE 1=1 ${range('l')}${leadScope.sql}
           GROUP BY groupKey ORDER BY totalAmount DESC LIMIT 50
-        `).all(group_by, group_by, orgId);
+        `).all(group_by, group_by, ...leadScope.params);
         data.summary = db.prepare(`
-          SELECT COUNT(*) as totalCount, SUM(amount) as totalAmount,
-                 SUM(CASE WHEN stage='won' THEN amount ELSE 0 END) as wonAmount,
-                 SUM(CASE WHEN stage='lost' THEN amount ELSE 0 END) as lostAmount
-          FROM sales_leads WHERE org_id = ? ${salesDateRange}
-        `).all(orgId)[0];
+          SELECT COUNT(*) as totalCount, SUM(l.amount) as totalAmount,
+                 SUM(CASE WHEN l.stage='won' THEN l.amount ELSE 0 END) as wonAmount,
+                 SUM(CASE WHEN l.stage='lost' THEN l.amount ELSE 0 END) as lostAmount
+          FROM sales_leads l WHERE 1=1 ${range('l')}${leadScope.sql}
+        `).all(...leadScope.params)[0];
         break;
       }
 
       case 'finance': {
         data.main = db.prepare(`
           SELECT
-            CASE WHEN ? = 'type' THEN CASE WHEN type='sales' THEN '应收' ELSE '应付' END
-                 ELSE strftime('%Y-%m', created_at) END as groupKey,
+            CASE WHEN ? = 'type' THEN CASE WHEN i.type='sales' THEN '应收' ELSE '应付' END
+                 ELSE strftime('%Y-%m', i.created_at) END as groupKey,
             COUNT(*) as count,
-            SUM(amount * COALESCE(exchange_rate,1)) as totalAmount,
-            SUM(tax * COALESCE(exchange_rate,1)) as totalTax,
-            SUM(COALESCE(NULLIF(base_total,0), total)) as totalWithTax,
-            SUM(paid_amount * COALESCE(exchange_rate,1)) as totalPaid
-          FROM invoices WHERE org_id = ? ${dateRange}
+            SUM(i.amount * COALESCE(i.exchange_rate,1)) as totalAmount,
+            SUM(i.tax * COALESCE(i.exchange_rate,1)) as totalTax,
+            SUM(COALESCE(NULLIF(i.base_total,0), i.total)) as totalWithTax,
+            SUM(i.paid_amount * COALESCE(i.exchange_rate,1)) as totalPaid
+          FROM invoices i WHERE 1=1 ${range('i')}${invoiceScope.sql}
           GROUP BY groupKey ORDER BY totalAmount DESC LIMIT 50
-        `).all(group_by, orgId);
+        `).all(group_by, ...invoiceScope.params);
         data.summary = db.prepare(`
           SELECT COUNT(*) as totalCount,
-                 SUM(CASE WHEN type='sales' THEN amount * COALESCE(exchange_rate,1) ELSE 0 END) as totalIncome,
-                 SUM(CASE WHEN type='purchase' THEN amount * COALESCE(exchange_rate,1) ELSE 0 END) as totalExpense,
-                 SUM(tax * COALESCE(exchange_rate,1)) as totalTax,
-                 SUM(paid_amount * COALESCE(exchange_rate,1)) as totalPaid,
-                 SUM(COALESCE(NULLIF(base_total,0), total) - paid_amount * COALESCE(exchange_rate,1)) as outstanding
-          FROM invoices WHERE org_id = ? ${dateRange}
-        `).all(orgId)[0];
+                 SUM(CASE WHEN i.type='sales' THEN i.amount * COALESCE(i.exchange_rate,1) ELSE 0 END) as totalIncome,
+                 SUM(CASE WHEN i.type='purchase' THEN i.amount * COALESCE(i.exchange_rate,1) ELSE 0 END) as totalExpense,
+                 SUM(i.tax * COALESCE(i.exchange_rate,1)) as totalTax,
+                 SUM(i.paid_amount * COALESCE(i.exchange_rate,1)) as totalPaid,
+                 SUM(COALESCE(NULLIF(i.base_total,0), i.total) - i.paid_amount * COALESCE(i.exchange_rate,1)) as outstanding
+          FROM invoices i WHERE 1=1 ${range('i')}${invoiceScope.sql}
+        `).all(...invoiceScope.params)[0];
         break;
       }
 
@@ -456,26 +495,39 @@ router.get('/report/:type', (req, res) => {
         data.employees = db.prepare(`
           SELECT e.*, d.name as department_name
           FROM employees e LEFT JOIN departments d ON e.department_id = d.id
-          WHERE e.status='active' ORDER BY e.hire_date DESC
-        `).all();
+          WHERE e.status='active' AND e.org_id = ?${hrScope.sql} ORDER BY e.hire_date DESC
+        `).all(orgId, ...hrScope.params);
+        if (!canSalary) {
+          data.employees = data.employees.map(e => ({ ...e, salary: null }));
+        }
         data.summary = db.prepare(`
           SELECT COUNT(*) as totalEmployees,
-                 AVG(salary) as avgSalary, MAX(salary) as maxSalary, MIN(salary) as minSalary,
-                 SUM(salary) as totalSalaryCost
-          FROM employees WHERE status='active'
-        `).all()[0];
+                 AVG(e.salary) as avgSalary, MAX(e.salary) as maxSalary, MIN(e.salary) as minSalary,
+                 SUM(e.salary) as totalSalaryCost
+          FROM employees e WHERE e.status='active' AND e.org_id = ?${hrScope.sql}
+        `).all(orgId, ...hrScope.params)[0];
+        if (!canSalary && data.summary) {
+          data.summary.avgSalary = null;
+          data.summary.maxSalary = null;
+          data.summary.minSalary = null;
+          data.summary.totalSalaryCost = null;
+        }
         data.deptStats = db.prepare(`
           SELECT d.name as department, COUNT(e.id) as count,
                  AVG(e.salary) as avgSalary, SUM(e.salary) as totalSalary
           FROM departments d
-          LEFT JOIN employees e ON d.id = e.department_id AND e.status='active'
+          LEFT JOIN employees e ON d.id = e.department_id AND e.status='active' AND e.org_id = ?
+          WHERE 1=1${hrScope.sql}
           GROUP BY d.id ORDER BY count DESC
-        `).all();
+        `).all(orgId, ...hrScope.params);
+        if (!canSalary) {
+          data.deptStats = data.deptStats.map(d => ({ ...d, avgSalary: null, totalSalary: null }));
+        }
         data.hireTrend = db.prepare(`
-          SELECT strftime('%Y-%m', hire_date) as month, COUNT(*) as count
-          FROM employees WHERE status='active'
-          GROUP BY strftime('%Y-%m', hire_date) ORDER BY month DESC LIMIT 12
-        `).all();
+          SELECT strftime('%Y-%m', e.hire_date) as month, COUNT(*) as count
+          FROM employees e WHERE e.status='active' AND e.org_id = ?${hrScope.sql}
+          GROUP BY strftime('%Y-%m', e.hire_date) ORDER BY month DESC LIMIT 12
+        `).all(orgId, ...hrScope.params);
         break;
       }
 
@@ -487,17 +539,17 @@ router.get('/report/:type', (req, res) => {
           FROM projects p
           LEFT JOIN customers c ON p.customer_id = c.id
           LEFT JOIN users u ON p.manager_id = u.id
-          WHERE p.org_id = ?
+          WHERE 1=1${projectScope.sql}
           ORDER BY p.progress DESC
-        `).all(orgId);
+        `).all(...projectScope.params);
         data.summary = db.prepare(`
           SELECT COUNT(*) as totalProjects,
-                 SUM(budget) as totalBudget, SUM(actual_cost) as totalCost,
-                 AVG(progress) as avgProgress,
-                 SUM(CASE WHEN status='in_progress' THEN 1 ELSE 0 END) as activeCount,
-                 SUM(CASE WHEN status='completed' THEN 1 ELSE 0 END) as completedCount
-          FROM projects WHERE org_id = ?
-        `).all(orgId)[0];
+                 SUM(p.budget) as totalBudget, SUM(p.actual_cost) as totalCost,
+                 AVG(p.progress) as avgProgress,
+                 SUM(CASE WHEN p.status='in_progress' THEN 1 ELSE 0 END) as activeCount,
+                 SUM(CASE WHEN p.status='completed' THEN 1 ELSE 0 END) as completedCount
+          FROM projects p WHERE 1=1${projectScope.sql}
+        `).all(...projectScope.params)[0];
         break;
       }
 
@@ -519,11 +571,18 @@ router.get('/export/:type', (req, res) => {
     const orgId = currentOrgId(req);
     const { type } = req.params;
 
+    const exportModule = { sales: 'crm', finance: 'finance', inventory: 'inventory', hr: 'hr', employees: 'hr', projects: 'projects' }[type];
+    if (!exportModule) return res.status(400).json({ error: '不支持的导出类型' });
+    if (!hasModuleAccess(req.authz, exportModule)) {
+      return res.status(403).json({ error: '无权导出该报表' });
+    }
+
     let csvContent = '';
     let filename = '';
 
     switch (type) {
       case 'sales': {
+        const scope = scopeFilter(req, { ownerColumns: 'sl.owner_id', orgColumn: 'sl.org_id' });
         const rows = db.prepare(`
           SELECT sl.title as '线索标题', COALESCE(c.name, sl.customer_name) as '客户',
                  sl.amount as '金额', CASE sl.stage WHEN 'lead' THEN '线索' WHEN 'qualified' THEN '意向客户' WHEN 'proposal' THEN '方案制定' WHEN 'negotiation' THEN '商务谈判' WHEN 'won' THEN '赢单' WHEN 'lost' THEN '失单' ELSE sl.stage END as '阶段', sl.probability as '赢单率%',
@@ -531,9 +590,9 @@ router.get('/export/:type', (req, res) => {
           FROM sales_leads sl
           LEFT JOIN customers c ON sl.customer_id = c.id
           LEFT JOIN users u ON sl.owner_id = u.id
-          WHERE sl.org_id = ?
+          WHERE 1=1${scope.sql}
           ORDER BY sl.created_at DESC
-        `).all(orgId);
+        `).all(...scope.params);
         if (!rows.length) return res.json({ message: '暂无数据' });
         const headers = Object.keys(rows[0]);
         csvContent = '\uFEFF' + headers.join(',') + '\n' + rows.map(r => headers.map(h => `"${(r[h] || '').toString().replace(/"/g, '""')}"`).join(',')).join('\n');
@@ -542,6 +601,7 @@ router.get('/export/:type', (req, res) => {
       }
 
       case 'finance': {
+        const scope = scopeFilter(req, { ownerColumns: 'i.created_by', orgColumn: 'i.org_id' });
         const rows = db.prepare(`
           SELECT i.invoice_no as '发票号',
                  CASE WHEN i.type='sales' THEN '应收' ELSE '应付' END as '类型',
@@ -553,9 +613,9 @@ router.get('/export/:type', (req, res) => {
           FROM invoices i
           LEFT JOIN customers c ON i.customer_id = c.id
           LEFT JOIN suppliers s ON i.supplier_id = s.id
-          WHERE i.org_id = ?
+          WHERE 1=1${scope.sql}
           ORDER BY i.created_at DESC
-        `).all(orgId);
+        `).all(...scope.params);
         if (!rows.length) return res.json({ message: '暂无数据' });
         const headers = Object.keys(rows[0]);
         csvContent = '\uFEFF' + headers.join(',') + '\n' + rows.map(r => headers.map(h => `"${(r[h] || '').toString().replace(/"/g, '""')}"`).join(',')).join('\n');
@@ -581,15 +641,19 @@ router.get('/export/:type', (req, res) => {
 
       case 'hr':
       case 'employees': {
+        const scope = scopeFilter(req, { deptColumn: 'e.department_id' });
+        const canSalary = canViewField(req.authz, 'employees', 'salary');
         const rows = db.prepare(`
           SELECT e.employee_no as '工号', e.full_name as '姓名', e.gender as '性别',
                  d.name as '部门', e.position as '职位',
                  e.hire_date as '入职日期', e.salary as '薪资', e.phone as '电话', e.email as '邮箱',
                  CASE e.status WHEN 'active' THEN '在职' WHEN 'inactive' THEN '离职' ELSE e.status END as '状态'
           FROM employees e LEFT JOIN departments d ON e.department_id = d.id
+          WHERE e.org_id = ?${scope.sql}
           ORDER BY e.employee_no
-        `).all();
+        `).all(orgId, ...scope.params);
         if (!rows.length) return res.json({ message: '暂无数据' });
+        if (!canSalary) rows.forEach(r => { r['薪资'] = null; });
         const headers = Object.keys(rows[0]);
         csvContent = '\uFEFF' + headers.join(',') + '\n' + rows.map(r => headers.map(h => `"${(r[h] || '').toString().replace(/"/g, '""')}"`).join(',')).join('\n');
         filename = `员工报表_${new Date().toISOString().slice(0,10)}.csv`;
@@ -597,6 +661,7 @@ router.get('/export/:type', (req, res) => {
       }
 
       case 'projects': {
+        const scope = scopeFilter(req, { ownerColumns: 'p.manager_id', orgColumn: 'p.org_id' });
         const rows = db.prepare(`
           SELECT p.name as '项目名称', p.code as '项目编号',
            COALESCE(c.name, '') as '客户', u.full_name as '项目经理',
@@ -607,9 +672,9 @@ router.get('/export/:type', (req, res) => {
           FROM projects p
           LEFT JOIN customers c ON p.customer_id = c.id
           LEFT JOIN users u ON p.manager_id = u.id
-          WHERE p.org_id = ?
+          WHERE 1=1${scope.sql}
           ORDER BY p.created_at DESC
-        `).all(orgId);
+        `).all(...scope.params);
         if (!rows.length) return res.json({ message: '暂无数据' });
         const headers = Object.keys(rows[0]);
         csvContent = '\uFEFF' + headers.join(',') + '\n' + rows.map(r => headers.map(h => `"${(r[h] || '').toString().replace(/"/g, '""')}"`).join(',')).join('\n');

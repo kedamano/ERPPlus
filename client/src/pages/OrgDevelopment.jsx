@@ -1,8 +1,9 @@
-import { Suspense, lazy, useContext, useEffect, useMemo } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Suspense, lazy, useContext, useMemo } from 'react'
 import { AuthContext } from '../App'
 import { hasPermission, parsePermissions } from '../utils/permissions'
 import CloudWorkspace from '../components/CloudWorkspace'
+import CloudHub from '../components/CloudHub'
+import { useCloudModuleId } from '../utils/cloudRoute'
 import './FinanceSuite.css'
 import './OrgDevelopment.css'
 
@@ -49,7 +50,7 @@ function ModuleFallback() {
 
 export default function OrgDevelopmentPage() {
   const { user } = useContext(AuthContext)
-  const [searchParams, setSearchParams] = useSearchParams()
+  const moduleId = useCloudModuleId('/org-dev')
   const perms = parsePermissions(user?.permissions)
   const modules = useMemo(
     () => ORG_MODULES.filter(mod => hasPermission(perms, `org_dev.${mod.id === 'job-system' ? 'job_system' : mod.id}`)),
@@ -59,22 +60,28 @@ export default function OrgDevelopmentPage() {
     () => ORG_GROUPS.map(group => ({ ...group, ids: group.ids.filter(id => modules.some(m => m.id === id)) })).filter(group => group.ids.length > 0),
     [modules]
   )
-  const requestedId = searchParams.get('module')
-  const active = useMemo(() => modules.find(m => m.id === requestedId) || modules[0], [modules, requestedId])
+  const active = useMemo(() => modules.find(m => m.id === moduleId) || null, [modules, moduleId])
   const ActiveComponent = active?.Component
+  const badges = [
+    ...(modules.some(m => ['overview', 'admin', 'project', 'team'].includes(m.id)) ? [{ icon: 'fa-solid fa-building-columns', label: '集团组织' }] : []),
+    ...(modules.some(m => m.id === 'matrix') ? [{ icon: 'fa-solid fa-network-wired', label: '矩阵管理' }] : []),
+    ...(modules.some(m => m.id === 'headcount') ? [{ icon: 'fa-solid fa-gauge-high', label: '编制管控' }] : []),
+    ...(modules.some(m => m.id === 'insights') ? [{ icon: 'fa-solid fa-brain', label: 'AI 洞察' }] : []),
+  ]
 
-  useEffect(() => {
-    if (modules.length > 0 && requestedId && !modules.some(m => m.id === requestedId)) {
-      const next = new URLSearchParams(searchParams)
-      next.set('module', modules[0].id)
-      setSearchParams(next, { replace: true })
-    }
-  }, [modules, requestedId, searchParams, setSearchParams])
-
-  const selectModule = (id) => {
-    const next = new URLSearchParams(searchParams)
-    next.set('module', id)
-    setSearchParams(next, { replace: true })
+  if (!moduleId) {
+    return (
+      <CloudHub
+        title="组织发展云"
+        subtitle="集团级组织架构 · 矩阵式复杂管理 · 编制管控 · 职位岗位 · 样板间 · 洞察对标"
+        icon="fa-solid fa-sitemap"
+        badges={badges}
+        modules={modules}
+        groups={groups}
+        basePath="/org-dev"
+        className="od-page"
+      />
+    )
   }
 
   return (
@@ -82,17 +89,9 @@ export default function OrgDevelopmentPage() {
       title="组织发展云"
       subtitle="集团级组织架构 · 矩阵式复杂管理 · 编制管控 · 职位岗位 · 样板间 · 洞察对标"
       icon="fa-solid fa-sitemap"
-      badges={[
-        ...(modules.some(m => ['overview', 'admin', 'project', 'team'].includes(m.id)) ? [{ icon: 'fa-solid fa-building-columns', label: '集团组织' }] : []),
-        ...(modules.some(m => m.id === 'matrix') ? [{ icon: 'fa-solid fa-network-wired', label: '矩阵管理' }] : []),
-        ...(modules.some(m => m.id === 'headcount') ? [{ icon: 'fa-solid fa-gauge-high', label: '编制管控' }] : []),
-        ...(modules.some(m => m.id === 'insights') ? [{ icon: 'fa-solid fa-brain', label: 'AI 洞察' }] : []),
-      ]}
-      modules={modules}
-      groups={groups}
-      activeId={active?.id}
-      onSelect={selectModule}
-      navLabel="组织发展云模块"
+      badges={badges}
+      active={active}
+      backTo="/org-dev"
       className="od-page"
     >
       <Suspense fallback={<ModuleFallback />}>

@@ -11,6 +11,50 @@ const { auditLog } = require('../../middleware/audit');
 const router = express.Router();
 router.use(authenticate);
 
+function parseRolePermissions(role) {
+  if (!role) return [];
+  try {
+    const parsed = typeof role.permissions === 'string' ? JSON.parse(role.permissions) : role.permissions;
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function isSuperRole(role) {
+  return parseRolePermissions(role).includes('*');
+}
+
+function getSuperAdminUserIds(db) {
+  const rows = db.prepare(`
+    SELECT DISTINCT u.id FROM users u
+    JOIN roles r ON r.id = u.role_id
+    WHERE r.permissions LIKE '%"*"%'
+    UNION
+    SELECT DISTINCT ur.user_id as id FROM user_roles ur
+    JOIN roles r ON r.id = ur.role_id
+    WHERE r.permissions LIKE '%"*"%'
+  `).all();
+  return rows.map(r => r.id);
+}
+
+function isSuperAdminUser(db, userId) {
+  return getSuperAdminUserIds(db).includes(userId);
+}
+
+function requestedRoleIds(role_id, role_ids) {
+  if (Array.isArray(role_ids)) return role_ids.filter(Boolean);
+  if (role_id) return [role_id];
+  return [];
+}
+
+function rolesIncludeSuper(db, roleIds) {
+  if (!roleIds.length) return false;
+  const placeholders = roleIds.map(() => '?').join(',');
+  const roles = db.prepare(`SELECT permissions FROM roles WHERE id IN (${placeholders})`).all(...roleIds);
+  return roles.some(isSuperRole);
+}
+
 router.get('/directory', (req, res) => {
   const db = getDb();
   const users = db.prepare(`
@@ -65,14 +109,17 @@ router.get('/', requirePermission('users'), paginationValidation, (req, res) => 
 router.post('/', requirePermission('users'), auditLog('users', 'create_user'), userValidation.create, (req, res) => {
   const db = getDb();
   const { username, email, full_name, phone, password = 'Admin@123', role_id, department_id, role_ids } = req.body;
+  const ids = requestedRoleIds(role_id, role_ids);
+  if (rolesIncludeSuper(db, ids) && !req.authz?.isSuperAdmin) {
+    return res.status(403).json({ error: '仅超级管理员可分配超级管理员角色' });
+  }
   const id = uuidv4();
   const hash = bcrypt.hashSync(password, 10);
   const tx = db.transaction(() => {
     db.prepare(`
       INSERT INTO users (id, username, email, full_name, phone, password_hash, role_id, department_id)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(id, username, email, full_name, phone, hash, role_id || null, department_id || null);
-    const ids = Array.isArray(role_ids) && role_ids.length ? role_ids : (role_id ? [role_id] : []);
+    `).run(id, username, email, full_name, phone, hash, role_id || ids[0] || null, department_id || null);
     const ins = db.prepare('INSERT OR IGNORE INTO user_roles (user_id, role_id) VALUES (?, ?)');
     for (const rid of ids) ins.run(id, rid);
   });
@@ -87,11 +134,45 @@ router.post('/', requirePermission('users'), auditLog('users', 'create_user'), u
 // 更新用户
 router.put('/:id', requirePermission('users'), auditLog('users', 'update_user'), userValidation.update, (req, res) => {
   const db = getDb();
-  const { full_name, phone, email, role_id, department_id, status } = req.body;
-  db.prepare(`
-    UPDATE users SET full_name=?, phone=?, email=?, role_id=?, department_id=?, status=?, updated_at=datetime('now')
-    WHERE id=?
-  `).run(full_name, phone, email, role_id, department_id, status, req.params.id);
+  const existing = db.prepare('SELECT * FROM users WHERE id = ?').get(req.params.id);
+  if (!existing) return res.status(404).json({ error: '用户不存在' });
+  const { full_name, phone, email, role_id, department_id, status, role_ids } = req.body;
+  const targetIsSuper = isSuperAdminUser(db, existing.id);
+  if (targetIsSuper && !req.authz?.isSuperAdmin) {
+    return res.status(403).json({ error: '仅超级管理员可修改超级管理员用户' });
+  }
+  const hasRoleUpdate = role_ids !== undefined || role_id !== undefined;
+  let nextRoleIds = null;
+  if (hasRoleUpdate) {
+    nextRoleIds = Array.isArray(role_ids) ? role_ids.filter(Boolean) : (role_id ? [role_id] : []);
+    if (rolesIncludeSuper(db, nextRoleIds) && !req.authz?.isSuperAdmin) {
+      return res.status(403).json({ error: '仅超级管理员可分配超级管理员角色' });
+    }
+    if (targetIsSuper && !rolesIncludeSuper(db, nextRoleIds) && getSuperAdminUserIds(db).length <= 1) {
+      return res.status(400).json({ error: '系统必须保留至少一个超级管理员用户' });
+    }
+  }
+  const nextRoleId = role_id !== undefined ? (role_id || null) : (nextRoleIds ? (nextRoleIds[0] || null) : existing.role_id);
+  const tx = db.transaction(() => {
+    db.prepare(`
+      UPDATE users SET full_name=?, phone=?, email=?, role_id=?, department_id=?, status=?, updated_at=datetime('now')
+      WHERE id=?
+    `).run(
+      full_name !== undefined ? full_name : existing.full_name,
+      phone !== undefined ? phone : existing.phone,
+      email !== undefined ? email : existing.email,
+      nextRoleId,
+      department_id !== undefined ? department_id : existing.department_id,
+      status !== undefined ? status : existing.status,
+      existing.id
+    );
+    if (nextRoleIds) {
+      db.prepare('DELETE FROM user_roles WHERE user_id = ?').run(existing.id);
+      const ins = db.prepare('INSERT OR IGNORE INTO user_roles (user_id, role_id) VALUES (?, ?)');
+      for (const rid of nextRoleIds) ins.run(existing.id, rid);
+    }
+  });
+  tx();
   res.json({ message: '更新成功' });
 });
 
@@ -103,6 +184,16 @@ router.put('/:id/roles', requirePermission('users'), auditLog('users', 'assign_r
   const userId = req.params.id;
   const user = db.prepare('SELECT id FROM users WHERE id = ?').get(userId);
   if (!user) return res.status(404).json({ error: '用户不存在' });
+  const targetIsSuper = isSuperAdminUser(db, userId);
+  if (targetIsSuper && !req.authz?.isSuperAdmin) {
+    return res.status(403).json({ error: '仅超级管理员可修改超级管理员用户角色' });
+  }
+  if (rolesIncludeSuper(db, role_ids) && !req.authz?.isSuperAdmin) {
+    return res.status(403).json({ error: '仅超级管理员可分配超级管理员角色' });
+  }
+  if (targetIsSuper && !rolesIncludeSuper(db, role_ids) && getSuperAdminUserIds(db).length <= 1) {
+    return res.status(400).json({ error: '系统必须保留至少一个超级管理员用户' });
+  }
   for (const rid of role_ids) {
     if (!db.prepare('SELECT id FROM roles WHERE id = ?').get(rid)) {
       return res.status(400).json({ error: `角色不存在: ${rid}` });
@@ -143,6 +234,10 @@ router.post('/roles', requirePermission('users'), auditLog('users', 'create_role
   const db = getDb();
   const { name, description, permissions = [], menus = [], data_scope = 'self', fields = {} } = req.body;
   if (!name || !String(name).trim()) return res.status(400).json({ error: '角色名称不能为空' });
+  if (!Array.isArray(permissions) || !Array.isArray(menus)) return res.status(400).json({ error: '权限与菜单必须为数组' });
+  if (permissions.includes('*') && !req.authz?.isSuperAdmin) {
+    return res.status(403).json({ error: '仅超级管理员可创建超级管理员角色' });
+  }
   if (!DATA_SCOPES.includes(data_scope)) return res.status(400).json({ error: '数据范围取值不合法' });
   if (db.prepare('SELECT id FROM roles WHERE name = ?').get(name)) {
     return res.status(400).json({ error: '角色名称已存在' });
@@ -164,15 +259,22 @@ router.put('/roles/:id', requirePermission('users'), auditLog('users', 'update_r
   const db = getDb();
   const role = db.prepare('SELECT * FROM roles WHERE id = ?').get(req.params.id);
   if (!role) return res.status(404).json({ error: '角色不存在' });
+  if (isSuperRole(role) && !req.authz?.isSuperAdmin) {
+    return res.status(403).json({ error: '仅超级管理员可修改超级管理员角色' });
+  }
   const d = req.body;
   const dataScope = d.data_scope !== undefined ? d.data_scope : role.data_scope;
   if (!DATA_SCOPES.includes(dataScope)) return res.status(400).json({ error: '数据范围取值不合法' });
 
   // 保护：不允许移除最后一个超级管理员角色的 * 权限
-  const newPerms = d.permissions !== undefined ? d.permissions : JSON.parse(role.permissions || '[]');
-  const isSuper = Array.isArray(newPerms) && newPerms.includes('*');
-  if (role.permissions === JSON.stringify(['*']) && !isSuper) {
-    const superCount = db.prepare(`SELECT COUNT(*) as cnt FROM roles WHERE permissions = ?`).get(JSON.stringify(['*'])).cnt;
+  const newPerms = d.permissions !== undefined ? d.permissions : parseRolePermissions(role);
+  if (!Array.isArray(newPerms)) return res.status(400).json({ error: '权限必须为数组' });
+  const isSuper = newPerms.includes('*');
+  if (isSuper && !req.authz?.isSuperAdmin) {
+    return res.status(403).json({ error: '仅超级管理员可授予超级管理员权限' });
+  }
+  if (isSuperRole(role) && !isSuper) {
+    const superCount = db.prepare('SELECT permissions FROM roles').all().filter(isSuperRole).length;
     if (superCount <= 1) return res.status(400).json({ error: '系统必须保留至少一个超级管理员角色' });
   }
 
@@ -195,7 +297,10 @@ router.delete('/roles/:id', requirePermission('users'), auditLog('users', 'delet
   const db = getDb();
   const role = db.prepare('SELECT * FROM roles WHERE id = ?').get(req.params.id);
   if (!role) return res.status(404).json({ error: '角色不存在' });
-  if (role.permissions === JSON.stringify(['*'])) {
+  if (isSuperRole(role) && !req.authz?.isSuperAdmin) {
+    return res.status(403).json({ error: '仅超级管理员可删除超级管理员角色' });
+  }
+  if (isSuperRole(role)) {
     return res.status(400).json({ error: '超级管理员角色不可删除' });
   }
   const used = db.prepare('SELECT COUNT(*) as cnt FROM user_roles WHERE role_id = ?').get(req.params.id).cnt;

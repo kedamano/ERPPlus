@@ -87,6 +87,7 @@ router.post('/self-service/requests/:id/approve', requireAnyPermission('hr', 'hr
   const orgId = currentOrgId(req);
   const existing = getRequest(db, req.params.id, orgId);
   if (existing.status !== 'pending') throw badRequest('该申请已处理');
+  if (existing.user_id === req.user.id) throw badRequest('不能审批本人提交的申请', 403);
   const payload = parseJson(existing.payload_json, {});
   const employee = existing.employee_id ? getEmployee(db, existing.employee_id, orgId) : null;
   let result = {};
@@ -143,6 +144,7 @@ router.post('/self-service/requests/:id/reject', requireAnyPermission('hr', 'hr.
   const orgId = currentOrgId(req);
   const existing = getRequest(db, req.params.id, orgId);
   if (existing.status !== 'pending') throw badRequest('该申请已处理');
+  if (existing.user_id === req.user.id) throw badRequest('不能审批本人提交的申请', 403);
   db.prepare("UPDATE hr_self_service_requests SET status = 'rejected', approver_id = ?, approved_at = datetime('now'), approval_notes = ?, updated_at = datetime('now') WHERE id = ?")
     .run(req.user.id, req.body?.notes || null, existing.id);
   return { message: '申请已驳回', status: 'rejected' };

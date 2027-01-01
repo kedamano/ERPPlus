@@ -119,10 +119,10 @@ vi.mock('@/utils/api', () => ({
   },
 }))
 
-function renderPage(user = { permissions: '["*"]' }) {
+function renderPage(user = { permissions: '["*"]' }, entry = '/org-dev') {
   return render(
     <AuthContext.Provider value={{ user, login: vi.fn(), logout: vi.fn() }}>
-      <MemoryRouter initialEntries={['/org-dev']}><OrgDevelopmentPage /></MemoryRouter>
+      <MemoryRouter initialEntries={[entry]}><OrgDevelopmentPage /></MemoryRouter>
     </AuthContext.Provider>
   )
 }
@@ -135,6 +135,7 @@ describe('OrgDevelopment page', () => {
     expect(screen.getByText('组织发展云')).toBeInTheDocument()
     expect(screen.getAllByText('组织架构').length).toBeGreaterThan(0)
     expect(screen.queryByText('编制管控')).not.toBeInTheDocument()
+    fireEvent.click(screen.getAllByRole('button', { name: /组织架构/ })[0])
     await waitFor(() => expect(api.get).toHaveBeenCalledWith('/org-dev/insights'))
   })
 
@@ -145,6 +146,8 @@ describe('OrgDevelopment page', () => {
     for (const mod of ORG_MODULES) {
       expect(screen.getAllByText(mod.name).length).toBeGreaterThan(0)
     }
+    expect(document.querySelector('.cloud-nav')).toBeNull()
+    fireEvent.click(screen.getAllByRole('button', { name: /组织架构/ })[0])
     await waitFor(() => expect(api.get).toHaveBeenCalledWith('/org-dev/insights'), { timeout: 5000 })
     expect(await screen.findByText('集团组织架构', {}, { timeout: 5000 })).toBeInTheDocument()
     expect((await screen.findAllByText('ERPPlus 集团总部', {}, { timeout: 5000 })).length).toBeGreaterThan(0)

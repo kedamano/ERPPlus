@@ -1,8 +1,10 @@
-import { Suspense, lazy, useContext, useEffect, useMemo } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { Suspense, lazy, useContext, useMemo } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { AuthContext } from '../App'
 import { hasPermission, parsePermissions } from '../utils/permissions'
 import CloudWorkspace from '../components/CloudWorkspace'
+import CloudHub from '../components/CloudHub'
+import { useCloudModuleId } from '../utils/cloudRoute'
 import './FinanceSuite.css'
 import './CoreHR.css'
 
@@ -52,7 +54,7 @@ function ModuleFallback() {
 export default function CoreHRPage() {
   const { user } = useContext(AuthContext)
   const navigate = useNavigate()
-  const [searchParams, setSearchParams] = useSearchParams()
+  const moduleId = useCloudModuleId('/hr-suite')
   const perms = parsePermissions(user?.permissions)
   const canManage = useMemo(
     () => perms.includes('*') || hasPermission(perms, 'hr') || perms.some(p => String(p).startsWith('hr.') && p !== 'hr.self_service'),
@@ -70,28 +72,34 @@ export default function CoreHRPage() {
     () => CORE_HR_GROUPS.map(group => ({ ...group, ids: group.ids.filter(id => modules.some(m => m.id === id)) })).filter(group => group.ids.length > 0),
     [modules]
   )
-  const requestedId = searchParams.get('module')
-  const active = useMemo(() => modules.find(m => m.id === requestedId) || modules[0], [modules, requestedId])
+  const active = useMemo(() => modules.find(m => m.id === moduleId) || null, [modules, moduleId])
   const ActiveComponent = active?.Component
-
-  useEffect(() => {
-    if (modules.length > 0 && requestedId && !modules.some(m => m.id === requestedId)) {
-      const next = new URLSearchParams(searchParams)
-      next.set('module', modules[0].id)
-      setSearchParams(next, { replace: true })
-    }
-  }, [modules, requestedId, searchParams, setSearchParams])
-
-  const selectModule = (id) => {
-    const next = new URLSearchParams(searchParams)
-    next.set('module', id)
-    setSearchParams(next, { replace: true })
-  }
+  const badges = [
+    ...(modules.some(m => m.id === 'onboarding') ? [{ icon: 'fa-solid fa-user-plus', label: '入职到离职' }] : []),
+    { icon: 'fa-solid fa-hand-holding-heart', label: '员工自助' },
+    ...(modules.some(m => m.id === 'analytics') ? [{ icon: 'fa-solid fa-chart-pie', label: '分析洞察' }] : []),
+    ...(modules.some(m => m.id === 'risk') ? [{ icon: 'fa-solid fa-shield-halved', label: '用工风控' }] : []),
+  ]
 
   const onNavigate = (target) => {
     if (!target) return
     if (String(target).startsWith('/')) navigate(target)
-    else selectModule(target)
+    else navigate(`/hr-suite/${target}`)
+  }
+
+  if (!moduleId) {
+    return (
+      <CloudHub
+        title="核心人力云"
+        subtitle="AI 时代核心人事 · 入职、试用、调配、外派、合同、离职、人员信息、自助服务、分析洞察与用工风控"
+        icon="fa-solid fa-users-gear"
+        badges={badges}
+        modules={modules}
+        groups={groups}
+        basePath="/hr-suite"
+        className="chr-page"
+      />
+    )
   }
 
   return (
@@ -99,17 +107,9 @@ export default function CoreHRPage() {
       title="核心人力云"
       subtitle="AI 时代核心人事 · 入职、试用、调配、外派、合同、离职、人员信息、自助服务、分析洞察与用工风控"
       icon="fa-solid fa-users-gear"
-      badges={[
-        ...(modules.some(m => m.id === 'onboarding') ? [{ icon: 'fa-solid fa-user-plus', label: '入职到离职' }] : []),
-        { icon: 'fa-solid fa-hand-holding-heart', label: '员工自助' },
-        ...(modules.some(m => m.id === 'analytics') ? [{ icon: 'fa-solid fa-chart-pie', label: '分析洞察' }] : []),
-        ...(modules.some(m => m.id === 'risk') ? [{ icon: 'fa-solid fa-shield-halved', label: '用工风控' }] : []),
-      ]}
-      modules={modules}
-      groups={groups}
-      activeId={active?.id}
-      onSelect={selectModule}
-      navLabel="核心人力云模块"
+      badges={badges}
+      active={active}
+      backTo="/hr-suite"
       className="chr-page"
     >
       <Suspense fallback={<ModuleFallback />}>

@@ -49,12 +49,12 @@ router.get('/workbench', wrap((req) => {
   const recentChanges = db.prepare(`SELECT c.*, e.full_name as employee_name FROM hr_employment_changes c LEFT JOIN employees e ON e.id = c.employee_id
     WHERE c.org_id = ? ORDER BY c.created_at DESC LIMIT 10`).all(orgId);
   const todos = [
-    { key: 'onboarding', label: '待办理入职', count: pendingOnboarding, route: '/hr-suite?module=onboarding', icon: 'fa-solid fa-user-plus' },
-    { key: 'probation', label: '试用期待转正', count: pendingProbation, route: '/hr-suite?module=probation', icon: 'fa-solid fa-hourglass-half' },
-    { key: 'contract', label: '合同即将到期', count: expiringContracts, route: '/hr-suite?module=contracts', icon: 'fa-solid fa-file-signature' },
-    { key: 'request', label: '自助申请待审批', count: pendingRequests, route: '/hr-suite?module=self-service', icon: 'fa-solid fa-inbox' },
-    { key: 'offboarding', label: '离职待办理', count: pendingOffboarding, route: '/hr-suite?module=offboarding', icon: 'fa-solid fa-user-minus' },
-    { key: 'risk', label: '用工风险待处理', count: openRisks, route: '/hr-suite?module=risk', icon: 'fa-solid fa-shield-halved' },
+    { key: 'onboarding', label: '待办理入职', count: pendingOnboarding, route: '/hr-suite/onboarding', icon: 'fa-solid fa-user-plus' },
+    { key: 'probation', label: '试用期待转正', count: pendingProbation, route: '/hr-suite/probation', icon: 'fa-solid fa-hourglass-half' },
+    { key: 'contract', label: '合同即将到期', count: expiringContracts, route: '/hr-suite/contracts', icon: 'fa-solid fa-file-signature' },
+    { key: 'request', label: '自助申请待审批', count: pendingRequests, route: '/hr-suite/self-service', icon: 'fa-solid fa-inbox' },
+    { key: 'offboarding', label: '离职待办理', count: pendingOffboarding, route: '/hr-suite/offboarding', icon: 'fa-solid fa-user-minus' },
+    { key: 'risk', label: '用工风险待处理', count: openRisks, route: '/hr-suite/risk', icon: 'fa-solid fa-shield-halved' },
   ];
   return {
     stats: {

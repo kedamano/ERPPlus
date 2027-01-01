@@ -1,5 +1,7 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useContext } from 'react'
 import api from '../utils/api'
+import { AuthContext } from '../App'
+import { hasPermission } from '../utils/permissions'
 import {
   LineChart, Line, BarChart, Bar, PieChart, Pie, Cell, AreaChart, Area,
   RadarChart, Radar, PolarGrid, PolarAngleAxis, PolarRadiusAxis,
@@ -51,7 +53,8 @@ function KpiCard({ icon, label, value, color, sub, prefix = '' }) {
   )
 }
 
-function ChartCard({ title, icon, children, extra, className = '' }) {
+function ChartCard({ title, icon, children, extra, className = '', show = true }) {
+  if (!show) return null
   return (
     <div className={`bi-card ${className}`}>
       <div className="bi-card-header">
@@ -98,54 +101,73 @@ function OverviewTab() {
   const inventory = data.inventory || {}
   const finance = data.finance || {}
   const projects = data.projects || {}
+  const hasAny = data.hr || data.crm || data.inventory || data.finance || data.projects
+  if (!hasAny) {
+    return <div className="empty-state"><i className="fa-solid fa-lock" /><p>当前账号没有可查看的经营数据模块</p></div>
+  }
 
   return (
     <div className="bi-tab-content">
-      {/* 人力资源 */}
-      <SectionTitle title="人力资源" desc="员工与招聘概览" />
-      <div className="bi-kpi-grid">
-        <KpiCard icon="fa-solid fa-user-group" label="在职员工" value={hr.totalEmployees} color="#0ea5e9" />
-        <KpiCard icon="fa-solid fa-user-plus" label="本月新入职" value={hr.newEmployeesMonth} color="#10b981" />
-        <KpiCard icon="fa-solid fa-sack-dollar" label="平均薪资" value={hr.avgSalary} color="#f59e0b" prefix="¥" />
-        <KpiCard icon="fa-solid fa-briefcase" label="在招岗位" value={hr.openJobs} color="#8b5cf6" />
-        <KpiCard icon="fa-solid fa-id-card" label="候选人总数" value={hr.totalCandidates} color="#ec4899" />
-      </div>
+      {data.hr && (
+        <>
+          <SectionTitle title="人力资源" desc="员工与招聘概览" />
+          <div className="bi-kpi-grid">
+            <KpiCard icon="fa-solid fa-user-group" label="在职员工" value={hr.totalEmployees} color="#0ea5e9" />
+            <KpiCard icon="fa-solid fa-user-plus" label="本月新入职" value={hr.newEmployeesMonth} color="#10b981" />
+            <KpiCard icon="fa-solid fa-sack-dollar" label="平均薪资" value={hr.avgSalary} color="#f59e0b" prefix="¥" />
+            <KpiCard icon="fa-solid fa-briefcase" label="在招岗位" value={hr.openJobs} color="#8b5cf6" />
+            <KpiCard icon="fa-solid fa-id-card" label="候选人总数" value={hr.totalCandidates} color="#ec4899" />
+          </div>
+        </>
+      )}
 
-      {/* CRM */}
-      <SectionTitle title="客户关系" desc="客户与销售漏斗" />
-      <div className="bi-kpi-grid">
-        <KpiCard icon="fa-solid fa-building" label="活跃客户" value={crm.totalCustomers} color="#4f46e5" />
-        <KpiCard icon="fa-solid fa-trophy" label="赢单金额" value={crm.wonDealAmount} color="#10b981" prefix="¥" />
-        <KpiCard icon="fa-solid fa-funnel-dollar" label="进行中线索" value={crm.openLeads} color="#f59e0b" />
-        <KpiCard icon="fa-solid fa-headset" label="待处理工单" value={crm.openTickets} color="#ef4444" />
-      </div>
+      {data.crm && (
+        <>
+          <SectionTitle title="客户关系" desc="客户与销售漏斗" />
+          <div className="bi-kpi-grid">
+            <KpiCard icon="fa-solid fa-building" label="活跃客户" value={crm.totalCustomers} color="#4f46e5" />
+            <KpiCard icon="fa-solid fa-trophy" label="赢单金额" value={crm.wonDealAmount} color="#10b981" prefix="¥" />
+            <KpiCard icon="fa-solid fa-funnel-dollar" label="进行中线索" value={crm.openLeads} color="#f59e0b" />
+            <KpiCard icon="fa-solid fa-headset" label="待处理工单" value={crm.openTickets} color="#ef4444" />
+          </div>
+        </>
+      )}
 
-      {/* 供应链 */}
-      <SectionTitle title="供应链" desc="库存与采购概览" />
-      <div className="bi-kpi-grid">
-        <KpiCard icon="fa-solid fa-box" label="产品总数" value={inventory.totalProducts} color="#0ea5e9" />
-        <KpiCard icon="fa-solid fa-triangle-exclamation" label="低库存预警" value={inventory.lowStock} color="#ef4444" />
-        <KpiCard icon="fa-solid fa-warehouse" label="库存总值" value={inventory.inventoryValue} color="#4f46e5" prefix="¥" />
-        <KpiCard icon="fa-solid fa-file-invoice" label="待处理采购单" value={inventory.pendingOrders} color="#f59e0b" />
-      </div>
+      {data.inventory && (
+        <>
+          <SectionTitle title="供应链" desc="库存与采购概览" />
+          <div className="bi-kpi-grid">
+            <KpiCard icon="fa-solid fa-box" label="产品总数" value={inventory.totalProducts} color="#0ea5e9" />
+            <KpiCard icon="fa-solid fa-triangle-exclamation" label="低库存预警" value={inventory.lowStock} color="#ef4444" />
+            <KpiCard icon="fa-solid fa-warehouse" label="库存总值" value={inventory.inventoryValue} color="#4f46e5" prefix="¥" />
+            <KpiCard icon="fa-solid fa-file-invoice" label="待处理采购单" value={inventory.pendingOrders} color="#f59e0b" />
+          </div>
+        </>
+      )}
 
-      {/* 财务 */}
-      <SectionTitle title="财务管理" desc="核心财务指标" />
-      <div className="bi-kpi-grid">
-        <KpiCard icon="fa-solid fa-building-columns" label="银行余额" value={finance.bankBalance} color="#4f46e5" prefix="¥" />
-        <KpiCard icon="fa-solid fa-arrow-down" label="应收账款" value={finance.receivables} color="#f59e0b" prefix="¥" />
-        <KpiCard icon="fa-solid fa-arrow-up" label="应付账款" value={finance.payables} color="#ef4444" prefix="¥" />
-        <KpiCard icon="fa-solid fa-chart-line" label="本月收入" value={finance.monthRevenue} color="#10b981" prefix="¥" />
-      </div>
+      {data.finance && (
+        <>
+          <SectionTitle title="财务管理" desc="核心财务指标" />
+          <div className="bi-kpi-grid">
+            <KpiCard icon="fa-solid fa-building-columns" label="银行余额" value={finance.bankBalance} color="#4f46e5" prefix="¥" />
+            <KpiCard icon="fa-solid fa-arrow-down" label="应收账款" value={finance.receivables} color="#f59e0b" prefix="¥" />
+            <KpiCard icon="fa-solid fa-arrow-up" label="应付账款" value={finance.payables} color="#ef4444" prefix="¥" />
+            <KpiCard icon="fa-solid fa-chart-line" label="本月收入" value={finance.monthRevenue} color="#10b981" prefix="¥" />
+          </div>
+        </>
+      )}
 
-      {/* 项目 */}
-      <SectionTitle title="项目管理" desc="项目进度与任务完成率" />
-      <div className="bi-kpi-grid">
-        <KpiCard icon="fa-solid fa-diagram-project" label="进行中项目" value={projects.activeProjects} color="#8b5cf6" />
-        <KpiCard icon="fa-solid fa-clock" label="逾期任务" value={projects.overdueTasks} color="#ef4444" />
-        <KpiCard icon="fa-solid fa-list-check" label="任务总数" value={projects.totalTasks} color="#0ea5e9" />
-        <KpiCard icon="fa-solid fa-circle-check" label="完成率" value={`${projects.completionRate}%`} color="#10b981" sub={`${projects.doneTasks} / ${projects.totalTasks} 已完成`} />
-      </div>
+      {data.projects && (
+        <>
+          <SectionTitle title="项目管理" desc="项目进度与任务完成率" />
+          <div className="bi-kpi-grid">
+            <KpiCard icon="fa-solid fa-diagram-project" label="进行中项目" value={projects.activeProjects} color="#8b5cf6" />
+            <KpiCard icon="fa-solid fa-clock" label="逾期任务" value={projects.overdueTasks} color="#ef4444" />
+            <KpiCard icon="fa-solid fa-list-check" label="任务总数" value={projects.totalTasks} color="#0ea5e9" />
+            <KpiCard icon="fa-solid fa-circle-check" label="完成率" value={`${projects.completionRate}%`} color="#10b981" sub={`${projects.doneTasks} / ${projects.totalTasks} 已完成`} />
+          </div>
+        </>
+      )}
     </div>
   )
 }
@@ -166,7 +188,7 @@ function DimensionTab() {
     <div className="bi-tab-content">
       {/* 第一行：行业分布 + 地区分布 */}
       <div className="bi-grid-2">
-        <ChartCard title="客户行业分布" icon="fa-solid fa-industry">
+        <ChartCard title="客户行业分布" icon="fa-solid fa-industry" show={data.byIndustry !== null}>
           <div className="chart-container" style={{ height: 320 }}>
             {data.byIndustry?.length ? (
               <ResponsiveContainer>
@@ -181,7 +203,7 @@ function DimensionTab() {
           </div>
         </ChartCard>
 
-        <ChartCard title="客户地区分布" icon="fa-solid fa-map-location-dot">
+        <ChartCard title="客户地区分布" icon="fa-solid fa-map-location-dot" show={data.byRegion !== null}>
           <div className="chart-container" style={{ height: 320 }}>
             {data.byRegion?.length ? (
               <ResponsiveContainer>
@@ -200,7 +222,7 @@ function DimensionTab() {
 
       {/* 第二行：部门人员 + 产品分类 */}
       <div className="bi-grid-2">
-        <ChartCard title="部门人员与薪资" icon="fa-solid fa-building-user">
+        <ChartCard title="部门人员与薪资" icon="fa-solid fa-building-user" show={data.byDepartment !== null}>
           <div className="chart-container" style={{ height: 320 }}>
             {data.byDepartment?.length ? (
               <ResponsiveContainer>
@@ -219,7 +241,7 @@ function DimensionTab() {
           </div>
         </ChartCard>
 
-        <ChartCard title="产品分类库存" icon="fa-solid fa-boxes-stacked">
+        <ChartCard title="产品分类库存" icon="fa-solid fa-boxes-stacked" show={data.byProductCategory !== null}>
           <div className="chart-container" style={{ height: 320 }}>
             {data.byProductCategory?.length ? (
               <ResponsiveContainer>
@@ -240,7 +262,7 @@ function DimensionTab() {
 
       {/* 第三行：项目状态 + 任务优先级 */}
       <div className="bi-grid-3">
-        <ChartCard title="项目状态分布" icon="fa-solid fa-diagram-project">
+        <ChartCard title="项目状态分布" icon="fa-solid fa-diagram-project" show={data.byProjectStatus !== null}>
           <div className="chart-container" style={{ height: 260 }}>
             {data.byProjectStatus?.length ? (
               <ResponsiveContainer>
@@ -256,7 +278,7 @@ function DimensionTab() {
           </div>
         </ChartCard>
 
-        <ChartCard title="任务优先级分布" icon="fa-solid fa-list-check">
+        <ChartCard title="任务优先级分布" icon="fa-solid fa-list-check" show={data.byTaskPriority !== null}>
           <div className="chart-container" style={{ height: 260 }}>
             {data.byTaskPriority?.length ? (
               <ResponsiveContainer>
@@ -274,7 +296,7 @@ function DimensionTab() {
           </div>
         </ChartCard>
 
-        <ChartCard title="采购订单状态" icon="fa-solid fa-file-invoice">
+        <ChartCard title="采购订单状态" icon="fa-solid fa-file-invoice" show={data.byOrderStatus !== null}>
           <div className="chart-container" style={{ height: 260 }}>
             {data.byOrderStatus?.length ? (
               <ResponsiveContainer>
@@ -293,7 +315,7 @@ function DimensionTab() {
 
       {/* 第四行：发票状态 + 供应商评级 + 销售趋势 */}
       <div className="bi-grid-3">
-        <ChartCard title="发票状态分布" icon="fa-solid fa-receipt">
+        <ChartCard title="发票状态分布" icon="fa-solid fa-receipt" show={data.byInvoiceStatus !== null}>
           <div className="chart-container" style={{ height: 260 }}>
             {data.byInvoiceStatus?.length ? (
               <ResponsiveContainer>
@@ -309,7 +331,7 @@ function DimensionTab() {
           </div>
         </ChartCard>
 
-        <ChartCard title="供应商信用评级" icon="fa-solid fa-star">
+        <ChartCard title="供应商信用评级" icon="fa-solid fa-star" show={data.bySupplierRating !== null}>
           <div className="chart-container" style={{ height: 260 }}>
             {data.bySupplierRating?.length ? (
               <ResponsiveContainer>
@@ -325,7 +347,7 @@ function DimensionTab() {
           </div>
         </ChartCard>
 
-        <ChartCard title="销售月度趋势" icon="fa-solid fa-chart-line">
+        <ChartCard title="销售月度趋势" icon="fa-solid fa-chart-line" show={data.salesTrend !== null}>
           <div className="chart-container" style={{ height: 260 }}>
             {data.salesTrend?.length ? (
               <ResponsiveContainer>
@@ -380,7 +402,7 @@ function TrendTab() {
 
       {/* 财务收支趋势 */}
       <div className="bi-grid-2">
-        <ChartCard title="收支趋势" icon="fa-solid fa-chart-line">
+        <ChartCard title="收支趋势" icon="fa-solid fa-chart-line" show={data.financeTrend !== null}>
           <div className="chart-container" style={{ height: 320 }}>
             {data.financeTrend?.length ? (
               <ResponsiveContainer>
@@ -398,7 +420,7 @@ function TrendTab() {
           </div>
         </ChartCard>
 
-        <ChartCard title="应收应付趋势" icon="fa-solid fa-scale-balanced">
+        <ChartCard title="应收应付趋势" icon="fa-solid fa-scale-balanced" show={data.arApTrend !== null}>
           <div className="chart-container" style={{ height: 320 }}>
             {data.arApTrend?.length ? (
               <ResponsiveContainer>
@@ -421,7 +443,7 @@ function TrendTab() {
 
       {/* 客户 + 线索 */}
       <div className="bi-grid-2">
-        <ChartCard title="新增客户趋势" icon="fa-solid fa-user-plus">
+        <ChartCard title="新增客户趋势" icon="fa-solid fa-user-plus" show={data.customerTrend !== null}>
           <div className="chart-container" style={{ height: 300 }}>
             {data.customerTrend?.length ? (
               <ResponsiveContainer>
@@ -437,7 +459,7 @@ function TrendTab() {
           </div>
         </ChartCard>
 
-        <ChartCard title="销售线索趋势" icon="fa-solid fa-funnel-dollar">
+        <ChartCard title="销售线索趋势" icon="fa-solid fa-funnel-dollar" show={data.leadTrend !== null}>
           <div className="chart-container" style={{ height: 300 }}>
             {data.leadTrend?.length ? (
               <ResponsiveContainer>
@@ -459,7 +481,7 @@ function TrendTab() {
 
       {/* 库存 + 任务 + 工单 */}
       <div className="bi-grid-2">
-        <ChartCard title="出入库趋势" icon="fa-solid fa-warehouse">
+        <ChartCard title="出入库趋势" icon="fa-solid fa-warehouse" show={data.inventoryTrend !== null}>
           <div className="chart-container" style={{ height: 300 }}>
             {data.inventoryTrend?.length ? (
               <ResponsiveContainer>
@@ -477,7 +499,7 @@ function TrendTab() {
           </div>
         </ChartCard>
 
-        <ChartCard title="工单趋势" icon="fa-solid fa-headset">
+        <ChartCard title="工单趋势" icon="fa-solid fa-headset" show={data.ticketTrend !== null}>
           <div className="chart-container" style={{ height: 300 }}>
             {data.ticketTrend?.length ? (
               <ResponsiveContainer>
@@ -497,7 +519,7 @@ function TrendTab() {
       </div>
 
       {/* 任务完成趋势 */}
-      <ChartCard title="任务完成趋势" icon="fa-solid fa-check-double">
+      <ChartCard title="任务完成趋势" icon="fa-solid fa-check-double" show={data.taskTrend !== null}>
         <div className="chart-container" style={{ height: 280 }}>
           {data.taskTrend?.length ? (
             <ResponsiveContainer>
@@ -518,9 +540,18 @@ function TrendTab() {
 
 /* ============ Tab 4: 预测与报表 ============ */
 function ForecastTab() {
+  const { user } = useContext(AuthContext)
+  const can = (perm) => hasPermission(user?.permissions, perm)
+  const reportTypes = [
+    { key: 'sales', label: '销售报表', icon: 'fa-solid fa-chart-bar', module: 'crm' },
+    { key: 'finance', label: '财务报表', icon: 'fa-solid fa-coins', module: 'finance' },
+    { key: 'inventory', label: '库存报表', icon: 'fa-solid fa-boxes-stacked', module: 'inventory' },
+    { key: 'hr', label: '人力资源报表', icon: 'fa-solid fa-users', module: 'hr' },
+    { key: 'projects', label: '项目报表', icon: 'fa-solid fa-diagram-project', module: 'projects' },
+  ].filter(rt => can(rt.module))
   const [forecast, setForecast] = useState(null)
   const [loading, setLoading] = useState(true)
-  const [reportType, setReportType] = useState('sales')
+  const [reportType, setReportType] = useState(() => reportTypes[0]?.key || '')
   const [reportData, setReportData] = useState(null)
   const [reportLoading, setReportLoading] = useState(false)
   const [reportError, setReportError] = useState('')
@@ -532,10 +563,11 @@ function ForecastTab() {
   }, [])
 
   useEffect(() => {
-    loadReport()
+    if (reportType) loadReport()
   }, [reportType])
 
   const loadReport = () => {
+    if (!reportType) return
     setReportLoading(true)
     setReportError('')
     const params = new URLSearchParams()
@@ -549,6 +581,7 @@ function ForecastTab() {
   }
 
   const exportReport = () => {
+    if (!reportType) return
     const token = localStorage.getItem('erp_token')
     const params = new URLSearchParams()
     if (dateRange.start_date) params.set('start_date', dateRange.start_date)
@@ -561,13 +594,8 @@ function ForecastTab() {
   if (loading) return <div className="loading"><div className="spinner" /></div>
   if (!forecast) return <div className="empty-state"><i className="fa-solid fa-circle-exclamation" /><p>数据加载失败</p></div>
 
-  const reportTypes = [
-    { key: 'sales', label: '销售报表', icon: 'fa-solid fa-chart-bar' },
-    { key: 'finance', label: '财务报表', icon: 'fa-solid fa-coins' },
-    { key: 'inventory', label: '库存报表', icon: 'fa-solid fa-boxes-stacked' },
-    { key: 'hr', label: '人力资源报表', icon: 'fa-solid fa-users' },
-    { key: 'projects', label: '项目报表', icon: 'fa-solid fa-diagram-project' },
-  ]
+  const hasFinanceForecast = forecast.forecastIncome !== null || forecast.forecastExpense !== null
+  const hasCrmForecast = forecast.forecastCustomers !== null || forecast.winRate !== null
 
   // 合并历史数据和预测数据
   const incomeHistory = forecast.incomeHistory || []
@@ -597,16 +625,20 @@ function ForecastTab() {
   return (
     <div className="bi-tab-content">
       {/* 预测概览 */}
-      <SectionTitle title="智能预测" desc="基于历史数据的趋势预测" />
-      <div className="bi-kpi-grid">
-        <KpiCard icon="fa-solid fa-chart-line" label="下月预计收入" value={forecast.forecastIncome} color="#10b981" prefix="¥" sub="线性回归预测" />
-        <KpiCard icon="fa-solid fa-chart-line" label="下月预计支出" value={forecast.forecastExpense} color="#ef4444" prefix="¥" sub="线性回归预测" />
-        <KpiCard icon="fa-solid fa-users" label="预计新增客户" value={forecast.forecastCustomers} color="#0ea5e9" sub="下月预测" />
-        <KpiCard icon="fa-solid fa-trophy" label="当前赢单率" value={`${forecast.winRate ?? 0}%`} color="#f59e0b" sub={`管道价值 ${moneyFmt(forecast.pipelineValue)}`} />
-      </div>
+      {(hasFinanceForecast || hasCrmForecast) && (
+        <>
+          <SectionTitle title="智能预测" desc="基于历史数据的趋势预测" />
+          <div className="bi-kpi-grid">
+            {forecast.forecastIncome !== null && <KpiCard icon="fa-solid fa-chart-line" label="下月预计收入" value={forecast.forecastIncome} color="#10b981" prefix="¥" sub="线性回归预测" />}
+            {forecast.forecastExpense !== null && <KpiCard icon="fa-solid fa-chart-line" label="下月预计支出" value={forecast.forecastExpense} color="#ef4444" prefix="¥" sub="线性回归预测" />}
+            {forecast.forecastCustomers !== null && <KpiCard icon="fa-solid fa-users" label="预计新增客户" value={forecast.forecastCustomers} color="#0ea5e9" sub="下月预测" />}
+            {forecast.winRate !== null && <KpiCard icon="fa-solid fa-trophy" label="当前赢单率" value={`${forecast.winRate ?? 0}%`} color="#f59e0b" sub={`管道价值 ${moneyFmt(forecast.pipelineValue)}`} />}
+          </div>
+        </>
+      )}
 
       {/* 收支预测图表 */}
-      <ChartCard title="收支趋势与预测" icon="fa-solid fa-wand-magic-sparkles" extra={<span className="bi-forecast-legend"><span className="bi-forecast-dot actual" />实际 <span className="bi-forecast-dot predict" />预测</span>}>
+      <ChartCard title="收支趋势与预测" icon="fa-solid fa-wand-magic-sparkles" show={hasFinanceForecast} extra={<span className="bi-forecast-legend"><span className="bi-forecast-dot actual" />实际 <span className="bi-forecast-dot predict" />预测</span>}>
         <div className="chart-container" style={{ height: 320 }}>
           {forecastChartData.length > 1 ? (
             <ResponsiveContainer>
@@ -710,8 +742,10 @@ function ForecastTab() {
       )}
 
       {/* 报表中心 */}
-      <SectionTitle title="报表中心" desc="选择报表类型查看详情，支持导出CSV" />
-      <div className="bi-report-section">
+      {reportTypes.length > 0 ? (
+        <>
+          <SectionTitle title="报表中心" desc="选择报表类型查看详情，支持导出CSV" />
+          <div className="bi-report-section">
         <div className="bi-report-toolbar">
           <div className="bi-report-types">
             {reportTypes.map(rt => (
@@ -1020,7 +1054,11 @@ function ForecastTab() {
         ) : (
           <div className="empty-state"><i className="fa-solid fa-file-circle-question" /><p>请选择报表类型并查询</p></div>
         )}
-      </div>
+          </div>
+        </>
+      ) : (
+        <div className="empty-state"><i className="fa-solid fa-lock" /><p>当前账号没有可查看的报表</p></div>
+      )}
     </div>
   )
 }

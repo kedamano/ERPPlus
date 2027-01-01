@@ -177,13 +177,19 @@ const openModule = async (name) => {
 describe('CoreHR page', () => {
   beforeEach(() => { vi.clearAllMocks(); mockState.transferStatus = 'pending'; mockState.offboardingStatus = 'pending'; mockState.secondmentStatus = 'draft' })
 
-  it('renders 12 core HR modules and the workbench', async () => {
+  it('renders 12 core HR modules on the navigation page', async () => {
     renderPage()
     expect(screen.getByText('核心人力云')).toBeInTheDocument()
     expect(CORE_HR_MODULES).toHaveLength(12)
     for (const mod of CORE_HR_MODULES) {
       expect(screen.getAllByText(mod.name).length).toBeGreaterThan(0)
     }
+    expect(document.querySelector('.cloud-nav')).toBeNull()
+    expect(api.get).not.toHaveBeenCalledWith('/core-hr/workbench')
+  })
+
+  it('renders the workbench module page', async () => {
+    renderPage({ permissions: '["*"]' }, '/hr-suite/workbench')
     await waitFor(() => expect(api.get).toHaveBeenCalledWith('/core-hr/workbench'))
     expect(await screen.findByText('HR 智能助手 · 待办事项')).toBeInTheDocument()
     expect((await screen.findAllByText('张伟')).length).toBeGreaterThan(0)
@@ -191,7 +197,7 @@ describe('CoreHR page', () => {
   })
 
   it('receives a department report from the workbench', async () => {
-    renderPage()
+    renderPage({ permissions: '["*"]' }, '/hr-suite/workbench')
     const btn = await screen.findByRole('button', { name: '接收报到' })
     fireEvent.click(btn)
     await waitFor(() => expect(api.post).toHaveBeenCalledWith('/core-hr/department-reports/ob1/receive', {}))
@@ -332,12 +338,14 @@ describe('CoreHR page', () => {
     expect(screen.getAllByText('入职管理').length).toBeGreaterThan(0)
     expect(screen.getAllByText('自助服务中心').length).toBeGreaterThan(0)
     expect(screen.queryByText('劳动合同')).not.toBeInTheDocument()
+    fireEvent.click(screen.getAllByRole('button', { name: /入职管理/ })[0])
     expect(await screen.findByRole('button', { name: /新增入职/ })).toBeInTheDocument()
   })
 
   it('allows self-service approvers to see all requests', async () => {
     renderPage({ permissions: '["hr.self_service"]' })
     expect(screen.getAllByText('自助服务中心').length).toBeGreaterThan(0)
+    fireEvent.click(screen.getAllByRole('button', { name: /自助服务中心/ })[0])
     expect(await screen.findByText('全部自助申请')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '通过' })).toBeInTheDocument()
   })
@@ -346,6 +354,7 @@ describe('CoreHR page', () => {
     renderPage({ permissions: '["dashboard","self"]' })
     expect(screen.queryByText('人事工作台')).not.toBeInTheDocument()
     expect(screen.getAllByText('自助服务中心').length).toBeGreaterThan(0)
+    fireEvent.click(screen.getAllByRole('button', { name: /自助服务中心/ })[0])
     expect(await screen.findByText('发起自助申请')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '通过' })).not.toBeInTheDocument()
   })

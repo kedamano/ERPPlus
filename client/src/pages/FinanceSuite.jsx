@@ -1,8 +1,9 @@
-import { Suspense, lazy, useContext, useEffect, useMemo } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Suspense, lazy, useContext, useMemo } from 'react'
 import { AuthContext } from '../App'
 import { hasPermission, parsePermissions } from '../utils/permissions'
 import CloudWorkspace from '../components/CloudWorkspace'
+import CloudHub from '../components/CloudHub'
+import { useCloudModuleId } from '../utils/cloudRoute'
 import './FinanceSuite.css'
 
 const GlModule = lazy(() => import('./finance-suite/GlModule'))
@@ -46,7 +47,7 @@ function ModuleFallback() {
 
 export default function FinanceSuitePage() {
   const { user } = useContext(AuthContext)
-  const [searchParams, setSearchParams] = useSearchParams()
+  const moduleId = useCloudModuleId('/finance-suite')
   const perms = parsePermissions(user?.permissions)
   const modules = useMemo(
     () => FINANCE_MODULES.filter(mod => hasPermission(perms, `finance.${mod.id}`)),
@@ -56,22 +57,26 @@ export default function FinanceSuitePage() {
     () => FINANCE_GROUPS.map(group => ({ ...group, ids: group.ids.filter(id => modules.some(m => m.id === id)) })).filter(group => group.ids.length > 0),
     [modules]
   )
-  const requestedId = searchParams.get('module')
-  const active = useMemo(() => modules.find(m => m.id === requestedId) || modules[0], [modules, requestedId])
+  const active = useMemo(() => modules.find(m => m.id === moduleId) || null, [modules, moduleId])
   const ActiveComponent = active?.Component
+  const badges = [
+    { icon: 'fa-solid fa-cubes', label: `${modules.length} 个可用模块` },
+    ...(modules.some(m => m.id === 'shared') ? [{ icon: 'fa-solid fa-list-check', label: '共享运营 22 项' }] : []),
+    { icon: 'fa-solid fa-globe', label: '多组织多币种' },
+  ]
 
-  useEffect(() => {
-    if (modules.length > 0 && requestedId && !modules.some(m => m.id === requestedId)) {
-      const next = new URLSearchParams(searchParams)
-      next.set('module', modules[0].id)
-      setSearchParams(next, { replace: true })
-    }
-  }, [modules, requestedId, searchParams, setSearchParams])
-
-  const selectModule = (id) => {
-    const next = new URLSearchParams(searchParams)
-    next.set('module', id)
-    setSearchParams(next, { replace: true })
+  if (!moduleId) {
+    return (
+      <CloudHub
+        title="财务云"
+        subtitle="10 大财务产品模块 · 业财一体 · 多组织多币种 · AI 数字员工"
+        icon="fa-solid fa-landmark"
+        badges={badges}
+        modules={modules}
+        groups={groups}
+        basePath="/finance-suite"
+      />
+    )
   }
 
   return (
@@ -79,16 +84,9 @@ export default function FinanceSuitePage() {
       title="财务云"
       subtitle="10 大财务产品模块 · 业财一体 · 多组织多币种 · AI 数字员工"
       icon="fa-solid fa-landmark"
-      badges={[
-        { icon: 'fa-solid fa-cubes', label: `${modules.length} 个可用模块` },
-        ...(modules.some(m => m.id === 'shared') ? [{ icon: 'fa-solid fa-list-check', label: '共享运营 22 项' }] : []),
-        { icon: 'fa-solid fa-globe', label: '多组织多币种' },
-      ]}
-      modules={modules}
-      groups={groups}
-      activeId={active?.id}
-      onSelect={selectModule}
-      navLabel="财务云模块"
+      badges={badges}
+      active={active}
+      backTo="/finance-suite"
     >
       <Suspense fallback={<ModuleFallback />}>
         {ActiveComponent ? <ActiveComponent key={active.id} /> : <div className="fs-empty">当前账号没有可访问的财务云模块</div>}

@@ -1,8 +1,9 @@
-import { Suspense, lazy, useContext, useEffect, useMemo } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Suspense, lazy, useContext, useMemo } from 'react'
 import { AuthContext } from '../App'
 import { hasPermission, parsePermissions } from '../utils/permissions'
 import CloudWorkspace from '../components/CloudWorkspace'
+import CloudHub from '../components/CloudHub'
+import { useCloudModuleId } from '../utils/cloudRoute'
 import './FinanceSuite.css'
 import './OperationsSuite.css'
 
@@ -37,7 +38,7 @@ function ModuleFallback() {
 
 export default function OperationsSuite() {
   const { user } = useContext(AuthContext)
-  const [searchParams, setSearchParams] = useSearchParams()
+  const moduleId = useCloudModuleId('/operations')
   const perms = parsePermissions(user?.permissions)
   const modules = useMemo(
     () => OPERATIONS_MODULES.filter(mod => hasPermission(perms, `operations.${mod.id}`) || hasPermission(perms, mod.id)),
@@ -47,22 +48,29 @@ export default function OperationsSuite() {
     () => OPERATIONS_GROUPS.map(group => ({ ...group, ids: group.ids.filter(id => modules.some(m => m.id === id)) })).filter(group => group.ids.length > 0),
     [modules]
   )
-  const requestedId = searchParams.get('module')
-  const active = useMemo(() => modules.find(m => m.id === requestedId) || modules[0], [modules, requestedId])
+  const active = useMemo(() => modules.find(m => m.id === moduleId) || null, [modules, moduleId])
   const ActiveComponent = active?.Component
+  const badges = [
+    ...(modules.some(m => m.id === 'production') ? [{ icon: 'fa-solid fa-industry', label: '生产制造' }] : []),
+    ...(modules.some(m => m.id === 'logistics') ? [{ icon: 'fa-solid fa-truck-fast', label: '物流履约' }] : []),
+    ...(modules.some(m => m.id === 'collaboration') ? [{ icon: 'fa-solid fa-diagram-project', label: '协同工作流' }] : []),
+    ...(modules.some(m => m.id === 'integration') ? [{ icon: 'fa-solid fa-plug', label: '开放集成' }] : []),
+    ...(modules.some(m => m.id === 'compliance') ? [{ icon: 'fa-solid fa-shield-halved', label: '合规风控' }] : []),
+  ]
 
-  useEffect(() => {
-    if (modules.length > 0 && requestedId && !modules.some(m => m.id === requestedId)) {
-      const next = new URLSearchParams(searchParams)
-      next.set('module', modules[0].id)
-      setSearchParams(next, { replace: true })
-    }
-  }, [modules, requestedId, searchParams, setSearchParams])
-
-  const selectModule = (id) => {
-    const next = new URLSearchParams(searchParams)
-    next.set('module', id)
-    setSearchParams(next, { replace: true })
+  if (!moduleId) {
+    return (
+      <CloudHub
+        title="运营协同云"
+        subtitle="生产制造 · 物流履约 · 协同工作流 · 开放集成 · 合规风控一体化运营平台"
+        icon="fa-solid fa-cubes"
+        badges={badges}
+        modules={modules}
+        groups={groups}
+        basePath="/operations"
+        className="ops-page"
+      />
+    )
   }
 
   return (
@@ -70,18 +78,9 @@ export default function OperationsSuite() {
       title="运营协同云"
       subtitle="生产制造 · 物流履约 · 协同工作流 · 开放集成 · 合规风控一体化运营平台"
       icon="fa-solid fa-cubes"
-      badges={[
-        ...(modules.some(m => m.id === 'production') ? [{ icon: 'fa-solid fa-industry', label: '生产制造' }] : []),
-        ...(modules.some(m => m.id === 'logistics') ? [{ icon: 'fa-solid fa-truck-fast', label: '物流履约' }] : []),
-        ...(modules.some(m => m.id === 'collaboration') ? [{ icon: 'fa-solid fa-diagram-project', label: '协同工作流' }] : []),
-        ...(modules.some(m => m.id === 'integration') ? [{ icon: 'fa-solid fa-plug', label: '开放集成' }] : []),
-        ...(modules.some(m => m.id === 'compliance') ? [{ icon: 'fa-solid fa-shield-halved', label: '合规风控' }] : []),
-      ]}
-      modules={modules}
-      groups={groups}
-      activeId={active?.id}
-      onSelect={selectModule}
-      navLabel="运营协同云模块"
+      badges={badges}
+      active={active}
+      backTo="/operations"
       className="ops-page"
     >
       <Suspense fallback={<ModuleFallback />}>
