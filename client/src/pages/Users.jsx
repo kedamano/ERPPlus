@@ -1,7 +1,8 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import api from '../utils/api'
 import Pagination from '../components/Pagination'
 import { SearchInput, SelectInput, TextInput } from '../components/ui/FormControls'
+import { ErrorState, LoadingState } from '../components/ui/StateView'
 import { notifyError, notifySuccess } from '../utils/feedback'
 
 function safeParse(value, fallback) {
@@ -51,6 +52,8 @@ export default function UsersPage() {
   const [depts, setDepts] = useState([])
   const [fieldRegistry, setFieldRegistry] = useState({ entities: [], dataScopes: SCOPE_OPTIONS.map(s => s.key) })
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
   const [search, setSearch] = useState('')
   const [modal, setModal] = useState(null)
   const [form, setForm] = useState({})
@@ -61,24 +64,26 @@ export default function UsersPage() {
   const [limit] = useState(20)
 
   useEffect(() => {
-    loadAll()
     api.get('/users/authz/fields').then(setFieldRegistry).catch(() => {})
   }, [])
 
-  const loadAll = (p = page, s = search) => {
+  const loadAll = useCallback((p = page, s = search) => {
     setLoading(true)
+    setError('')
     Promise.all([
       api.get('/users', { params: { page: p, limit, search: s } }),
       api.get('/users/roles/list'),
       api.get('/users/departments/list'),
     ]).then(([u, r, d]) => {
-      setUsers(u.data || []); setRoles(r); setDepts(d)
+      setUsers(u.data || []); setRoles(Array.isArray(r) ? r : []); setDepts(Array.isArray(d) ? d : [])
       setTotal(u.total || 0); setTotalPages(u.totalPages || Math.ceil((u.total || 0) / limit))
-    }).finally(() => setLoading(false))
-  }
+    }).catch(e => setError(e?.error || e?.message || '加载用户数据失败')).finally(() => setLoading(false))
+  }, [page, search, limit])
+
+  useEffect(() => { loadAll(page, search) }, [page, search, loadAll])
 
   const handleSearch = (e) => { setSearch(e.target.value); setPage(1) }
-  const handlePageChange = (p) => { setPage(p); loadAll(p, search) }
+  const handlePageChange = (p) => setPage(p)
 
   const openModal = (type, data = {}) => { setModal(type); setForm(data) }
   const closeModal = () => { setModal(null); setForm({}) }
@@ -88,25 +93,29 @@ export default function UsersPage() {
     if (!form.full_name?.trim()) return notifyError('姓名不能为空')
     if (!form.email?.trim()) return notifyError('邮箱不能为空')
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) return notifyError('请输入有效的邮箱地址')
+    setSaving(true)
     try {
       const payload = { ...form, username: form.username.trim(), full_name: form.full_name.trim(), email: form.email.trim() }
       if (form.id) await api.put(`/users/${form.id}`, payload)
       else await api.post('/users', payload)
       notifySuccess('用户已保存')
       closeModal(); loadAll(page, search)
-    } catch (e) { notifyError(e, '保存失败') }
+    } catch (e) { notifyError(e, '保存失败') } finally { setSaving(false) }
   }
 
   // ===== 角色授权编辑 =====
   const openRoleEditor = (role = null) => {
+    const parsedPerms = role ? safeParse(role.permissions, []) : []
+    const parsedMenus = role ? safeParse(role.menus, []) : []
+    const parsedFields = role ? safeParse(role.fields, {}) : {}
     const base = role ? {
       id: role.id,
-      name: role.name,
+      name: role.name || '',
       description: role.description || '',
-      permissions: safeParse(role.permissions, []),
-      menus: safeParse(role.menus, []),
+      permissions: Array.isArray(parsedPerms) ? parsedPerms : [],
+      menus: Array.isArray(parsedMenus) ? parsedMenus : [],
       data_scope: role.data_scope || 'self',
-      fields: safeParse(role.fields, {}),
+      fields: parsedFields && typeof parsedFields === 'object' && !Array.isArray(parsedFields) ? parsedFields : {},
     } : {
       name: '', description: '', permissions: [], menus: [], data_scope: 'self', fields: {},
     }
@@ -138,12 +147,13 @@ export default function UsersPage() {
       data_scope: roleForm.data_scope,
       fields: roleForm.fields,
     }
+    setSaving(true)
     try {
       if (roleForm.id) await api.put(`/users/roles/${roleForm.id}`, payload)
       else await api.post('/users/roles', payload)
       notifySuccess('角色已保存')
       setRoleForm(null); loadAll(page, search)
-    } catch (e) { notifyError(e, '保存角色失败') }
+    } catch (e) { notifyError(e, '保存角色失败') } finally { setSaving(false) }
   }
 
   const deleteRole = async (role) => {
@@ -162,11 +172,12 @@ export default function UsersPage() {
   }
 
   const saveUserRoles = async () => {
+    setSaving(true)
     try {
       await api.put(`/users/${form.id}/roles`, { role_ids: form.role_ids })
       notifySuccess('角色分配已保存')
       closeModal(); loadAll(page, search)
-    } catch (e) { notifyError(e, '角色分配失败') }
+    } catch (e) { notifyError(e, '角色分配失败') } finally { setSaving(false) }
   }
 
   const tabs = [
@@ -200,10 +211,12 @@ export default function UsersPage() {
       {tab === 'users' && (
         <>
           <div className="search-bar">
-            <SearchInput className="search-input" placeholder="搜索用户..." value={search} onChange={handleSearch} />
+            <SearchInput className="search-input" placeholder="搜索姓名 / 用户名 / 邮箱" value={search} onChange={handleSearch} aria-label="搜索用户" />
             <button className="btn btn-primary" onClick={() => openModal('user')}><i className="fa-solid fa-user-plus"/>新增用户</button>
           </div>
-          {loading ? <div className="loading"><div className="spinner" /></div> : (
+          {loading ? <div className="loading"><div className="spinner" /></div> : error ? (
+            <ErrorState message={error} onRetry={() => loadAll(page, search)} />
+          ) : (
             <>
             <div className="card">
               <div className="card-body" style={{ padding: 0 }}>
@@ -264,11 +277,16 @@ export default function UsersPage() {
               <i className="fa-solid fa-plus" />新建角色
             </button>
           </div>
+          {loading ? <LoadingState text="加载角色..." /> : error ? (
+            <ErrorState message={error} onRetry={() => loadAll(page, search)} />
+          ) : (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 16 }}>
             {roles.length === 0 ? <div className="card empty-cell">暂无角色</div> : roles.map(r => {
               const perms = safeParse(r.permissions, [])
               const menus = safeParse(r.menus, [])
-              const scopeLabel = (SCOPE_OPTIONS.find(s => s.key === r.data_scope) || {}).label || r.data_scope
+              const permList = Array.isArray(perms) ? perms : []
+              const menuList = Array.isArray(menus) ? menus : []
+              const scopeLabel = (SCOPE_OPTIONS.find(s => s.key === r.data_scope) || {}).label || r.data_scope || '-'
               return (
                 <div key={r.id} className="card">
                   <div className="card-header">
@@ -284,21 +302,21 @@ export default function UsersPage() {
                       <span className="badge badge-info">{scopeLabel}</span>
                     </div>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
-                      {perms.map(p => (
+                      {permList.map(p => (
                         <span key={p} className="badge badge-secondary" style={{ fontSize: 11 }}>{p === '*' ? '全部权限' : (MODULE_LABEL[p] || p)}</span>
                       ))}
                     </div>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 12 }}>
-                      {menus.slice(0, 6).map(m => (
+                      {menuList.slice(0, 6).map(m => (
                         <span key={m} className="badge" style={{ fontSize: 11, background: 'var(--primary-light)', color: 'var(--primary)' }}>{MENU_LABEL[m] || m}</span>
                       ))}
-                      {menus.length > 6 && <span className="badge badge-secondary" style={{ fontSize: 11 }}>+{menus.length - 6}</span>}
+                      {menuList.length > 6 && <span className="badge badge-secondary" style={{ fontSize: 11 }}>+{menuList.length - 6}</span>}
                     </div>
                     <div style={{ display: 'flex', gap: 6 }}>
                       <button className="btn btn-secondary btn-sm" onClick={() => openRoleEditor(r)}>
                         <i className="fa-solid fa-sliders" />配置授权
                       </button>
-                      <button className="btn btn-sm" style={{ background: 'var(--danger-soft)', color: 'var(--danger)', border: 'none' }} onClick={() => deleteRole(r)}>
+                      <button className="btn btn-sm" style={{ background: 'var(--danger-soft)', color: 'var(--danger)', border: 'none' }} onClick={() => deleteRole(r)} title="删除角色" aria-label={`删除角色 ${r.name || ''}`}>
                         <i className="fa-solid fa-trash-can" />
                       </button>
                     </div>
@@ -307,10 +325,14 @@ export default function UsersPage() {
               )
             })}
           </div>
+          )}
         </>
       )}
 
       {tab === 'departments' && (
+        loading ? <LoadingState text="加载部门..." /> : error ? (
+          <ErrorState message={error} onRetry={() => loadAll(page, search)} />
+        ) : (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 16 }}>
           {depts.length === 0 ? <div className="card empty-cell">暂无部门</div> : depts.map(d => (
             <div key={d.id} className="card">
@@ -331,6 +353,7 @@ export default function UsersPage() {
             </div>
           ))}
         </div>
+        )
       )}
 
       {/* 用户弹窗 */}
@@ -369,7 +392,7 @@ export default function UsersPage() {
                 </div>
               </div>
             </div>
-            <div className="modal-footer"><button className="btn btn-secondary" onClick={closeModal}>取消</button><button className="btn btn-primary" onClick={saveUser}>保存</button></div>
+            <div className="modal-footer"><button className="btn btn-secondary" onClick={closeModal} disabled={saving}>取消</button><button className="btn btn-primary" onClick={saveUser} disabled={saving}>{saving ? '保存中...' : '保存'}</button></div>
           </div>
         </div>
       )}
@@ -406,8 +429,8 @@ export default function UsersPage() {
               ))}
             </div>
             <div className="modal-footer">
-              <button className="btn btn-secondary" onClick={closeModal}>取消</button>
-              <button className="btn btn-primary" onClick={saveUserRoles}>保存</button>
+              <button className="btn btn-secondary" onClick={closeModal} disabled={saving}>取消</button>
+              <button className="btn btn-primary" onClick={saveUserRoles} disabled={saving}>{saving ? '保存中...' : '保存'}</button>
             </div>
           </div>
         </div>
@@ -471,7 +494,7 @@ export default function UsersPage() {
                       {{ employees: '员工档案', users: '用户账号' }[ent.entity] || ent.entity}
                     </div>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                      {ent.fields.map(field => (
+                      {(ent.fields || []).map(field => (
                         <label key={field} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, cursor: 'pointer' }}>
                           <input
                             type="checkbox"
@@ -487,8 +510,8 @@ export default function UsersPage() {
               </div>
             </div>
             <div className="modal-footer">
-              <button className="btn btn-secondary" onClick={() => setRoleForm(null)}>取消</button>
-              <button className="btn btn-primary" onClick={saveRole}>保存角色</button>
+              <button className="btn btn-secondary" onClick={() => setRoleForm(null)} disabled={saving}>取消</button>
+              <button className="btn btn-primary" onClick={saveRole} disabled={saving}>{saving ? '保存中...' : '保存角色'}</button>
             </div>
           </div>
         </div>

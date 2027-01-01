@@ -334,7 +334,7 @@ export default function SystemLogs() {
           <div className="stat-card">
             <div className="stat-card-content">
               <span className="stat-card-label">今日请求</span>
-              <span className="stat-card-value">{summary.today}</span>
+              <span className="stat-card-value">{summary.today ?? 0}</span>
             </div>
             <div className="stat-card-icon" style={{ background: 'var(--primary-light)', color: 'var(--primary)' }}>
               <i className="fa-solid fa-globe" />
@@ -343,7 +343,7 @@ export default function SystemLogs() {
           <div className="stat-card">
             <div className="stat-card-content">
               <span className="stat-card-label">今日错误</span>
-              <span className="stat-card-value" style={{ color: summary.errors > 0 ? 'var(--danger)' : undefined }}>{summary.errors}</span>
+              <span className="stat-card-value" style={{ color: (summary.errors ?? 0) > 0 ? 'var(--danger)' : undefined }}>{summary.errors ?? 0}</span>
             </div>
             <div className="stat-card-icon" style={{ background: 'var(--danger-soft)', color: 'var(--danger)' }}>
               <i className="fa-solid fa-bug" />
@@ -352,7 +352,7 @@ export default function SystemLogs() {
           <div className="stat-card">
             <div className="stat-card-content">
               <span className="stat-card-label">今日登录</span>
-              <span className="stat-card-value">{summary.logins}</span>
+              <span className="stat-card-value">{summary.logins ?? 0}</span>
             </div>
             <div className="stat-card-icon" style={{ background: 'var(--success-soft)', color: 'var(--success)' }}>
               <i className="fa-solid fa-right-to-bracket" />
@@ -361,7 +361,7 @@ export default function SystemLogs() {
           <div className="stat-card">
             <div className="stat-card-content">
               <span className="stat-card-label">登录失败</span>
-              <span className="stat-card-value" style={{ color: summary.loginFails > 0 ? 'var(--warning)' : undefined }}>{summary.loginFails}</span>
+              <span className="stat-card-value" style={{ color: (summary.loginFails ?? 0) > 0 ? 'var(--warning)' : undefined }}>{summary.loginFails ?? 0}</span>
             </div>
             <div className="stat-card-icon" style={{ background: 'var(--warning-soft)', color: 'var(--warning)' }}>
               <i className="fa-solid fa-triangle-exclamation" />
@@ -388,7 +388,7 @@ export default function SystemLogs() {
 
       <div className="search-bar">
         <SearchInput
-          placeholder="搜索关键词..."
+          placeholder="搜索当前页日志..."
           value={search}
           onChange={e => setSearch(e.target.value)}
           aria-label="搜索日志"

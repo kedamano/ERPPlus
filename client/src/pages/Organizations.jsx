@@ -69,7 +69,7 @@ export default function OrganizationsPage() {
     try {
       const payload = {
         code: form.code?.trim(), name: form.name.trim(), short_name: form.short_name?.trim(),
-        tax_no: form.tax_no?.trim(), address: form.address?.trim(), phone: form.phone?.trim(), base_currency: form.base_currency,
+        tax_no: form.tax_no?.trim(), address: form.address?.trim(), phone: form.phone?.trim(), base_currency: form.base_currency || 'CNY',
       }
       if (form.id) {
         await api.put(`/organizations/${form.id}`, payload)
@@ -121,12 +121,12 @@ export default function OrganizationsPage() {
       key: 'name', title: '组织名称',
       render: o => (
         <div>
-          <div style={{ fontWeight: 600 }}>{o.name}</div>
+          <div style={{ fontWeight: 600 }}>{o.name || '-'}</div>
           <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{o.short_name || '-'}</div>
         </div>
       ),
     },
-    { key: 'code', title: '编码', render: o => <span style={{ fontFamily: 'monospace', fontSize: 13 }}>{o.code}</span> },
+    { key: 'code', title: '编码', render: o => <span style={{ fontFamily: 'monospace', fontSize: 13 }}>{o.code || '-'}</span> },
     { key: 'tax_no', title: '税号', render: o => <span style={{ fontSize: 13 }}>{o.tax_no || '-'}</span> },
     { key: 'address', title: '地址', render: o => <span style={{ fontSize: 13 }}>{o.address || '-'}</span> },
     { key: 'phone', title: '联系电话', render: o => <span style={{ fontSize: 13 }}>{o.phone || '-'}</span> },
@@ -142,12 +142,12 @@ export default function OrganizationsPage() {
   ]
 
   const currencyColumns = [
-    { key: 'code', title: '币种代码', render: c => <span style={{ fontFamily: 'monospace', fontWeight: 600 }}>{c.code}</span> },
-    { key: 'name', title: '名称', render: c => <span style={{ fontWeight: 500 }}>{c.name}</span> },
+    { key: 'code', title: '币种代码', render: c => <span style={{ fontFamily: 'monospace', fontWeight: 600 }}>{c.code || '-'}</span> },
+    { key: 'name', title: '名称', render: c => <span style={{ fontWeight: 500 }}>{c.name || '-'}</span> },
     { key: 'symbol', title: '符号', render: c => <span>{c.symbol || '-'}</span> },
     {
       key: 'rate_to_base', title: '折算汇率（1 外币 = ? 本位币）', align: 'right',
-      render: c => <span style={{ fontWeight: 600, color: 'var(--primary)' }}>{Number.isFinite(Number(c.rate_to_base)) ? Number(c.rate_to_base).toFixed(4) : '-'}</span>,
+      render: c => <span style={{ fontWeight: 600, color: 'var(--primary)' }}>{c.rate_to_base == null || c.rate_to_base === '' || !Number.isFinite(Number(c.rate_to_base)) ? '-' : Number(c.rate_to_base).toFixed(4)}</span>,
     },
     {
       key: 'is_base', title: '类型',
