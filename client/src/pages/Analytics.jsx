@@ -8,6 +8,7 @@ import {
 } from 'recharts'
 import './Analytics.css'
 import { SelectInput, TextInput } from '../components/ui/FormControls'
+import { ErrorState } from '../components/ui/StateView'
 
 const COLORS = ['#4f46e5', '#6366f1', '#0ea5e9', '#f59e0b', '#ef4444', '#8b5cf6', '#10b981', '#ec4899', '#06b6d4', '#f97316']
 const COLORS20 = ['#4f46e5','#6366f1','#0ea5e9','#06b6d4','#14b8a6','#10b981','#22c55e','#84cc16','#eab308','#f59e0b','#f97316','#ef4444','#ec4899','#d946ef','#a855f7','#8b5cf6','#6366f1','#4f46e5','#4338ca','#3730a3']
@@ -24,7 +25,7 @@ const moneyFmt = n => `¥${fmt(n)}`
 const PROJECT_STATUS_LABEL = { planning: '规划中', in_progress: '进行中', completed: '已完成', on_hold: '暂停', cancelled: '已取消' }
 const TASK_PRIORITY_LABEL = { high: '高', medium: '中', low: '低', urgent: '紧急' }
 const ORDER_STATUS_LABEL = { draft: '草稿', pending: '待审批', approved: '已审批', received: '已收货', cancelled: '已取消' }
-const INVOICE_STATUS_LABEL = { paid: '已付清', partial: '部分付', unpaid: '未付款', overdue: '已逾期' }
+const INVOICE_STATUS_LABEL = { paid: '已结清', partial: '部分结算', unpaid: '未结算', overdue: '已逾期' }
 const SALES_STAGE_LABEL = { lead: '线索', qualified: '意向客户', proposal: '方案制定', negotiation: '商务谈判', won: '赢单', lost: '失单' }
 
 const TABS = [
@@ -92,7 +93,11 @@ function OverviewTab() {
   if (loading) return <div className="loading"><div className="spinner" /></div>
   if (!data) return <div className="empty-state"><i className="fa-solid fa-circle-exclamation" /><p>数据加载失败</p></div>
 
-  const { hr, crm, inventory, finance, projects } = data
+  const hr = data.hr || {}
+  const crm = data.crm || {}
+  const inventory = data.inventory || {}
+  const finance = data.finance || {}
+  const projects = data.projects || {}
 
   return (
     <div className="bi-tab-content">
@@ -368,7 +373,7 @@ function TrendTab() {
             { key: '6m', label: '近6个月' },
             { key: '12m', label: '近12个月' },
           ].map(p => (
-            <button key={p.key} className={`btn btn-sm ${period === p.key ? 'btn-primary' : 'btn-ghost'}`} onClick={() => setPeriod(p.key)}>{p.label}</button>
+            <button key={p.key} type="button" aria-pressed={period === p.key} className={`btn btn-sm ${period === p.key ? 'btn-primary' : 'btn-ghost'}`} onClick={() => setPeriod(p.key)}>{p.label}</button>
           ))}
         </div>
       </div>
@@ -518,6 +523,7 @@ function ForecastTab() {
   const [reportType, setReportType] = useState('sales')
   const [reportData, setReportData] = useState(null)
   const [reportLoading, setReportLoading] = useState(false)
+  const [reportError, setReportError] = useState('')
   const [dateRange, setDateRange] = useState({ start_date: '', end_date: '' })
   const [groupBy, setGroupBy] = useState('')
 
@@ -531,11 +537,15 @@ function ForecastTab() {
 
   const loadReport = () => {
     setReportLoading(true)
+    setReportError('')
     const params = new URLSearchParams()
     if (dateRange.start_date) params.set('start_date', dateRange.start_date)
     if (dateRange.end_date) params.set('end_date', dateRange.end_date)
     if (groupBy) params.set('group_by', groupBy)
-    api.get(`/bi/report/${reportType}?${params}`).then(res => { setReportData(res); setReportLoading(false) }).catch(() => setReportLoading(false))
+    api.get(`/bi/report/${reportType}?${params}`)
+      .then(res => setReportData(res))
+      .catch(e => setReportError(e?.error || e?.message || '加载报表失败'))
+      .finally(() => setReportLoading(false))
   }
 
   const exportReport = () => {
@@ -592,7 +602,7 @@ function ForecastTab() {
         <KpiCard icon="fa-solid fa-chart-line" label="下月预计收入" value={forecast.forecastIncome} color="#10b981" prefix="¥" sub="线性回归预测" />
         <KpiCard icon="fa-solid fa-chart-line" label="下月预计支出" value={forecast.forecastExpense} color="#ef4444" prefix="¥" sub="线性回归预测" />
         <KpiCard icon="fa-solid fa-users" label="预计新增客户" value={forecast.forecastCustomers} color="#0ea5e9" sub="下月预测" />
-        <KpiCard icon="fa-solid fa-trophy" label="当前赢单率" value={`${forecast.winRate}%`} color="#f59e0b" sub={`管道价值 ${moneyFmt(forecast.pipelineValue)}`} />
+        <KpiCard icon="fa-solid fa-trophy" label="当前赢单率" value={`${forecast.winRate ?? 0}%`} color="#f59e0b" sub={`管道价值 ${moneyFmt(forecast.pipelineValue)}`} />
       </div>
 
       {/* 收支预测图表 */}
@@ -705,7 +715,7 @@ function ForecastTab() {
         <div className="bi-report-toolbar">
           <div className="bi-report-types">
             {reportTypes.map(rt => (
-              <button key={rt.key} className={`btn btn-sm ${reportType === rt.key ? 'btn-primary' : 'btn-ghost'}`} onClick={() => setReportType(rt.key)}>
+              <button key={rt.key} type="button" aria-pressed={reportType === rt.key} className={`btn btn-sm ${reportType === rt.key ? 'btn-primary' : 'btn-ghost'}`} onClick={() => setReportType(rt.key)}>
                 <i className={rt.icon} style={{ marginRight: 4 }} />
                 {rt.label}
               </button>
@@ -732,6 +742,8 @@ function ForecastTab() {
 
         {reportLoading ? (
           <div className="loading"><div className="spinner" /></div>
+        ) : reportError ? (
+          <ErrorState message={reportError} onRetry={loadReport} />
         ) : reportData ? (
           <div className="bi-report-content">
             {/* 汇总信息 */}

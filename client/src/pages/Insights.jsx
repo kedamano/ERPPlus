@@ -88,7 +88,7 @@ export default function Insights() {
       const res = await api.post('/insights/subscription/digest', {})
       setSubNotice({
         tone: res?.sent ? 'success' : 'info',
-        text: res?.sent ? `已推送摘要：${res.matched} 条洞察（${res.title}）` : (res?.message || '当前没有可推送的洞察'),
+        text: res?.sent ? `已推送摘要：${res.matched ?? 0} 条洞察（${res.title || '经营洞察摘要'}）` : (res?.message || '当前没有可推送的洞察'),
       })
       loadSubscription()
     } catch (e) {
@@ -164,8 +164,8 @@ export default function Insights() {
 
   const chartData = useMemo(() => {
     if (!data?.finance) return []
-    const actual = data.finance.monthly.slice(-6).map(m => ({
-      month: m.month.slice(5),
+    const actual = (data.finance.monthly || []).slice(-6).map(m => ({
+      month: String(m.month || '').slice(5),
       income: m.income,
       expense: m.expense,
       forecastIncome: null,
@@ -177,7 +177,7 @@ export default function Insights() {
       last.forecastExpense = last.expense
     }
     const forecast = (data.finance.forecast || []).map(f => ({
-      month: f.month.slice(5),
+      month: String(f.month || '').slice(5),
       income: null,
       expense: null,
       forecastIncome: f.income,
@@ -221,8 +221,19 @@ export default function Insights() {
     )
   }
 
-  const { finance, inventory, crm, projects, hr } = data
+  const finance = data.finance || {}
+  const inventory = data.inventory || {}
+  const crm = data.crm || {}
+  const projects = data.projects || {}
+  const hr = data.hr || {}
   const trend = data.history?.trend
+  const scoreChange = trend?.scoreChange ?? 0
+  const dimensionChanges = trend?.dimensionChanges || []
+  const topDebtors = finance.topDebtors || []
+  const reorder = inventory.reorder || []
+  const atRisk = projects.atRisk || []
+  const stages = crm.stages || []
+  const creditRisk = crm.creditRisk || []
 
   return (
     <div className="insights-page">
@@ -291,9 +302,9 @@ export default function Insights() {
           <div className="card-header">
             <h3><i className="fa-solid fa-chart-line header-icon-inline" /> 健康度趋势</h3>
             <div className="history-trend-stats">
-              <span className={`history-delta ${trend.scoreChange > 0 ? 'up' : trend.scoreChange < 0 ? 'down' : 'flat'}`}>
-                <i className={`fa-solid ${trend.scoreChange > 0 ? 'fa-arrow-trend-up' : trend.scoreChange < 0 ? 'fa-arrow-trend-down' : 'fa-minus'}`} />
-                较 7 天前 {trend.scoreChange > 0 ? '+' : ''}{trend.scoreChange} 分
+              <span className={`history-delta ${scoreChange > 0 ? 'up' : scoreChange < 0 ? 'down' : 'flat'}`}>
+                <i className={`fa-solid ${scoreChange > 0 ? 'fa-arrow-trend-up' : scoreChange < 0 ? 'fa-arrow-trend-down' : 'fa-minus'}`} />
+                较 7 天前 {scoreChange > 0 ? '+' : ''}{scoreChange} 分
               </span>
               {trend.resolutionRate != null && (
                 <span className="history-rate">风险关闭率 {trend.resolutionRate}%</span>
@@ -314,7 +325,7 @@ export default function Insights() {
               </ResponsiveContainer>
             </div>
             <div className="history-dims">
-              {trend.dimensionChanges.map(d => (
+              {dimensionChanges.map(d => (
                 <div key={d.key} className="history-dim">
                   <span>{d.label}</span>
                   <strong>{d.score}</strong>
@@ -396,24 +407,25 @@ export default function Insights() {
               <div className="card-body">
                 <div className="aging-list">
                   {AGING_LABELS.map(([key, label, color]) => {
-                    const bucket = finance.aging[key] || { amount: 0, count: 0 }
+                    const bucket = finance.aging?.[key] || { amount: 0, count: 0 }
+                    const amount = bucket.amount || 0
                     const total = finance.receivables || 1
-                    const pct = Math.min(100, (bucket.amount / total) * 100)
+                    const pct = Math.min(100, (amount / total) * 100)
                     return (
                       <div key={key} className="aging-row">
                         <div className="aging-row-head">
                           <span><i className="aging-dot" style={{ background: color }} /> {label}</span>
-                          <span className="aging-amount">{fmtMoney(bucket.amount)} <em>{bucket.count ?? 0} 张</em></span>
+                          <span className="aging-amount">{fmtMoney(amount)} <em>{bucket.count ?? 0} 张</em></span>
                         </div>
                         <div className="aging-bar"><div style={{ width: `${pct}%`, background: color }} /></div>
                       </div>
                     )
                   })}
                 </div>
-                {finance.topDebtors.length > 0 && (
+                {topDebtors.length > 0 && (
                   <div className="debtor-list">
                     <div className="debtor-title">逾期欠款 Top 客户</div>
-                    {finance.topDebtors.map(d => (
+                    {topDebtors.map(d => (
                       <div key={d.id} className="debtor-row">
                         <span className="debtor-name">{d.name} <em>信用 {d.credit_level || '-'}</em></span>
                         <span className="debtor-amount">{fmtMoney(d.amount)}</span>
@@ -433,8 +445,8 @@ export default function Insights() {
             <div className="card-header">
               <h3><i className="fa-solid fa-boxes-stacked header-icon-inline" /> 智能补货建议</h3>
               <div className="replenish-head-actions">
-                <span className="badge badge-warning">{inventory.reorder.length} 个 SKU</span>
-                {inventory.reorder.length > 0 && (
+                <span className="badge badge-warning">{reorder.length} 个 SKU</span>
+                {reorder.length > 0 && (
                   <>
                     <button
                       className="btn btn-secondary btn-sm"
@@ -470,7 +482,7 @@ export default function Insights() {
               </div>
             )}
             <div className="card-body card-body-no-padding">
-              {inventory.reorder.length === 0 ? (
+              {reorder.length === 0 ? (
                 <div className="insights-inline-empty"><i className="fa-solid fa-circle-check" /> 库存充足，暂无补货建议</div>
               ) : (
                 <div className="table-wrap">
@@ -479,7 +491,7 @@ export default function Insights() {
                       <tr><th>产品</th><th>当前 / 安全库存</th><th>建议补货</th><th>预计成本</th></tr>
                     </thead>
                     <tbody>
-                      {inventory.reorder.map(item => (
+                      {reorder.map(item => (
                         <tr key={item.id}>
                           <td>
                             <div style={{ fontWeight: 500 }}>{item.name}</div>
@@ -516,11 +528,11 @@ export default function Insights() {
                 <div><strong className={(projects.overdueTasks ?? 0) > 0 ? 'text-warning' : ''}>{projects.overdueTasks ?? 0}</strong><span>逾期任务</span></div>
                 <div><strong>{projects.budgetUsage ?? 0}%</strong><span>预算使用率</span></div>
               </div>
-              {projects.atRisk.length === 0 ? (
+              {atRisk.length === 0 ? (
                 <div className="insights-inline-empty"><i className="fa-solid fa-circle-check" /> 所有项目进度与成本均在计划内</div>
               ) : (
                 <div className="risk-list">
-                  {projects.atRisk.map(p => (
+                  {atRisk.map(p => (
                     <div key={p.id} className="risk-item">
                       <div className="risk-item-head">
                         <span className="risk-item-name">{p.name}</span>
@@ -547,12 +559,12 @@ export default function Insights() {
               <span className="insights-chart-hint">整体转化率 {crm.conversionRate ?? 0}%</span>
             </div>
             <div className="card-body">
-              {crm.stages.every(s => (s.count ?? 0) === 0) ? (
+              {stages.every(s => (s.count ?? 0) === 0) ? (
                 <div className="insights-inline-empty"><i className="fa-solid fa-inbox" /> 暂无线索数据</div>
               ) : (
                 <div className="funnel-list">
-                  {crm.stages.map((s, i) => {
-                    const max = Math.max(...crm.stages.map(x => x.count ?? 0), 1)
+                  {stages.map((s, i) => {
+                    const max = Math.max(...stages.map(x => x.count ?? 0), 1)
                     const isBottleneck = crm.bottleneck && crm.bottleneck.from === s.stage
                     return (
                       <div key={s.stage} className="funnel-item">
@@ -568,10 +580,10 @@ export default function Insights() {
                   })}
                 </div>
               )}
-              {crm.creditRisk.length > 0 && (
+              {creditRisk.length > 0 && (
                 <div className="debtor-list">
                   <div className="debtor-title">低信用客户欠款</div>
-                  {crm.creditRisk.map(c => (
+                  {creditRisk.map(c => (
                     <div key={c.id} className="debtor-row">
                       <span className="debtor-name">{c.name} <em>信用 {c.credit_level || '-'}</em></span>
                       <span className="debtor-amount">{fmtMoney(c.amount)}</span>
