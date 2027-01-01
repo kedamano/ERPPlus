@@ -140,6 +140,7 @@ export default function InventoryPage() {
     if (!form.supplier_id) { notifyError(null, '请选择供应商'); return }
     const valid = orderItems.filter(i => i.product_id)
     if (valid.length === 0) { notifyError(null, '请至少添加一条采购明细'); return }
+    if (valid.length !== orderItems.length) { notifyError(null, '存在未选择产品的明细行，请先补齐或删除'); return }
     if (valid.some(i => !(Number(i.quantity) > 0))) { notifyError(null, '采购数量必须大于 0'); return }
     if (valid.some(i => Number(i.unit_price) < 0)) { notifyError(null, '采购单价不能为负数'); return }
     try {
@@ -229,7 +230,7 @@ export default function InventoryPage() {
           <div style={{ width: 32, height: 32, borderRadius: 8, background: 'var(--primary-light)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, color: 'var(--primary)', fontSize: 14 }}>
             {(s.name || '?')[0]}
           </div>
-          <div style={{ fontWeight: 500 }}>{s.name}</div>
+          <div style={{ fontWeight: 500 }}>{s.name || '-'}</div>
         </div>
       ),
     },
@@ -279,7 +280,7 @@ export default function InventoryPage() {
     { key: 'expected_date', title: '预计到货', render: o => <span style={{ fontSize: 13 }}>{o.expected_date || '-'}</span> },
     {
       key: 'status', title: '状态',
-      render: o => <span className={`badge ${STATUS_COLORS[o.status] || 'badge-secondary'}`}>{STATUS_LABELS[o.status] || o.status}</span>,
+      render: o => <span className={`badge ${STATUS_COLORS[o.status] || 'badge-secondary'}`}>{STATUS_LABELS[o.status] || o.status || '-'}</span>,
     },
     {
       key: 'actions', title: '操作', width: 170,
@@ -322,10 +323,16 @@ export default function InventoryPage() {
 
       {tab !== 'analysis' && (
         <div className="search-bar">
-          <SearchInput className="search-input" placeholder="搜索产品名称 / 编码，回车确认" value={searchInput}
-            onChange={e => setSearchInput(e.target.value)}
-            onSearch={submitSearch}
-            aria-label="搜索" />
+          {tab !== 'orders' && (
+            <SearchInput
+              className="search-input"
+              placeholder={tab === 'products' ? '搜索产品名称 / 编码，回车确认' : '搜索供应商名称 / 联系人，回车确认'}
+              value={searchInput}
+              onChange={e => setSearchInput(e.target.value)}
+              onSearch={submitSearch}
+              aria-label={tab === 'products' ? '搜索产品' : '搜索供应商'}
+            />
+          )}
           {tab === 'products' && <button className="btn btn-primary" onClick={() => openModal('product')}><i className="fa-solid fa-plus" />新增产品</button>}
           {tab === 'suppliers' && <button className="btn btn-primary" onClick={() => openModal('supplier')}><i className="fa-solid fa-plus" />新增供应商</button>}
           {tab === 'orders' && <button className="btn btn-secondary" onClick={() => setOcrOpen(true)}><i className="fa-solid fa-wand-magic-sparkles" />AI 识别单据</button>}
@@ -345,7 +352,11 @@ export default function InventoryPage() {
           empty={{
             icon: tab === 'products' ? 'fa-solid fa-box-open' : tab === 'suppliers' ? 'fa-solid fa-industry' : 'fa-solid fa-cart-shopping',
             title: tab === 'products' ? '暂无产品' : tab === 'suppliers' ? '暂无供应商' : '暂无采购订单',
-            hint: search ? `没有匹配「${search}」的记录，可尝试更换关键词` : '可点击上方按钮新增，或使用批量导入',
+            hint: search
+              ? `没有匹配「${search}」的记录，可尝试更换关键词`
+              : tab === 'orders'
+                ? '点击「新建采购单」或「AI 识别单据」创建第一张采购订单'
+                : '可点击上方按钮新增，或使用批量导入',
           }}
           pagination={{ page, limit, total, totalPages, onChange: p => setParams({ page: p }) }}
         />

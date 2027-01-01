@@ -202,7 +202,7 @@ export default function CRMPage() {
     { key: 'title', title: '线索标题', sortable: true, render: l => <span style={{ fontWeight: 500 }}>{l.title || '-'}</span> },
     { key: 'customer', title: '客户', render: l => l.customer_full_name || l.customer_name || '-' },
     { key: 'amount', title: '金额', sortable: true, align: 'right', render: l => <span style={{ fontWeight: 600, color: 'var(--primary)' }}>¥{Number(l.amount || 0).toLocaleString()}</span> },
-    { key: 'stage', title: '阶段', render: l => <span className={`badge ${STAGE_COLOR[l.stage] || 'badge-secondary'}`}>{STAGE_LABEL[l.stage] || l.stage}</span> },
+    { key: 'stage', title: '阶段', render: l => <span className={`badge ${STAGE_COLOR[l.stage] || 'badge-secondary'}`}>{STAGE_LABEL[l.stage] || l.stage || '-'}</span> },
     {
       key: 'probability', title: '赢单率',
       render: l => (
@@ -556,12 +556,12 @@ export default function CRMPage() {
         )}
       >
         <div style={{ display: 'flex', gap: 8, marginBottom: 20, flexWrap: 'wrap' }}>
-          <span className={`badge ${STATUS_COLOR[form.status] || 'badge-secondary'}`} style={{ fontSize: 13, padding: '6px 14px' }}>{STATUS_LABEL[form.status] || form.status}</span>
-          <span className={`badge ${PRIORITY_COLOR[form.priority] || 'badge-secondary'}`} style={{ fontSize: 13, padding: '6px 14px' }}>{PRIORITY_LABEL[form.priority] || form.priority}优先级</span>
-          <span className="badge badge-info" style={{ fontSize: 13, padding: '6px 14px' }}>{TYPE_LABEL[form.type] || form.type}</span>
+          <span className={`badge ${STATUS_COLOR[form.status] || 'badge-secondary'}`} style={{ fontSize: 13, padding: '6px 14px' }}>{STATUS_LABEL[form.status] || form.status || '-'}</span>
+          <span className={`badge ${PRIORITY_COLOR[form.priority] || 'badge-secondary'}`} style={{ fontSize: 13, padding: '6px 14px' }}>{PRIORITY_LABEL[form.priority] || form.priority || '-'}优先级</span>
+          <span className="badge badge-info" style={{ fontSize: 13, padding: '6px 14px' }}>{TYPE_LABEL[form.type] || form.type || '-'}</span>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 20 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 16, marginBottom: 20 }}>
           {[
             { label: '关联客户', value: form.customer_name || '未关联' },
             { label: '负责人', value: form.assignee_name || '未分配' },

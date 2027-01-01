@@ -277,7 +277,7 @@ export default function FinancePage() {
       key: 'status', title: '状态',
       render: inv => {
         const s = INVOICE_STATUS[inv.status]
-        const label = s ? (s[tab] || s.purchase) : inv.status
+        const label = s ? (s[tab] || s.purchase) : inv.status || '-'
         return <span className={'badge ' + (s?.cls || 'badge-secondary')}>{label}</span>
       },
     },
@@ -299,12 +299,12 @@ export default function FinancePage() {
   ]
 
   const accountColumns = [
-    { key: 'code', title: '科目编码', sortable: true, render: a => <span style={{ fontFamily: 'monospace', fontWeight: 600, color: 'var(--primary)' }}>{a.code}</span> },
-    { key: 'name', title: '科目名称', render: a => <span style={{ fontWeight: 500 }}>{a.name}</span> },
+    { key: 'code', title: '科目编码', sortable: true, render: a => <span style={{ fontFamily: 'monospace', fontWeight: 600, color: 'var(--primary)' }}>{a.code || '-'}</span> },
+    { key: 'name', title: '科目名称', render: a => <span style={{ fontWeight: 500 }}>{a.name || '-'}</span> },
     {
       key: 'type', title: '科目类型',
       render: a => {
-        const t = ACCOUNT_TYPE[a.type] || { label: a.type, cls: 'badge-secondary' }
+        const t = ACCOUNT_TYPE[a.type] || { label: a.type || '-', cls: 'badge-secondary' }
         return <span className={`badge ${t.cls}`}>{t.label}</span>
       },
     },
@@ -475,9 +475,9 @@ export default function FinancePage() {
           <div className="search-bar">
             <SelectInput  style={{ width: 150 }} value={istatus} onChange={e => setParams({ istatus: e.target.value, page: 1 })} aria-label="按发票状态筛选">
               <option value="">全部状态</option>
-              <option value="unpaid">未付款</option>
-              <option value="partial">部分付款</option>
-              <option value="paid">已付清</option>
+              <option value="unpaid">{tab === 'sales' ? '未收款' : '未付款'}</option>
+              <option value="partial">{tab === 'sales' ? '部分收款' : '部分付款'}</option>
+              <option value="paid">{tab === 'sales' ? '已收清' : '已付清'}</option>
             </SelectInput>
             <div style={{ flex: 1 }} />
             <button className="btn btn-secondary" onClick={() => setOcrOpen(true)}>
