@@ -4,6 +4,7 @@ import Pagination from '../components/Pagination'
 import './SharedPages.css'
 import { NumberInput, SearchInput, SelectInput, TextArea, TextInput } from '../components/ui/FormControls'
 import { notifyError, notifySuccess } from '../utils/feedback'
+import { EmptyState, ErrorState, LoadingState } from '../components/ui/StateView'
 
 const STATUS_MAP = { planning: ['规划中', 'badge-warning'], in_progress: ['进行中', 'badge-primary'], completed: ['已完成', 'badge-success'], on_hold: ['暂停', 'badge-secondary'], cancelled: ['已取消', 'badge-danger'] }
 const PRIORITY_MAP = { high: ['高', 'badge-danger'], medium: ['中', 'badge-warning'], low: ['低', 'badge-secondary'] }
@@ -18,6 +19,9 @@ export default function ProjectsPage() {
   const [users, setUsers] = useState([])
   const [customers, setCustomers] = useState([])
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [tasksLoading, setTasksLoading] = useState(false)
+  const [tasksError, setTasksError] = useState('')
   const [search, setSearch] = useState('')
   const [modal, setModal] = useState(null)
   const [form, setForm] = useState({})
@@ -30,30 +34,38 @@ export default function ProjectsPage() {
 
   useEffect(() => {
     api.get('/projects/stats/overview').then(setStats).catch(() => {})
-    api.get('/users', { params: { limit: 100 } }).then(r => setUsers(r.data || []))
-    api.get('/crm/customers', { params: { limit: 100 } }).then(r => setCustomers(r.data || []))
+    api.get('/users', { params: { limit: 100 } }).then(r => setUsers(r.data || [])).catch(() => {})
+    api.get('/crm/customers', { params: { limit: 100 } }).then(r => setCustomers(r.data || [])).catch(() => {})
   }, [])
 
   const loadProjects = useCallback((p = page, s = search) => {
     setLoading(true)
+    setError('')
     api.get('/projects', { params: { page: p, limit, search: s } }).then(r => {
       setProjects(r.data || [])
       setTotal(r.total || 0)
       setTotalPages(r.totalPages || 1)
-      setLoading(false)
-    }).catch(() => setLoading(false))
+    }).catch(e => {
+      setError(e?.error || e?.message || '加载项目失败')
+    }).finally(() => setLoading(false))
   }, [page, limit, search])
 
   useEffect(() => { loadProjects(page, search) }, [page, search])
 
   const loadTasks = useCallback((projectId, p = 1) => {
+    setTasksLoading(true)
+    setTasksError('')
     api.get(`/projects/${projectId}/tasks`, { params: { page: p, limit: 50 } }).then(r => {
       setTasks(r.data || [])
-    })
+    }).catch(e => {
+      setTasksError(e?.error || e?.message || '加载任务失败')
+    }).finally(() => setTasksLoading(false))
   }, [])
 
   const selectProject = (p) => {
     setSelectedProject(p)
+    setTasks([])
+    setTasksError('')
     setTab('tasks')
     loadTasks(p.id)
   }
@@ -118,9 +130,11 @@ export default function ProjectsPage() {
   const handleSearch = (e) => { setSearch(e.target.value); setPage(1) }
   const handlePageChange = (p) => setPage(p)
 
+  const selectedName = selectedProject?.name || ''
+  const shortProjectName = selectedName.length > 8 ? `${selectedName.slice(0, 8)}...` : selectedName
   const tabs = [
     { id: 'list', label: '项目列表', icon: 'fa-solid fa-list' },
-    ...(selectedProject ? [{ id: 'tasks', label: `${(selectedProject.name || '').slice(0, 8)}... 任务`, icon: 'fa-solid fa-thumbtack' }] : []),
+    ...(selectedProject ? [{ id: 'tasks', label: `${shortProjectName || '项目'} 任务`, icon: 'fa-solid fa-thumbtack' }] : []),
     { id: 'overview', label: '数据概览', icon: 'fa-solid fa-chart-pie' },
   ]
 
@@ -159,10 +173,15 @@ export default function ProjectsPage() {
             <SearchInput className="search-input" placeholder="搜索项目..." value={search} onChange={handleSearch} />
             <button className="btn btn-primary" onClick={() => openModal('project')}><i className="fa-solid fa-plus"/>新建项目</button>
           </div>
-          {loading ? <div className="loading"><div className="spinner" /></div> : (
+          {loading ? <LoadingState text="加载项目..." /> : error ? (
+            <ErrorState message={error} onRetry={() => loadProjects(page, search)} />
+          ) : (
             <>
+            {projects.length === 0 ? (
+              <div className="card"><EmptyState icon="fa-solid fa-diagram-project" title="暂无项目" hint="点击「新建项目」创建第一个项目" /></div>
+            ) : (
             <div className="project-grid">
-              {projects.length === 0 ? <div className="card empty-cell">暂无项目</div> : projects.map(p => (
+              {projects.map(p => (
                 <div key={p.id} className="card project-card">
                   <div className="card-header">
                     <div style={{ minWidth: 0 }}>
@@ -170,7 +189,7 @@ export default function ProjectsPage() {
                       <div className="project-code">{p.code || '-'}</div>
                     </div>
                     <div className="project-badges">
-                      <span className={`badge ${STATUS_MAP[p.status]?.[1] || 'badge-secondary'}`}>{STATUS_MAP[p.status]?.[0] || p.status}</span>
+                      <span className={`badge ${STATUS_MAP[p.status]?.[1] || 'badge-secondary'}`}>{STATUS_MAP[p.status]?.[0] || p.status || '-'}</span>
                       <span className={`badge ${PRIORITY_MAP[p.priority]?.[1] || 'badge-secondary'}`}>{p.priority ? `${PRIORITY_MAP[p.priority]?.[0] || p.priority}优先` : '-'}</span>
                     </div>
                   </div>
@@ -208,6 +227,7 @@ export default function ProjectsPage() {
                 </div>
               ))}
             </div>
+            )}
             <Pagination total={total} page={page} limit={limit} totalPages={totalPages} onChange={handlePageChange} />
             </>
           )}
@@ -220,11 +240,14 @@ export default function ProjectsPage() {
             <button className="btn btn-secondary btn-sm" onClick={() => setTab('list')}><i className="fa-solid fa-arrow-left" /> 返回</button>
             <div>
               <span style={{ fontWeight: 600, fontSize: 16 }}>{selectedProject.name}</span>
-              <span style={{ marginLeft: 12, fontSize: 13, color: 'var(--text-muted)' }}>进度 {selectedProject.progress}%</span>
+              <span style={{ marginLeft: 12, fontSize: 13, color: 'var(--text-muted)' }}>进度 {selectedProject.progress ?? 0}%</span>
             </div>
             <button className="btn btn-primary btn-sm" style={{ marginLeft: 'auto' }} onClick={() => openModal('task')}><i className="fa-solid fa-plus"/>新增任务</button>
           </div>
 
+          {tasksLoading ? <LoadingState text="加载任务..." /> : tasksError ? (
+            <ErrorState message={tasksError} onRetry={() => loadTasks(selectedProject.id)} />
+          ) : (
           <div className="kanban">
             {[['todo', '待开始', 'fa-solid fa-hourglass-half'], ['in_progress', '进行中', 'fa-solid fa-rocket'], ['done', '已完成', 'fa-solid fa-circle-check']].map(([status, label, icon]) => (
               <div className="kanban-col" key={status}>
@@ -266,6 +289,7 @@ export default function ProjectsPage() {
               </div>
             ))}
           </div>
+          )}
         </>
       )}
 

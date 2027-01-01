@@ -15,13 +15,18 @@ const fmt = n => n >= 10000 ? `${(n / 10000).toFixed(1)}万` : n?.toLocaleString
 const PROJECT_STATUS = { planning: ['规划中', 'badge-warning'], in_progress: ['进行中', 'badge-primary'], completed: ['已完成', 'badge-success'], on_hold: ['暂停', 'badge-secondary'], cancelled: ['已取消', 'badge-danger'] }
 
 function KpiCard({ icon, label, value, color, sub, subTone, prefix = '', to }) {
+  const displayValue = value === null || value === undefined || value === ''
+    ? '-'
+    : typeof value === 'number'
+      ? (Number.isFinite(value) ? `${prefix}${fmt(value)}` : '-')
+      : `${prefix}${value}`
   const inner = (
     <>
       <div className="stat-icon" style={{ background: `${color}18`, color }}>
         <i className={icon} />
       </div>
       <div className="stat-content">
-        <div className="stat-value">{prefix}{typeof value === 'number' ? fmt(value) : (value ?? '-')}</div>
+        <div className="stat-value">{displayValue}</div>
         <div className="stat-label">{label}</div>
         {sub && <div className={`stat-sub ${subTone || ''}`}>{sub}</div>}
       </div>
@@ -88,7 +93,16 @@ export default function Dashboard() {
     )
   }
 
-  const { kpis, revenueTrend, salesFunnel, deptDistribution, projectProgress, stockAlerts, notifications, recentTasks } = data
+  const {
+    kpis = {},
+    revenueTrend = [],
+    salesFunnel = [],
+    deptDistribution = [],
+    projectProgress = [],
+    stockAlerts = [],
+    notifications = [],
+    recentTasks = [],
+  } = data
   const fin = insights?.finance
   const inv = insights?.inventory
   const crm = insights?.crm
@@ -283,11 +297,11 @@ export default function Dashboard() {
                 <tbody>
                   {stockAlerts.length === 0 ? (
                     <tr><td colSpan={4} className="empty-cell">库存充足，暂无预警</td></tr>
-                  ) : stockAlerts.slice(0, 6).map(item => (
-                    <tr key={item.code}>
+                  ) : stockAlerts.slice(0, 6).map((item, index) => (
+                    <tr key={item.code || item.name || index}>
                       <td>
-                        <div style={{ fontWeight: 500 }}>{item.name}</div>
-                        <div className="cell-code">{item.code}</div>
+                        <div style={{ fontWeight: 500 }}>{item.name || '-'}</div>
+                        <div className="cell-code">{item.code || '-'}</div>
                       </td>
                       <td className={'cell-num ' + ((item.stock_qty ?? 0) <= 0 ? 'cell-stock-danger' : 'cell-stock-warn')}>
                         {item.stock_qty ?? 0} {item.unit || ''}
@@ -321,9 +335,9 @@ export default function Dashboard() {
                 <tbody>
                   {projectProgress.length === 0 ? (
                     <tr><td colSpan={4} className="empty-cell">暂无项目数据</td></tr>
-                  ) : projectProgress.map(p => (
-                    <tr key={p.name}>
-                      <td className="cell-ellipsis">{p.name}</td>
+                  ) : projectProgress.map((p, index) => (
+                    <tr key={p.name || p.id || index}>
+                      <td className="cell-ellipsis">{p.name || '-'}</td>
                       <td style={{ width: 120 }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                           <div className="progress-bar" style={{ flex: 1 }}>
@@ -334,7 +348,7 @@ export default function Dashboard() {
                       </td>
                       <td>
                         <span className={'badge ' + (PROJECT_STATUS[p.status]?.[1] || 'badge-secondary')}>
-                          {PROJECT_STATUS[p.status]?.[0] || p.status}
+                          {PROJECT_STATUS[p.status]?.[0] || p.status || '-'}
                         </span>
                       </td>
                       <td className="cell-state">{p.end_date || '-'}</td>
@@ -353,8 +367,8 @@ export default function Dashboard() {
           </div>
           <div className="card-body card-body-no-padding">
             {notifications.length === 0 && <div className="insights-inline-empty" style={{ margin: 16 }}><i className="fa-solid fa-inbox" /> 暂无通知</div>}
-            {notifications.slice(0, 6).map(n => (
-              <div key={n.id} className={`notify-item ${!n.is_read ? 'notify-item-unread' : ''}`}>
+            {notifications.slice(0, 6).map((n, index) => (
+              <div key={n.id || index} className={`notify-item ${!n.is_read ? 'notify-item-unread' : ''}`}>
                 <span className="notify-icon">
                   {n.type === 'success'
                     ? <i className="fa-solid fa-circle-check" style={{ color: 'var(--primary)' }} />
@@ -366,9 +380,9 @@ export default function Dashboard() {
                   }
                 </span>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div className="notify-title">{n.title}</div>
-                  <div className="notify-content">{n.content}</div>
-                  <div className="notify-time">{n.created_at?.slice(0, 16)}</div>
+                  <div className="notify-title">{n.title || '系统通知'}</div>
+                  <div className="notify-content">{n.content || '-'}</div>
+                  <div className="notify-time">{n.created_at?.slice(0, 16) || '-'}</div>
                 </div>
                 {!n.is_read && <div className="notify-dot" />}
               </div>
@@ -390,13 +404,13 @@ export default function Dashboard() {
               <tbody>
                 {recentTasks.length === 0 ? (
                   <tr><td colSpan={6} className="empty-cell">暂无近期任务</td></tr>
-                ) : recentTasks.map(t => {
+                ) : recentTasks.map((t, index) => {
                   const pMap = { high: ['高', 'badge-danger'], medium: ['中', 'badge-warning'], low: ['低', 'badge-secondary'] }
                   const sMap = { todo: ['待开始', 'badge-secondary'], in_progress: ['进行中', 'badge-primary'], done: ['已完成', 'badge-success'] }
                   const today = new Date().toISOString().slice(0, 10)
                   return (
-                    <tr key={t.id}>
-                      <td style={{ fontWeight: 500 }}>{t.title}</td>
+                    <tr key={t.id || index}>
+                      <td style={{ fontWeight: 500 }}>{t.title || '-'}</td>
                       <td className="cell-muted">{t.project_name || '-'}</td>
                       <td>{t.assignee_name || '未分配'}</td>
                       <td><span className={'badge ' + (pMap[t.priority]?.[1] || 'badge-secondary')}>{pMap[t.priority]?.[0] || t.priority || '-'}</span></td>
