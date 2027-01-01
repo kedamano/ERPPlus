@@ -9,6 +9,9 @@ const { optionalAuth } = require('../../middleware/auth');
 const cache = require('../../utils/cache');
 const { logger } = require('../../utils/logger');
 const { AppError, COMMON, AUTH, SYSTEM } = require('../../../../services/shared/src/errors');
+const path = require('path');
+const { getDatabasePath } = require('../../database/db');
+const { createBackup, listBackups, restoreBackup, verifyBackup } = require('../../utils/backup');
 
 const CONFIGS_CACHE_KEY = 'system:configs';
 
@@ -253,6 +256,56 @@ function createSystemRouter() {
       const loginFails = db.prepare("SELECT COUNT(*) as cnt FROM login_logs WHERE date(created_at) = date('now') AND status = 'fail'").get().cnt;
       res.json({ today, errors, logins, loginFails });
     } catch (e) { fail(res, e, '获取日志摘要'); }
+  });
+
+  // ========== 数据备份与恢复 ==========
+
+  const backupDir = () => path.join(path.dirname(getDatabasePath()), 'backups');
+
+  router.get('/backups', requireSuperAdmin, (req, res) => {
+    try {
+      const rows = listBackups(backupDir()).map(item => ({
+        name: item.name,
+        size: item.size,
+        mtime: new Date(item.mtimeMs).toISOString(),
+      }));
+      res.json({ data: rows, total: rows.length });
+    } catch (e) { fail(res, e, '获取备份列表'); }
+  });
+
+  router.post('/backups', requireSuperAdmin, async (req, res) => {
+    try {
+      const result = await createBackup({ backupDir: backupDir(), keep: Number(req.body?.keep) || 14 });
+      res.json({
+        name: path.basename(result.file),
+        size: result.size,
+        verification: result.verification,
+        pruned: result.pruned,
+        message: '数据库备份成功',
+      });
+    } catch (e) { fail(res, e, '创建数据库备份'); }
+  });
+
+  router.post('/backups/verify', requireSuperAdmin, (req, res) => {
+    try {
+      const name = path.basename(String(req.body?.name || ''));
+      if (!name) return res.status(400).json({ error: '必须指定备份文件名' });
+      const result = verifyBackup(path.join(backupDir(), name));
+      res.json(result);
+    } catch (e) { fail(res, e, '校验数据库备份'); }
+  });
+
+  router.post('/backups/restore', requireSuperAdmin, async (req, res) => {
+    try {
+      const name = path.basename(String(req.body?.name || ''));
+      if (!name) return res.status(400).json({ error: '必须指定备份文件名' });
+      const result = await restoreBackup({ file: path.join(backupDir(), name), backupDir: backupDir() });
+      res.json({
+        restored: path.basename(result.restored),
+        safety_backup: result.safetyBackup ? path.basename(result.safetyBackup) : null,
+        message: '数据库已恢复，请重启服务使连接生效',
+      });
+    } catch (e) { fail(res, e, '恢复数据库备份'); }
   });
 
   return router;

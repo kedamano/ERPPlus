@@ -70,6 +70,16 @@ const NAV = [
         { module: 'workspace', path: '/org-dev?module=workspace', labelKey: 'nav.orgModules.workspace', menu: 'org_dev.workspace', perm: 'org_dev' },
       ],
     },
+    {
+      key: 'operations', path: '/operations', icon: 'fa-solid fa-cubes', labelKey: 'nav.operations', menu: 'operations', perm: 'operations',
+      children: [
+        { module: 'production', path: '/operations?module=production', labelKey: 'nav.operationsModules.production', menu: 'operations.production', perm: 'production' },
+        { module: 'logistics', path: '/operations?module=logistics', labelKey: 'nav.operationsModules.logistics', menu: 'operations.logistics', perm: 'logistics' },
+        { module: 'collaboration', path: '/operations?module=collaboration', labelKey: 'nav.operationsModules.collaboration', menu: 'operations.collaboration', perm: 'collaboration' },
+        { module: 'integration', path: '/operations?module=integration', labelKey: 'nav.operationsModules.integration', menu: 'operations.integration', perm: 'integration' },
+        { module: 'compliance', path: '/operations?module=compliance', labelKey: 'nav.operationsModules.compliance', menu: 'operations.compliance', perm: 'compliance' },
+      ],
+    },
     { path: '/finance', icon: 'fa-solid fa-coins', labelKey: 'nav.finance', menu: 'finance', perm: 'finance' },
     { path: '/projects', icon: 'fa-solid fa-diagram-project', labelKey: 'nav.projects', menu: 'projects', perm: 'projects' },
   ]},
@@ -84,6 +94,7 @@ const NAV = [
     { path: '/system/orgs', icon: 'fa-solid fa-building-columns', labelKey: 'nav.orgs', menu: 'system', perm: 'system' },
     { path: '/system/configs', icon: 'fa-solid fa-sliders', labelKey: 'nav.systemConfigs', menu: 'system', perm: 'system' },
     { path: '/system/logs', icon: 'fa-solid fa-clipboard-list', labelKey: 'nav.systemLogs', menu: 'system', perm: 'system' },
+    { path: '/system/maintenance', icon: 'fa-solid fa-database', labelKey: 'nav.systemMaintenance', menu: 'system', perm: 'system' },
   ]},
 ]
 

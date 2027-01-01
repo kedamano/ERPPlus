@@ -1,0 +1,150 @@
+/* ERPPlus 统一设计系统增强层
+   在既有 zinc + indigo 设计令牌之上，统一全站页面头部、卡片、表格、表单、弹窗与响应式细节。 */
+
+:root {
+  --focus-ring: 0 0 0 3px var(--primary-soft);
+  --surface-elevated: color-mix(in srgb, var(--card) 92%, var(--primary) 8%);
+}
+
+html { scroll-behavior: smooth; }
+
+body { text-rendering: optimizeLegibility; }
+
+.page-content { padding: 22px 26px 36px; }
+
+.page-header {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 18px;
+}
+.page-header-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.page-header h1, .page-header h2 {
+  font-size: 21px;
+  font-weight: 650;
+  letter-spacing: -.02em;
+}
+.page-header p, .page-subtitle {
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--text-muted);
+  max-width: 78ch;
+}
+
+.card {
+  transition: border-color .16s ease, box-shadow .16s ease, transform .16s ease;
+}
+.card:hover { border-color: var(--border-strong); }
+
+.btn {
+  transition: background .15s ease, border-color .15s ease, color .15s ease, box-shadow .15s ease, transform .1s ease;
+}
+.btn:active:not(:disabled) { transform: translateY(1px); }
+.btn:focus-visible, .nav-item:focus-visible, .tab:focus-visible, .ops-tab:focus-visible, .cloud-nav-item:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+.btn-primary { box-shadow: 0 1px 2px rgba(9, 9, 11, .12), inset 0 1px 0 rgba(255, 255, 255, .14); }
+.btn-primary:hover { box-shadow: 0 4px 12px -4px rgba(79, 70, 229, .45), inset 0 1px 0 rgba(255, 255, 255, .14); }
+
+.form-control, .ui-control {
+  transition: border-color .15s ease, box-shadow .15s ease, background .15s ease;
+}
+.form-control:focus, .ui-control:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: var(--focus-ring);
+}
+
+.table-wrap {
+  border-radius: var(--radius-lg);
+}
+.table-wrap table { font-variant-numeric: tabular-nums; }
+.table-wrap thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  backdrop-filter: blur(8px);
+}
+.table-wrap tbody tr:last-child td { border-bottom: none; }
+
+.badge { font-weight: 550; letter-spacing: .01em; }
+
+.stat-card {
+  position: relative;
+  overflow: hidden;
+}
+.stat-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(135deg, transparent 55%, var(--primary-soft));
+  opacity: 0;
+  transition: opacity .18s ease;
+}
+.stat-card:hover::after { opacity: 1; }
+.stat-card > * { position: relative; z-index: 1; }
+
+.modal {
+  border-radius: 16px;
+  box-shadow: 0 24px 64px -16px rgba(9, 9, 11, .32), 0 8px 20px -8px rgba(9, 9, 11, .16);
+}
+.modal-header h2 { letter-spacing: -.01em; }
+.modal-footer { border-radius: 0 0 16px 16px; }
+
+.empty-state, .state-block {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 36px 20px;
+  text-align: center;
+  color: var(--text-muted);
+}
+.state-title { font-size: 13.5px; font-weight: 550; color: var(--text-secondary); }
+.state-hint { font-size: 12px; color: var(--text-muted); }
+
+.shared-page { display: flex; flex-direction: column; gap: 14px; }
+
+.fs-page, .cloud-page { animation: page-enter .22s ease-out; }
+@keyframes page-enter {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* 统一云工作区在窄屏下的可读性 */
+.cloud-layout { align-items: flex-start; }
+.cloud-main { min-width: 0; }
+
+@media (max-width: 1024px) {
+  .page-content { padding: 18px 18px 30px; }
+}
+
+@media (max-width: 768px) {
+  .page-content { padding: 14px 12px 26px; }
+  .page-header h1, .page-header h2 { font-size: 18px; }
+  .page-header-row { align-items: stretch; }
+  .page-header-row > div:last-child { width: 100%; }
+  .modal-overlay { padding: 10px; align-items: flex-end; }
+  .modal { max-height: 92vh; border-radius: 16px 16px 0 0; }
+  .modal-footer { border-radius: 0; }
+  .table-wrap { margin: 0 -2px; }
+  .fs-form-grid { grid-template-columns: 1fr; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .001ms !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -1837,6 +1837,9 @@ function initDatabase() {
     CREATE INDEX IF NOT EXISTS idx_org_change_logs_org_created ON org_change_logs(org_id, created_at);
   `);
 
+  // 运营协同云：生产、物流、协同工作流、开放集成、合规风控（幂等补表）
+  require('./schema-operations').initOperationsSchema(db);
+
   console.log('数据库初始化完成');
 }
 

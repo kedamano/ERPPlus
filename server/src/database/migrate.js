@@ -114,6 +114,19 @@ function migratePermissions() {
     }
   }
   if (touched > 0) console.log(`✅ 迁移：为 ${touched} 个内置角色回填默认菜单/数据范围/字段授权`);
+
+  // 5. 运营协同云内置角色（幂等）：覆盖生产、物流、协同工作流、开放集成、合规风控
+  const opsRole = db.prepare("SELECT id FROM roles WHERE name = '运营协同管理员'").get();
+  if (!opsRole) {
+    const { v4: uuidv4 } = require('uuid');
+    db.prepare(`INSERT INTO roles (id, name, description, permissions, menus, data_scope, fields)
+      VALUES (?, '运营协同管理员', '生产、物流、协同工作流、开放集成与合规风控全权限', ?, ?, 'all', '{}')`).run(
+      uuidv4(),
+      JSON.stringify(['dashboard', 'production', 'logistics', 'collaboration', 'integration', 'compliance', 'ai', 'self']),
+      JSON.stringify(['dashboard', 'operations.production', 'operations.logistics', 'operations.collaboration', 'operations.integration', 'operations.compliance', 'ai'])
+    );
+    console.log('✅ 迁移：创建运营协同管理员角色');
+  }
 }
 
 function migrateDatabase() {

@@ -42,6 +42,7 @@ const organizationsRouter = require('./features/organizations/organizations.rout
 const orgDevRouter = require('./features/org-dev');
 const coreHrRouter = require('./features/core-hr');
 const currenciesRouter = require('./features/currencies/currencies.router');
+const operationsRouter = require('./features/operations');
 const { startWebhookDispatcher } = require('./utils/webhookDispatcher');
 const { metricsMiddleware, metricsEndpoint } = require('./middleware/metrics');
 
@@ -192,6 +193,7 @@ const API_ROUTERS = [
   ['/org-dev', orgDevRouter],
   ['/core-hr', coreHrRouter],
   ['/currencies', currenciesRouter],
+  ['/operations', operationsRouter],
 ];
 for (const [prefix, router] of API_ROUTERS) {
   app.use(`/api/v1${prefix}`, router);

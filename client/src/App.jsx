@@ -21,6 +21,7 @@ const InventoryPage = lazy(() => import('./pages/Inventory'))
 const FinancePage = lazy(() => import('./pages/Finance'))
 const FinanceSuitePage = lazy(() => import('./pages/FinanceSuite'))
 const OrgDevelopmentPage = lazy(() => import('./pages/OrgDevelopment'))
+const OperationsSuitePage = lazy(() => import('./pages/OperationsSuite'))
 const ProjectsPage = lazy(() => import('./pages/Projects'))
 const UsersPage = lazy(() => import('./pages/Users'))
 const AIAssistant = lazy(() => import('./pages/AIAssistant'))
@@ -31,6 +32,7 @@ const Announcements = lazy(() => import('./pages/Announcements'))
 const SystemConfigs = lazy(() => import('./pages/SystemConfigs'))
 const SystemLogs = lazy(() => import('./pages/SystemLogs'))
 const Organizations = lazy(() => import('./pages/Organizations'))
+const SystemMaintenance = lazy(() => import('./pages/SystemMaintenance'))
 
 export const ThemeContext = createContext(null)
 
@@ -117,6 +119,7 @@ export default function App() {
                           <Route path="/inventory/*" element={<AuthorizedRoute permission="inventory" menu="inventory"><InventoryPage /></AuthorizedRoute>} />
                           <Route path="/finance-suite/*" element={<AuthorizedRoute permission="finance" menu="finance" includeChildren><FinanceSuitePage /></AuthorizedRoute>} />
                           <Route path="/org-dev/*" element={<AuthorizedRoute permission="org_dev" menu="org_dev" includeChildren><OrgDevelopmentPage /></AuthorizedRoute>} />
+                          <Route path="/operations/*" element={<AuthorizedRoute permission="operations" menu="operations" includeChildren><OperationsSuitePage /></AuthorizedRoute>} />
                           <Route path="/finance/*" element={<AuthorizedRoute permission="finance" menu="finance"><FinancePage /></AuthorizedRoute>} />
                           <Route path="/projects/*" element={<AuthorizedRoute permission="projects" menu="projects"><ProjectsPage /></AuthorizedRoute>} />
                           <Route path="/users/*" element={<AuthorizedRoute permission="users" menu="users"><UsersPage /></AuthorizedRoute>} />
@@ -128,6 +131,7 @@ export default function App() {
                           <Route path="/system/orgs" element={<AuthorizedRoute permission="system" menu="system"><Organizations /></AuthorizedRoute>} />
                           <Route path="/system/configs" element={<AuthorizedRoute permission="system" menu="system"><SystemConfigs /></AuthorizedRoute>} />
                           <Route path="/system/logs" element={<AuthorizedRoute permission="system" menu="system"><SystemLogs /></AuthorizedRoute>} />
+                          <Route path="/system/maintenance" element={<AuthorizedRoute permission="system" menu="system"><SystemMaintenance /></AuthorizedRoute>} />
                           <Route path="*" element={<Navigate to="/" replace />} />
                         </Routes>
                       </Suspense>
