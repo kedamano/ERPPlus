@@ -47,6 +47,7 @@ export default function BasicModule({ onNavigate }) {
   }
 
   const remove = async (row) => {
+    if (!window.confirm(`确定删除基础配置「${row.name || row.code || ''}」吗？`)) return
     try {
       await api.delete(`/core-hr/basic/configs/${row.id}`)
       notifySuccess('基础配置已删除')

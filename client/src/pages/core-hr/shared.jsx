@@ -1,7 +1,7 @@
-import { useEffect } from 'react'
 import api from '../../utils/api'
 import { useLoad, Badge } from '../finance-suite/shared'
 import { parsePermissions } from '../../utils/permissions'
+import UiModal from '../../components/ui/Modal'
 
 export const ONBOARDING_STATUS = {
   pending_appointment: { label: '待预约', tone: 'warning' },
@@ -228,22 +228,10 @@ export function StatusBadge({ map, value }) {
 }
 
 export function Modal({ title, onClose, children, footer, width = 720 }) {
-  useEffect(() => {
-    const onKeyDown = (e) => { if (e.key === 'Escape') onClose?.() }
-    document.addEventListener('keydown', onKeyDown)
-    return () => document.removeEventListener('keydown', onKeyDown)
-  }, [onClose])
   return (
-    <div className="modal-overlay" role="presentation" onMouseDown={e => { if (e.target === e.currentTarget) onClose?.() }}>
-      <div className="modal" role="dialog" aria-modal="true" aria-label={title} style={{ maxWidth: width }}>
-        <div className="modal-header">
-          <h2>{title}</h2>
-          <button type="button" className="modal-close" onClick={onClose} aria-label="关闭">×</button>
-        </div>
-        <div className="modal-body">{children}</div>
-        {footer ? <div className="modal-footer">{footer}</div> : null}
-      </div>
-    </div>
+    <UiModal title={title} size={width} onClose={onClose} footer={footer}>
+      {children}
+    </UiModal>
   )
 }
 
@@ -252,9 +240,11 @@ export function FormGrid({ children }) {
 }
 
 export function ProgressBar({ value, max = 100, tone = '' }) {
-  const pct = max > 0 ? Math.min(100, Math.round((value / max) * 100)) : 0
+  const safeValue = Number(value) || 0
+  const safeMax = Number(max) || 0
+  const pct = safeMax > 0 ? Math.min(100, Math.max(0, Math.round((safeValue / safeMax) * 100))) : 0
   return (
-    <div className="chr-progress" aria-label={`${value}/${max}`}>
+    <div className="chr-progress" aria-label={`${safeValue}/${safeMax}`}>
       <div className={`chr-progress-bar ${tone}`.trim()} style={{ width: `${pct}%` }} />
     </div>
   )

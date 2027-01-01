@@ -3,6 +3,7 @@ import api from '../../utils/api'
 import { notifyError, notifySuccess } from '../../utils/feedback'
 import { Kpi, Section, useLoad, ErrorBox, Table, Field, Loading, SubTabs, Badge } from '../finance-suite/shared'
 import { Modal, FormGrid, StatusBadge, CONTRACT_TYPES, CONTRACT_STATUS, useEmployees } from './shared'
+import { formatDaysToEnd } from '../../utils/date'
 import { MasterDataSelect, SearchInput, SelectInput, TextArea, TextInput } from '../../components/ui/FormControls'
 
 const EMPTY_CONTRACT = { employee_id: '', contract_type: 'employee_labor', template_id: '', start_date: '', end_date: '', notes: '' }
@@ -94,6 +95,7 @@ export default function ContractsModule() {
   }
 
   const remove = async (row) => {
+    if (!window.confirm(`确定删除合同「${row.contract_no || row.employee_name || ''}」吗？`)) return
     try {
       await api.delete(`/core-hr/contracts/${row.id}`)
       notifySuccess('合同已删除')
@@ -123,6 +125,7 @@ export default function ContractsModule() {
     } catch (e) { notifyError(e, '保存模板失败') } finally { setSaving(false) }
   }
   const removeTpl = async (row) => {
+    if (!window.confirm(`确定删除合同模板「${row.name || row.code || ''}」吗？`)) return
     try {
       await api.delete(`/core-hr/contract-templates/${row.id}`)
       notifySuccess('合同模板已删除')
@@ -181,7 +184,7 @@ export default function ContractsModule() {
                 { key: 'contract_no', title: '合同编号', render: r => <div><div style={{ fontWeight: 600 }}>{r.contract_no}</div><div className="fs-muted">{r.template_name || '-'}</div></div> },
                 { key: 'employee_name', title: '员工', render: r => <div><div>{r.employee_name}</div><div className="fs-muted">{r.employee_no} · {r.dept_name || '-'}</div></div> },
                 { key: 'contract_type', title: '类型', render: r => CONTRACT_TYPES[r.contract_type] || r.contract_type },
-                { key: 'start_date', title: '合同期限', render: r => <div>{r.start_date || '-'} ~ {r.end_date || '-'}{r.days_to_end !== null && r.days_to_end !== undefined ? <div className="fs-muted">剩余 {r.days_to_end} 天</div> : null}</div> },
+                { key: 'start_date', title: '合同期限', render: r => <div>{r.start_date || '-'} ~ {r.end_date || '-'}{formatDaysToEnd(r.days_to_end) ? <div className="fs-muted">{formatDaysToEnd(r.days_to_end)}</div> : null}</div> },
                 { key: 'status', title: '状态', render: r => <div><StatusBadge map={CONTRACT_STATUS} value={r.status} />{r.electronic_signed ? <span className="chr-inline-tag">电子签</span> : null}</div> },
                 {
                   key: 'actions', title: '操作', render: r => (
@@ -208,26 +211,28 @@ export default function ContractsModule() {
           subtitle="维护标准劳动合同、非雇员协议、实习协议与保密协议模板"
           actions={<button type="button" className="btn btn-primary btn-sm" onClick={openTplCreate}><i className="fa-solid fa-plus" /> 新增模板</button>}
         >
-          <Table
-            loading={templates.loading}
-            rows={tplList}
-            empty="暂无合同模板"
-            columns={[
-              { key: 'code', title: '模板编码', render: r => <span style={{ fontWeight: 600 }}>{r.code}</span> },
-              { key: 'name', title: '模板名称' },
-              { key: 'contract_type', title: '合同类型', render: r => CONTRACT_TYPES[r.contract_type] || r.contract_type },
-              { key: 'status', title: '状态', render: r => <Badge tone={r.status === 'active' ? 'success' : 'neutral'}>{r.status === 'active' ? '启用' : '停用'}</Badge> },
-              { key: 'content', title: '模板内容', render: r => <span className="fs-muted">{String(r.content || '').slice(0, 40)}{String(r.content || '').length > 40 ? '…' : ''}</span> },
-              {
-                key: 'actions', title: '操作', render: r => (
-                  <div className="fs-row-actions">
-                    <button type="button" className="btn btn-secondary btn-sm" onClick={() => openTplEdit(r)}>编辑</button>
-                    <button type="button" className="btn btn-danger btn-sm" onClick={() => removeTpl(r)}>删除</button>
-                  </div>
-                ),
-              },
-            ]}
-          />
+          {templates.error ? <ErrorBox error={templates.error} onRetry={templates.reload} /> : (
+            <Table
+              loading={templates.loading}
+              rows={tplList}
+              empty="暂无合同模板"
+              columns={[
+                { key: 'code', title: '模板编码', render: r => <span style={{ fontWeight: 600 }}>{r.code}</span> },
+                { key: 'name', title: '模板名称' },
+                { key: 'contract_type', title: '合同类型', render: r => CONTRACT_TYPES[r.contract_type] || r.contract_type },
+                { key: 'status', title: '状态', render: r => <Badge tone={r.status === 'active' ? 'success' : 'neutral'}>{r.status === 'active' ? '启用' : '停用'}</Badge> },
+                { key: 'content', title: '模板内容', render: r => <span className="fs-muted">{String(r.content || '').slice(0, 40)}{String(r.content || '').length > 40 ? '…' : ''}</span> },
+                {
+                  key: 'actions', title: '操作', render: r => (
+                    <div className="fs-row-actions">
+                      <button type="button" className="btn btn-secondary btn-sm" onClick={() => openTplEdit(r)}>编辑</button>
+                      <button type="button" className="btn btn-danger btn-sm" onClick={() => removeTpl(r)}>删除</button>
+                    </div>
+                  ),
+                },
+              ]}
+            />
+          )}
         </Section>
       ) : null}
 

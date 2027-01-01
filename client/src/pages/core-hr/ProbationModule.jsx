@@ -3,6 +3,7 @@ import api from '../../utils/api'
 import { notifyError, notifySuccess } from '../../utils/feedback'
 import { Kpi, Section, useLoad, ErrorBox, Table, Field, Loading } from '../finance-suite/shared'
 import { Modal, FormGrid, StatusBadge, PROBATION_STATUS, useEmployees } from './shared'
+import { formatDaysToEnd } from '../../utils/date'
 import { NumberInput, SearchInput, SelectInput, TextArea, TextInput } from '../../components/ui/FormControls'
 
 export default function ProbationModule() {
@@ -90,13 +91,15 @@ export default function ProbationModule() {
   if (list.error) return <ErrorBox error={list.error} onRetry={list.reload} />
 
   const countBy = (status) => all.filter(r => r.status === status).length
-  const dueSoon = all.filter(r => ['probation', 'extended'].includes(r.status) && r.days_to_end !== null && r.days_to_end <= 30).length
+  const activeProbation = all.filter(r => ['probation', 'extended'].includes(r.status))
+  const dueSoon = activeProbation.filter(r => r.days_to_end !== null && r.days_to_end !== undefined && Number(r.days_to_end) >= 0 && Number(r.days_to_end) <= 30).length
+  const overdue = activeProbation.filter(r => r.days_to_end !== null && r.days_to_end !== undefined && Number(r.days_to_end) < 0).length
 
   return (
     <div className="fs-module">
       <div className="fs-kpi-grid">
         <Kpi label="试用期记录" value={all.length} hint="试用与转正全流程" icon="fa-solid fa-hourglass-half" />
-        <Kpi label="试用中" value={countBy('probation') + countBy('extended')} hint={`30 天内到期 ${dueSoon} 人`} icon="fa-solid fa-user-clock" tone="warning" />
+        <Kpi label="试用中" value={countBy('probation') + countBy('extended')} hint={`30 天内到期 ${dueSoon} 人${overdue ? ` · 已超期 ${overdue} 人` : ''}`} icon="fa-solid fa-user-clock" tone="warning" />
         <Kpi label="已转正" value={countBy('regularized')} hint="已完成转正办理" icon="fa-solid fa-circle-check" tone="success" />
         <Kpi label="已终止" value={countBy('terminated')} hint="试用期未通过" icon="fa-solid fa-user-xmark" tone="danger" />
       </div>
@@ -122,7 +125,7 @@ export default function ProbationModule() {
             { key: 'employee_name', title: '员工', render: r => <div><div style={{ fontWeight: 600 }}>{r.employee_name}</div><div className="fs-muted">{r.employee_no} · {r.position || '-'}</div></div> },
             { key: 'dept_name', title: '部门', render: r => r.dept_name || '-' },
             { key: 'probation_start', title: '开始日期', render: r => r.probation_start || '-' },
-            { key: 'probation_end', title: '结束日期', render: r => <div>{r.probation_end || '-'}{r.days_to_end !== null && r.days_to_end !== undefined ? <div className="fs-muted">剩余 {r.days_to_end} 天</div> : null}</div> },
+            { key: 'probation_end', title: '结束日期', render: r => <div>{r.probation_end || '-'}{formatDaysToEnd(r.days_to_end) ? <div className="fs-muted">{formatDaysToEnd(r.days_to_end)}</div> : null}</div> },
             { key: 'status', title: '状态', render: r => <StatusBadge map={PROBATION_STATUS} value={r.status} /> },
             { key: 'evaluation_score', title: '评估', render: r => r.evaluation_score ?? '-' },
             {

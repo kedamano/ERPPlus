@@ -4,6 +4,7 @@ import { notifyError, notifySuccess } from '../../utils/feedback'
 import { Kpi, Section, useLoad, ErrorBox, Table, Field, Loading, SubTabs, Badge } from '../finance-suite/shared'
 import { Modal, FormGrid, RISK_TYPES, RISK_SEVERITY, formatDateTime } from './shared'
 import { SelectInput, TextInput } from '../../components/ui/FormControls'
+import FieldValue from '../../components/ui/FieldValue'
 
 export default function RiskModule() {
   const [tab, setTab] = useState('risk')
@@ -127,8 +128,8 @@ export default function RiskModule() {
             empty="暂无黑名单记录"
             columns={[
               { key: 'name', title: '姓名', render: r => <span style={{ fontWeight: 600 }}>{r.name}</span> },
-              { key: 'id_card', title: '身份证号', render: r => r.id_card || '-' },
-              { key: 'phone', title: '手机号', render: r => r.phone || '-' },
+              { key: 'id_card', title: '身份证号', render: r => <FieldValue value={r.id_card} type="idcard" /> },
+              { key: 'phone', title: '手机号', render: r => <FieldValue value={r.phone} type="phone" /> },
               { key: 'reason', title: '原因', render: r => r.reason || '-' },
               { key: 'source', title: '来源', render: r => r.source || '-' },
               { key: 'created_at', title: '登记时间', render: r => formatDateTime(r.created_at) },

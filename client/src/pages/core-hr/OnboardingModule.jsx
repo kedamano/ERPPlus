@@ -88,6 +88,7 @@ export default function OnboardingModule() {
   }
 
   const remove = async (row) => {
+    if (!window.confirm(`确定删除「${row.name || '该入职记录'}」的入职记录吗？`)) return
     try {
       await api.delete(`/core-hr/onboarding/${row.id}`)
       notifySuccess('入职记录已删除')

@@ -4,6 +4,7 @@ import { notifyError, notifySuccess } from '../../utils/feedback'
 import { Kpi, Section, useLoad, ErrorBox, Table, Field, Loading, SubTabs, Badge } from '../finance-suite/shared'
 import { Modal, FormGrid, StatusBadge, EMPLOYMENT_TYPES, EMPLOYMENT_STATUS, ASSIGNMENT_TYPES, CONTRACT_TYPES, CONTRACT_STATUS, EMPLOYMENT_CHANGE_TYPES, EMPLOYMENT_CHANGE_STATUS, FIELD_LABELS, useDepartments, formatDateTime } from './shared'
 import { SearchInput, SelectInput, TextInput } from '../../components/ui/FormControls'
+import FieldValue from '../../components/ui/FieldValue'
 
 const EMPTY_PERSON = {
   full_name: '', gender: '', phone: '', email: '', department_id: '', position: '', hire_date: '',
@@ -163,7 +164,7 @@ export default function PeopleModule() {
               empty="暂无人员数据"
               columns={[
                 { key: 'employee_no', title: '工号', render: r => <span style={{ fontWeight: 600 }}>{r.employee_no}</span> },
-                { key: 'full_name', title: '姓名', render: r => <div><div style={{ fontWeight: 600 }}>{r.full_name}</div><div className="fs-muted">{r.gender || '-'} · {r.phone || '-'}</div></div> },
+                { key: 'full_name', title: '姓名', render: r => <div><div style={{ fontWeight: 600 }}>{r.full_name}</div><div className="fs-muted">{r.gender || '-'} · <FieldValue value={r.phone} type="phone" /></div></div> },
                 { key: 'dept_name', title: '部门 / 岗位', render: r => <div><div>{r.dept_name || '-'}</div><div className="fs-muted">{r.position || '-'}</div></div> },
                 { key: 'employment_type', title: '用工类型', render: r => EMPLOYMENT_TYPES[r.employment_type] || r.employment_type || '-' },
                 { key: 'employment_status', title: '用工状态', render: r => <Badge tone={r.employment_status === 'active' ? 'success' : r.employment_status === 'probation' ? 'warning' : 'neutral'}>{EMPLOYMENT_STATUS[r.employment_status] || r.employment_status || '-'}</Badge> },

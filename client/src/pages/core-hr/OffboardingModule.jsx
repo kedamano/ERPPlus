@@ -81,6 +81,7 @@ export default function OffboardingModule() {
   }
 
   const remove = async (row) => {
+    if (!window.confirm(`确定删除「${row.employee_name || '该员工'}」的离职记录吗？`)) return
     try {
       await api.delete(`/core-hr/offboarding/${row.id}`)
       notifySuccess('离职记录已删除')

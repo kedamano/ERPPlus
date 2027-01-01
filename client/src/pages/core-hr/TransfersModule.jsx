@@ -62,7 +62,11 @@ export default function TransfersModule() {
       if (type === 'approve') { await api.post(`/core-hr/transfers/${row.id}/approve`, {}); notifySuccess('调配审批通过') }
       else if (type === 'reject') { await api.post(`/core-hr/transfers/${row.id}/reject`, {}); notifySuccess('调配已驳回') }
       else if (type === 'complete') { await api.post(`/core-hr/transfers/${row.id}/complete`, {}); notifySuccess('调配已完成') }
-      else if (type === 'delete') { await api.delete(`/core-hr/transfers/${row.id}`); notifySuccess('调配记录已删除') }
+      else if (type === 'delete') {
+        if (!window.confirm(`确定删除「${row.employee_name || '该员工'}」的调配记录吗？`)) return
+        await api.delete(`/core-hr/transfers/${row.id}`)
+        notifySuccess('调配记录已删除')
+      }
       list.reload()
     } catch (e) { notifyError(e, '操作失败') }
   }

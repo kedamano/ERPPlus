@@ -3,6 +3,7 @@ import api from '../../utils/api'
 import { notifyError, notifySuccess } from '../../utils/feedback'
 import { Kpi, Section, useLoad, ErrorBox, Table, Field, Loading } from '../finance-suite/shared'
 import { Modal, FormGrid, StatusBadge, SECONDMENT_TYPES, SECONDMENT_STATUS, SECONDMENT_EVENT_TYPES, useEmployees, formatDateTime } from './shared'
+import { formatMoney } from '../../utils/currency'
 import { NumberInput, SearchInput, SelectInput, TextInput } from '../../components/ui/FormControls'
 
 const EMPTY = { employee_id: '', secondment_type: 'dispatch', host_unit: '', host_department: '', host_location: '', start_date: '', end_date: '', allowance: '', notes: '' }
@@ -45,7 +46,7 @@ export default function SecondmentsModule() {
     if (!editing && !form.employee_id) { notifyError('请选择外派员工'); return }
     if (!form.host_unit.trim()) { notifyError('请填写派驻单位'); return }
     if (form.start_date && form.end_date && form.end_date < form.start_date) { notifyError('结束日期不能早于开始日期'); return }
-    if (form.allowance !== '' && form.allowance != null && Number(form.allowance) < 0) { notifyError('外派补贴不能为负数'); return }
+    if (form.allowance !== '' && form.allowance != null && (!Number.isFinite(Number(form.allowance)) || Number(form.allowance) < 0)) { notifyError('外派补贴必须为不小于 0 的数字'); return }
     setSaving(true)
     try {
       if (editing) {
@@ -65,7 +66,11 @@ export default function SecondmentsModule() {
       if (type === 'dispatch') { await api.post(`/core-hr/secondments/${row.id}/dispatch`, {}); notifySuccess('已办理派出') }
       else if (type === 'station') { await api.post(`/core-hr/secondments/${row.id}/station`, {}); notifySuccess('已确认派驻') }
       else if (type === 'return') { await api.post(`/core-hr/secondments/${row.id}/return`, {}); notifySuccess('已办理派返') }
-      else if (type === 'delete') { await api.delete(`/core-hr/secondments/${row.id}`); notifySuccess('外派计划已删除') }
+      else if (type === 'delete') {
+        if (!window.confirm(`确定删除「${row.employee_name || '该员工'}」的外派计划吗？`)) return
+        await api.delete(`/core-hr/secondments/${row.id}`)
+        notifySuccess('外派计划已删除')
+      }
       list.reload()
     } catch (e) { notifyError(e, '操作失败') }
   }
@@ -79,7 +84,7 @@ export default function SecondmentsModule() {
     if (!changeTarget) return
     if (changeForm.host_unit !== undefined && !changeForm.host_unit.trim()) { notifyError('请填写派驻单位'); return }
     if (changeForm.end_date && changeTarget.start_date && changeForm.end_date < changeTarget.start_date) { notifyError('结束日期不能早于开始日期'); return }
-    if (changeForm.allowance !== '' && changeForm.allowance != null && Number(changeForm.allowance) < 0) { notifyError('外派补贴不能为负数'); return }
+    if (changeForm.allowance !== '' && changeForm.allowance != null && (!Number.isFinite(Number(changeForm.allowance)) || Number(changeForm.allowance) < 0)) { notifyError('外派补贴必须为不小于 0 的数字'); return }
     setSaving(true)
     try {
       await api.post(`/core-hr/secondments/${changeTarget.id}/change`, changeForm)
@@ -131,7 +136,7 @@ export default function SecondmentsModule() {
             { key: 'employee_name', title: '员工', render: r => <div><div style={{ fontWeight: 600 }}>{r.employee_name}</div><div className="fs-muted">{r.employee_no} · {r.position || '-'}</div></div> },
             { key: 'host_unit', title: '派驻单位', render: r => <div><div>{r.host_unit}</div><div className="fs-muted">{r.host_department || '-'} · {r.host_location || '-'}</div></div> },
             { key: 'start_date', title: '外派期间', render: r => `${r.start_date || '-'} ~ ${r.end_date || '-'}` },
-            { key: 'allowance', title: '外派补贴', align: 'right', render: r => Number(r.allowance || 0).toLocaleString() },
+            { key: 'allowance', title: '外派补贴', align: 'right', render: r => formatMoney(r.allowance || 0, 'CNY') },
             { key: 'status', title: '状态', render: r => <StatusBadge map={SECONDMENT_STATUS} value={r.status} /> },
             {
               key: 'actions', title: '操作', render: r => (
@@ -207,20 +212,24 @@ export default function SecondmentsModule() {
             <div><span>派驻地点</span><strong>{detail.host_location || '-'}</strong></div>
             <div><span>外派期间</span><strong>{detail.start_date || '-'} ~ {detail.end_date || '-'}</strong></div>
             <div><span>状态</span><strong><StatusBadge map={SECONDMENT_STATUS} value={detail.status} /></strong></div>
-            <div><span>补贴</span><strong>{Number(detail.allowance || 0).toLocaleString()}</strong></div>
+            <div><span>补贴</span><strong>{formatMoney(detail.allowance || 0, 'CNY')}</strong></div>
           </div>
           <h4 className="fs-detail-subtitle">外派日志（{(detail.logs || []).length}）</h4>
-          <div className="chr-timeline">
-            {(detail.logs || []).map(log => (
-              <div className="chr-timeline-item" key={log.id}>
-                <div className="chr-timeline-dot" />
-                <div>
-                  <div className="chr-timeline-title">{SECONDMENT_EVENT_TYPES[log.event_type] || log.event_type} · {log.effective_date || '-'}</div>
-                  <div className="fs-muted">{log.notes || '-'} · {log.operator_name || '系统'} · {formatDateTime(log.created_at)}</div>
+          {(detail.logs || []).length === 0 ? (
+            <div className="fs-empty" role="status"><span>暂无外派日志</span></div>
+          ) : (
+            <div className="chr-timeline">
+              {(detail.logs || []).map(log => (
+                <div className="chr-timeline-item" key={log.id}>
+                  <div className="chr-timeline-dot" />
+                  <div>
+                    <div className="chr-timeline-title">{SECONDMENT_EVENT_TYPES[log.event_type] || log.event_type} · {log.effective_date || '-'}</div>
+                    <div className="fs-muted">{log.notes || '-'} · {log.operator_name || '系统'} · {formatDateTime(log.created_at)}</div>
+                  </div>
                 </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </Modal>
       ) : null}
     </div>
