@@ -355,7 +355,7 @@ npm run lint
 
 ### 11.3 前端实现
 
-- 新增 `/finance-suite` 页面与「财务云」二级菜单；页面使用 `CloudWorkspace` 左侧分组模块导航（核算与报表 / 往来与资金 / 共享与智能），模块按 `finance.<module>` 过滤，点击切换并写入 URL `?module=`；无权限模块自动回退。
+- 新增 `/finance-suite` 页面与「财务云」入口（后续已重构为独立云导航页 + 模块页，见第十六节）；页面按 `finance.<module>` 过滤模块，点击切换并写入 URL。
 - 每个模块独立懒加载组件（`client/src/pages/finance-suite/*Module.jsx`），包含 KPI 卡片、子标签页、数据表格、新建/审批/核销/对账/付款等弹窗与操作；共享中心展示 22 项能力清单、任务轨迹时间线与转派/优先级操作；数字员工展示卡片、执行任务与日志；报表支持期间查询与自定义模板。
 - 样式使用独立 `fs-` 命名空间与既有设计 token，支持暗色模式与移动端（390px 无横向溢出）。
 
@@ -402,7 +402,7 @@ npm run lint
 
 ### 12.3 前端实现
 
-- 新增 `/org-dev` 页面与「组织发展云」二级菜单；页面使用 `CloudWorkspace` 左侧分组模块导航（组织与岗位 / 编制与矩阵 / 模板与洞察），模块按 `org_dev.<module>` 过滤并写入 URL `?module=`；`/org-dev` 路由按 `org_dev` 或子菜单守卫。
+- 新增 `/org-dev` 页面与「组织发展云」入口（后续已重构为独立云导航页 + 模块页，见第十六节）；模块按 `org_dev.<module>` 过滤并写入 URL；`/org-dev` 路由按 `org_dev` 或子菜单守卫。
 - 子模块位于 `client/src/pages/org-dev/`，复用财务云 `fs-` 设计 token 与公共组件，新增 `od-` 样式命名空间；包含组织树、架构图、岗位汇报树、矩阵图谱（SVG 双列布局）、冲突卡片、对标表、诊断建议、服务调用 JSON 预览与自助搜索。
 - 写操作按钮对 `*` / `system` / `org_dev` / `org_dev.*` 展示；支持暗色模式与移动端。
 
@@ -449,7 +449,7 @@ npm run lint
 
 ### 13.3 前端实现
 
-- 新增 `/hr-suite` 页面与「核心人力云」二级菜单；页面使用 `CloudWorkspace` 左侧分组模块导航（员工全生命周期 / 人员与自助 / 分析与风控），模块按 `hr.<module>` 过滤并写入 URL `?module=`；普通员工仅显示自助服务中心。
+- 新增 `/hr-suite` 页面与「核心人力云」入口（后续已重构为独立云导航页 + 模块页，见第十六节）；模块按 `hr.<module>` 过滤并写入 URL；普通员工仅显示自助服务中心。
 - 子模块位于 `client/src/pages/core-hr/`，复用财务云 `fs-` 设计 token 与公共组件，新增 `chr-` 样式命名空间；包含工作台待办、入职 / 试用 / 调配 / 外派 / 合同 / 离职操作弹窗、人员分页与花名册、自助申请、分析洞察条形图与流失预警、风险与黑名单、基础配置与业务输出。
 - 支持暗色模式与移动端，弹窗支持 Esc / 遮罩关闭。
 
@@ -474,21 +474,21 @@ npm run lint
 - `hr_employment_changes` 与 `org_change_logs` 新增 `shard_key` 列与 `(org_id, shard_key, created_at)` 索引；旧库幂等补列并回填；种子脚本同步写入。
 - 三大云补建租户 + 状态 + 时间/到期日复合索引；SQLite 单机不物理拆库，文档给出 MySQL / PostgreSQL 按租户分库、按月分区、24 个月归档与双写回填路径。
 
-### 14.2 权限与菜单
+### 14.2 权限与导航
 
-- 权限父子语义：父级 `finance` / `hr` / `org_dev` 覆盖子级，子级不反向覆盖父级；`requireAnyPermission` 支持模块级守卫。
-- 菜单父子语义：`hasMenuAccess` 只允许父级覆盖子级；新增 `hasMenuOrChildAccess` 用于云工作区父级路由守卫；旧 `/finance`、`/hr` 入口只对父级授权用户显示。
-- 侧边栏二级菜单：财务云 10 项、组织发展云 12 项、核心人力云 12 项；云工作区左侧分组模块导航作为三级导航；面包屑与命令面板同步子模块。
-- 前端模块过滤：三个云页面按权限过滤模块、分组与徽标；URL `?module=` 无权限时回退首个可用模块；普通员工仍只看到核心人力云自助服务中心。
+- 权限父子语义：父级 `finance` / `hr` / `org_dev` / `operations` 覆盖子级，子级不反向覆盖父级；`requireAnyPermission` 支持模块级守卫。
+- 菜单父子语义：`hasMenuAccess` 只允许父级覆盖子级；`hasMenuOrChildAccess` 用于云产品父级路由守卫；旧 `/finance`、`/hr` 入口只对父级授权用户显示。
+- 导航结构：侧边栏只保留一级入口；`/finance-suite`、`/org-dev`、`/hr-suite`、`/operations` 使用 `CloudHub` 展示分组功能卡片，点击进入 `/cloud/:moduleId` 模块页；模块页使用 `CloudWorkspace` 壳并提供「返回导航」，兼容旧 `?module=` 链接。
+- 前端模块过滤：四个云页面按权限过滤模块、分组与徽标；无权限模块展示空态；普通员工仍只看到核心人力云自助服务中心。
 - 演示角色：财务总账专员（`finance.gl`）、核心人力专员（`hr.onboarding` / `hr.probation` / `hr.people`）、组织发展管理员（`org_dev`）。
 
 ### 14.3 事务与测试
 
 - 财务云、组织发展云、核心人力云 `wrap` 对非 GET 请求统一 `db.transaction`；处理函数抛错整体回滚；审计日志保持在事务外。
-- 新增 `cloud-architecture.test.js`：分片键 helper、父子权限/菜单、事务回滚、分片键落库；`permissions.test.js` 增加细粒度 API 403；前端权限工具、Layout 二级菜单与三个云页面增加过滤断言。
+- 新增 `cloud-architecture.test.js`：分片键 helper、父子权限/菜单、事务回滚、分片键落库；`permissions.test.js` 增加细粒度 API 403；前端权限工具、Layout 一级导航与云页面增加过滤断言。
 - 文档新增 [docs/cloud-architecture.md](cloud-architecture.md)，记录业务复杂度、分库分表迁移路径、权限矩阵、事务边界与测试策略。
 
-**全量回归**：后端 34 套件 **661 passed + 3 todo**（行覆盖率 87.98%）；前端 40 文件 **269 passed**（行覆盖率 60.32%）；构建与 lint 通过；Playwright 验证二级菜单、细粒度角色、暗色/移动端与普通员工自助。
+**全量回归**：后端 40 套件 **722 passed + 3 todo**；前端 43 文件 **283 passed**；构建与 lint 通过；依赖审计无 high/critical；Docker 镜像构建与冒烟通过；Playwright E2E 6 项通过。
 
 ---
 
@@ -506,5 +506,14 @@ npm run lint
 | P1     | 财务云 10 大模块 | ✅ 已交付 | 总账、固定资产、财务报表、共享中心 22 项、数字员工、存货、费用、应付、应收、出纳                 |
 | P1     | 组织发展云       | ✅ 已交付 | 集团组织、行政组织/项目团队/工作组、编制、岗位、职位、样板间、矩阵管理、洞察对标、协同、工作台   |
 | P1     | 核心人力云       | ✅ 已交付 | 工作台、入职、试用转正、调配、外派、合同、离职、人员信息、自助服务、分析洞察、用工风控、基础服务 |
-| P1     | 云产品架构升级   | ✅ 已交付 | 二级/三级菜单、模块级权限、逻辑分片键与复合索引、事务边界、细粒度角色与测试                      |
+| P1     | 云产品架构升级   | ✅ 已交付 | 一级侧边栏 + 独立云导航页 + 模块页、模块级权限、逻辑分片键与复合索引、事务边界、细粒度角色与测试 |
 | P3     | OCR 扩展         | 待排期    | PDF 单据、批量识别与更丰富的模板                                                                 |
+
+---
+
+## 十六、2027-01 迭代：导航重构、安全加固与 CI 修复
+
+- **导航重构**：移除侧边栏二级菜单与云工作区左侧模块导航，改为「一级侧边栏 + 独立云导航页 + 模块页」；新增 `CloudHub` 导航页与 `cloudRoute` 路由解析，模块页保留「返回导航」并兼容旧 `?module=` 链接；清理旧导航 CSS。
+- **安全加固**：AI / BI / Dashboard 权限与数据范围裁剪、组织详情授权、自审批拦截、用户与角色提权防护、生产与物流库存闭环；新增 `security-hardening.test.js`。
+- **测试与 CI**：共享依赖解析回退到 `server/node_modules`，共享数据库复用单体连接；Jest 测试库按 worker + 测试文件隔离；补充用户角色与部门管理测试，`users.router.js` 行覆盖率提升到 93.71%；修复依赖审计并升级 `react-router-dom` 到 7.18.8。
+- **文档**：README 精简并更新当前界面截图；`docs/cloud-architecture.md`、`docs/core-hr.md`、`docs/org-development.md` 同步新导航架构与测试数据。

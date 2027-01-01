@@ -93,7 +93,7 @@
 - **组织隔离**：组织单元、编制计划、任职、汇报关系、模板、变更历史均带 `org_id`；总部与华东分公司各自维护自己的组织发展数据。
 - **分片键**：`org_change_logs` 写入 `shard_key = org_id:YYYY-MM`，并建 `(org_id, shard_key, created_at)` 索引；旧库幂等补列并回填。
 - **事务边界**：非 GET 请求由 `wrap` 使用 `db.transaction` 包裹，任一步抛错整体回滚；审计日志在事务外执行。
-- **前端**：`/org-dev` 路由与「组织发展云」二级菜单按 `org_dev` 或子菜单授权；写操作按钮对 `*` / `system` / `org_dev` / `org_dev.*` 展示；模块按 `org_dev.<module>` 过滤。
+- **前端**：`/org-dev` 路由与「组织发展云」一级入口按 `org_dev` 或子菜单授权；写操作按钮对 `*` / `system` / `org_dev` / `org_dev.*` 展示；云导航页与模块按 `org_dev.<module>` 过滤。
 
 ---
 
@@ -123,7 +123,7 @@
 ## 五、前端体验
 
 - 新增 `client/src/pages/OrgDevelopment.jsx` 与 `client/src/pages/org-dev/*` 子模块，复用财务云的 `fs-` 设计 token 与公共组件，新增 `od-` 样式命名空间。
-- 页面使用 `CloudWorkspace` 左侧分组模块导航（组织与岗位 / 编制与矩阵 / 模板与洞察），12 个模块按 `org_dev.<module>` 过滤，URL 通过 `?module=` 深链保持。
+- `/org-dev` 使用 `CloudHub` 展示 12 个模块卡片（组织与岗位 / 编制与矩阵 / 模板与洞察），按 `org_dev.<module>` 过滤；点击卡片进入 `/org-dev/:moduleId` 模块页，模块页使用 `CloudWorkspace` 壳并提供「返回导航」，兼容旧 `?module=` 深链。
 - 组织架构树 / 架构图（搜索、折叠、缩放、编制进度与岗位标签）、岗位汇报树、矩阵图谱（SVG 双列布局）、冲突卡片、对标表、诊断建议、服务调用 JSON 预览、自助搜索分组结果。
 - 支持暗色模式与移动端；所有页面无横向溢出。
 

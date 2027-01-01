@@ -1,6 +1,6 @@
 # 云产品架构：财务云 / 组织发展云 / 核心人力云
 
-> 本文记录三大云产品从「单页卡片堆叠」升级为企业级云工作区后的业务复杂度、分库分表设计、权限与菜单层级、事务边界、前端信息架构与测试策略。目标是让实现与文档一致，并明确 SQLite 单机部署的边界与迁移到 MySQL / PostgreSQL 的路径。
+> 本文记录三大云产品从「单页卡片堆叠」升级为企业级云产品架构后的业务复杂度、分库分表设计、权限与导航层级、事务边界、前端信息架构与测试策略。当前导航形态为「一级侧边栏 + 独立云导航页 + 模块页」，目标是让实现与文档一致，并明确 SQLite 单机部署的边界与迁移到 MySQL / PostgreSQL 的路径。
 
 ---
 
@@ -18,7 +18,7 @@
 
 1. **后端是业务规则的唯一来源**：状态机、金额平衡、编制占用、主岗唯一、组织隔离都在服务端校验，前端只负责展示与触发。
 2. **模块级授权而不是整云授权**：财务云按 `finance.<module>`、核心人力云按 `hr.<module>` 授权；父级 `finance` / `hr` 覆盖全部子模块，子模块不反向覆盖父级。
-3. **菜单与路由同源**：侧边栏二级菜单、云工作区模块导航、URL `?module=` 深链、面包屑与命令面板使用同一套权限键，避免「菜单看不到但 URL 能进」。
+3. **导航与路由同源**：侧边栏一级入口、独立云导航页、模块页 URL `/cloud/:moduleId`（兼容旧 `?module=`）、面包屑与命令面板使用同一套权限键，避免「入口看不到但 URL 能进」。
 4. **写操作原子化**：云业务写接口统一通过 `wrap` 在非 GET 请求上开启 SQLite 事务，任一步抛错整体回滚。
 5. **单机边界清晰**：当前运行形态是 SQLite WAL 单机；分库分表以逻辑分片键、复合索引与迁移设计落地，不伪装成已物理拆库。
 
@@ -81,7 +81,7 @@
 - **父级覆盖子级**：`finance` 覆盖 `finance.gl`、`finance.assets` 等；`hr` 覆盖 `hr.onboarding` 等；`*` 覆盖全部。
 - **子级不反向覆盖父级**：只有 `finance.gl` 的用户不能访问 `finance` 父级接口或旧财务模块；只有 `hr.onboarding` 的用户不能访问旧 HR 模块或自助审批。
 - **多角色并集**：用户可绑定多个角色，权限/菜单取并集，数据范围取最宽，字段权限取并集。
-- **菜单同构**：`hasMenuAccess` 只允许父级覆盖子级；`hasMenuOrChildAccess` 用于云工作区父级路由守卫，允许「只授权了某个子模块」的用户进入云工作区，但页面内只展示其有权限的模块。
+- **菜单同构**：`hasMenuAccess` 只允许父级覆盖子级；`hasMenuOrChildAccess` 用于云产品父级路由守卫，允许「只授权了某个子模块」的用户进入云导航页，但页面内只展示其有权限的模块。
 
 ### 2. 后端守卫
 
@@ -107,12 +107,12 @@
 
 ### 4. 前端菜单与路由
 
-- 侧边栏一级菜单：工作台、核心人力云、人力资源、客户关系、销售订单、供应链、财务云、组织发展云、财务管理、项目管理等。
-- 二级菜单：财务云 10 项、组织发展云 12 项、核心人力云 12 项；父菜单点击展开并导航到云工作区，子菜单按 `pathname + ?module=` 高亮。
-- 三级导航：云工作区左侧分组模块导航（财务云：核算与报表 / 往来与资金 / 共享与智能；组织发展云：组织与岗位 / 编制与矩阵 / 模板与洞察；核心人力云：员工全生命周期 / 人员与自助 / 分析与风控），模块内部再使用标签页组织子功能。
+- 侧边栏一级菜单：工作台、核心人力云、人力资源、客户关系、销售订单、供应链、财务云、组织发展云、运营协同云、财务管理、项目管理等；不再渲染二级菜单。
+- 云导航页：`/finance-suite`、`/org-dev`、`/hr-suite`、`/operations` 使用 `CloudHub` 展示分组功能卡片（财务云 10 / 组织发展云 12 / 核心人力云 12 / 运营协同云 5），只显示当前用户有权限的模块；无可用模块时展示空态。
+- 模块页：`/finance-suite/:moduleId`、`/org-dev/:moduleId`、`/hr-suite/:moduleId`、`/operations/:moduleId` 使用 `CloudWorkspace` 壳，顶部提供「返回导航」，模块内部再使用标签页组织子功能；旧链接 `?module=` 仍可解析并进入对应模块。
 - 旧入口隔离：`/finance` 与 `/hr` 只对拥有父级 `finance` / `hr` 菜单的用户显示；只有子模块权限的用户不会看到旧入口。
-- 路由守卫：`/finance-suite/*`、`/org-dev/*` 使用 `includeChildren` 允许子模块权限进入；`/hr-suite/*` 对所有登录用户开放，页面内按权限过滤模块，普通员工只看到自助服务中心。
-- 命令面板与面包屑：命令面板包含云子模块项；面包屑显示当前子模块标题。
+- 路由守卫：`/finance-suite/*`、`/org-dev/*`、`/operations/*` 使用 `includeChildren` 允许子模块权限进入；`/hr-suite/*` 对所有登录用户开放，页面内按权限过滤模块，普通员工只看到自助服务中心。
+- 命令面板与面包屑：命令面板包含云模块入口；面包屑显示当前云名称，模块页通过标题与「返回导航」保持上下文。
 
 ---
 
@@ -154,25 +154,31 @@
 
 ## 五、前端信息架构与 UI
 
-### 1. CloudWorkspace 壳
+### 1. CloudHub 导航页与 CloudWorkspace 模块壳
 
-`client/src/components/CloudWorkspace.jsx` 提供统一云工作区：
+`client/src/components/CloudHub.jsx` 提供独立云导航页：
 
-- 顶部：云标题、副标题、图标、动态徽标（按可用模块过滤）。
-- 左侧：分组模块导航，显示编号、图标、名称、描述、能力标签与当前激活态；移动端转为横向滚动标签。
-- 右侧：当前模块标题、描述、能力标签与懒加载内容区。
-- 响应式：`>1100px` 264px 侧栏；`900–1100px` 220px；`<=900px` 单列横向导航；`<=640px` 紧凑头部。
+- 顶部：云标题、副标题、图标与动态徽标（按可用模块过滤）。
+- 主体：按业务分组展示功能卡片，卡片包含编号、图标、名称、描述与能力标签；点击卡片进入独立模块页。
+- 空态：当前账号没有任何模块权限时展示「暂无可访问功能」。
+- 响应式：卡片网格 `repeat(auto-fill, minmax(260px, 1fr))`，`<=640px` 单列。
+
+`client/src/components/CloudWorkspace.jsx` 提供模块页壳：
+
+- 顶部：云标题、副标题、图标、动态徽标与「返回导航」链接。
+- 主体：当前模块标题、描述、能力标签与懒加载内容区；不再渲染左侧模块导航。
+- 响应式：模块页头部在 `<=760px` 纵向排列，`<=640px` 紧凑图标与内边距。
 - 暗色模式：使用既有 `--card` / `--border` / `--text` / `--primary` 等 token，不引入硬编码浅色背景。
 
 ### 2. 模块过滤与深链
 
-- 三个云页面都从 `AuthContext` 读取权限，按 `finance.<id>` / `hr.<id>` / `org_dev.<id>` 过滤模块与分组。
-- URL `?module=` 保持深链；若用户无该模块权限，自动回退到第一个可用模块并替换 URL。
+- 四个云页面都从 `AuthContext` 读取权限，按 `finance.<id>` / `hr.<id>` / `org_dev.<id>` / `operations.<id>` 过滤模块与分组。
+- 模块页使用 `/cloud/:moduleId` 深链，并兼容旧 `?module=` 链接；若用户无该模块权限，展示「当前账号没有可访问的...模块」空态，不渲染模块内容。
 - 头部徽标与模块数量随可用模块动态变化，避免向无权用户展示未授权能力。
 
 ### 3. 可访问性与交互
 
-- 模块导航按钮使用 `aria-pressed`；侧边栏父菜单使用 `aria-expanded`；导航区域有 `aria-label`。
+- 云导航卡片使用原生 `button`，支持键盘聚焦与 `focus-visible`；侧边栏一级入口使用 `NavLink`；导航区域有 `aria-label`。
 - 弹窗支持 Esc / 遮罩关闭；表格、表单、按钮、徽标复用既有设计系统。
 - 移动端无横向溢出；暗色模式与浅色模式均验证。
 
@@ -195,7 +201,7 @@
 - 搜索框接入 CRM、库存、销售、HR、项目、系统配置、操作日志、用户与三大云列表；基础资料选择接入应付供应商、应收客户、合同员工、入职部门、组织上级与负责人；附件面板接入 AI 单据识别与批量导入。
 - 保留既有测试契约：`DocumentOcrModal` 保留 `input[type=file]` 与 `alt="单据预览"`，`ImportWizard` 保留 `input[type=file]`，旧页面搜索框仍可通过 placeholder 查询。
 
-截图：`docs/images/cloud-menus.png`（二级菜单）、`docs/images/finance-suite.png`、`docs/images/org-dev.png`、`docs/images/core-hr-workbench.png`、`docs/images/core-hr-dark.png`、`docs/images/core-hr-mobile.png`、`docs/images/org-dev-mobile.png`；统一控件：`docs/images/controls-master-data.png`、`docs/images/controls-master-dropdown.png`、`docs/images/controls-search.png`、`docs/images/controls-attachment.png`、`docs/images/controls-import.png`、`docs/images/controls-mobile.png`。
+截图：`docs/images/finance-suite.png`（财务云导航页）、`docs/images/org-dev.png`（组织发展云导航页）、`docs/images/core-hr-workbench.png`（核心人力云人事工作台）、`docs/images/core-hr-dark.png`、`docs/images/core-hr-mobile.png`、`docs/images/org-dev-mobile.png`；统一控件：`docs/images/controls-master-data.png`、`docs/images/controls-master-dropdown.png`、`docs/images/controls-search.png`、`docs/images/controls-attachment.png`、`docs/images/controls-import.png`、`docs/images/controls-mobile.png`。
 
 ---
 
@@ -206,8 +212,8 @@
 | 层级            | 工具                     | 覆盖重点                                                                                            |
 | --------------- | ------------------------ | --------------------------------------------------------------------------------------------------- |
 | 后端单元 / 集成 | Jest + Supertest         | 权限父子语义、菜单层级、分片键 helper、事务回滚、分片键落库、三大云模块全流程、组织隔离、状态机边界 |
-| 前端单元 / 组件 | Vitest + Testing Library | 权限工具、Layout 二级菜单过滤、云页面模块过滤、关键表单与弹窗交互                                   |
-| 端到端          | Playwright               | 登录、二级菜单展开、云工作区切换、细粒度角色可见性、暗色模式、移动端、普通员工自助                  |
+| 前端单元 / 组件 | Vitest + Testing Library | 权限工具、Layout 一级导航与云导航页过滤、云页面模块过滤、关键表单与弹窗交互                         |
+| 端到端          | Playwright               | 登录、云导航页进入模块、返回导航、细粒度角色可见性、暗色模式、移动端、普通员工自助                  |
 | 构建 / 静态检查 | Vite build + ESLint      | 生产构建、前后端 0 error                                                                            |
 
 ### 2. 本轮新增测试
@@ -215,20 +221,22 @@
 - `server/src/__tests__/cloud-architecture.test.js`：分片键生成/解析/租户分桶/物理表名；父子权限与菜单语义；`wrap` 事务回滚；核心人力与组织发展日志 `shard_key` 落库。
 - `server/src/__tests__/permissions.test.js`：`finance.gl` 仅可访问总账、不可访问固定资产与旧财务；`finance` 父级覆盖子级；`hr.onboarding` 仅可访问入职、不可访问合同/旧 HR/自助审批；`org_dev` 可写组织发展、普通员工不可写。
 - `client/src/__tests__/utils/permissions.test.js`：`hasPermission` 父子语义、`hasMenuAccess` 与 `hasMenuOrChildAccess`、旧令牌回退。
-- `client/src/__tests__/components/Layout.test.jsx`：财务云/核心人力云/组织发展云细粒度二级菜单只显示授权子项，旧入口隐藏。
-- 云页面测试：`FinanceSuite.test.jsx`、`OrgDevelopment.test.jsx`、`CoreHR.test.jsx` 增加细粒度权限下模块过滤断言。
+- `client/src/__tests__/components/Layout.test.jsx`：一级导航只显示授权入口，不再渲染二级菜单。
+- 云页面测试：`FinanceSuite.test.jsx`、`OrgDevelopment.test.jsx`、`CoreHR.test.jsx`、`OperationsSuite.test.jsx` 覆盖云导航页卡片、模块页「返回导航」与细粒度权限过滤。
+- `server/src/__tests__/security-hardening.test.js`：AI / BI / Dashboard 权限隔离、组织与自审批、提权防护、生产与物流库存闭环。
+- `server/src/__tests__/users.test.js`：补充角色创建 / 更新 / 删除、用户多角色分配与部门创建 / 删除覆盖。
 - `client/src/__tests__/components/FormControls.test.jsx`：FormField 标签 / 必填 / 错误、TextInput / NumberInput / SelectInput / TextArea 事件、SearchInput 回车 / 清空 / Esc、MasterDataSelect 搜索 / 选择 / 清空 / 键盘、AttachmentPanel 选择 / 校验 / 预览 / 移除。
 
 ### 3. 最近一次完整验证
 
-| 范围 | 测试文件 |                    结果 |   行覆盖率 |
-| ---- | -------: | ----------------------: | ---------: |
-| 后端 |       38 | **688 passed + 3 todo** | **87.98%** |
-| 前端 |       41 |          **276 passed** | **60.94%** |
+| 范围 | 测试文件 |                    结果 |
+| ---- | -------: | ----------------------: |
+| 后端 |       40 | **722 passed + 3 todo** |
+| 前端 |       43 |          **283 passed** |
 
-- 前端生产构建通过；前后端 ESLint 0 error。
-- 测试数据库按 Jest worker 隔离（`test-<workerId>.db`）；并行运行前清理 `server/data/test*.db*` 可避免旧测试库残留导致的数据重复。
-- Playwright 验证：登录 → 展开财务云/组织发展云/核心人力云二级菜单 → 云工作区模块切换 → 细粒度角色（财务总账专员 / 核心人力专员 / 组织发展管理员）可见性 → 暗色模式 → 移动端 → 普通员工仅见自助服务中心；控制台 0 error、接口 0 4xx/5xx、移动端无横向溢出。
+- 前端生产构建通过；前后端 ESLint 0 error；依赖审计无 high/critical；Docker 镜像构建与冒烟通过；Playwright E2E 6 项通过。
+- 测试数据库按 Jest worker + 测试文件隔离（`test-<workerId>-<file>.db`），启动前清理旧库，避免残留数据互相影响。
+- Playwright 验证：登录 → 云导航页卡片进入模块 → 返回导航 → 细粒度角色可见性 → 暗色模式 → 移动端 → 普通员工仅见自助服务中心；控制台 0 error、接口 0 4xx/5xx、移动端无横向溢出。
 
 ---
 

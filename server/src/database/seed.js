@@ -35,7 +35,7 @@ function seedDatabase() {
       permissions: JSON.stringify(['dashboard', 'ai', 'self']),
       menus: JSON.stringify(['dashboard', 'announcements', 'ai']),
       data_scope: 'self', fields: JSON.stringify({}) },
-    { id: uuidv4(), name: '财务总账专员', description: '仅总账模块权限，用于演示二级菜单与模块级授权',
+    { id: uuidv4(), name: '财务总账专员', description: '仅总账模块权限，用于演示云导航页与模块级授权',
       permissions: JSON.stringify(['dashboard', 'finance.gl', 'ai', 'self']),
       menus: JSON.stringify(['dashboard', 'finance.gl', 'ai']),
       data_scope: 'all', fields: JSON.stringify({}) },
