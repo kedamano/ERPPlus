@@ -26,8 +26,10 @@ export default function ProjectsPage() {
   const [total, setTotal] = useState(0)
   const [limit] = useState(12)
 
+  const refreshStats = () => api.get('/projects/stats/overview').then(setStats).catch(() => {})
+
   useEffect(() => {
-    api.get('/projects/stats/overview').then(setStats)
+    api.get('/projects/stats/overview').then(setStats).catch(() => {})
     api.get('/users', { params: { limit: 100 } }).then(r => setUsers(r.data || []))
     api.get('/crm/customers', { params: { limit: 100 } }).then(r => setCustomers(r.data || []))
   }, [])
@@ -68,7 +70,7 @@ export default function ProjectsPage() {
       if (form.id) await api.put(`/projects/${form.id}`, form)
       else await api.post('/projects', form)
       notifySuccess('项目已保存')
-      closeModal(); loadProjects(page, search)
+      closeModal(); loadProjects(page, search); refreshStats()
     } catch (e) { notifyError(e, '保存失败') }
   }
 
@@ -78,7 +80,7 @@ export default function ProjectsPage() {
       if (form.id) await api.put(`/projects/tasks/${form.id}`, form)
       else await api.post(`/projects/${selectedProject.id}/tasks`, form)
       notifySuccess('任务已保存')
-      closeModal(); loadTasks(selectedProject.id)
+      closeModal(); loadTasks(selectedProject.id); refreshStats()
     } catch (e) { notifyError(e, '保存失败') }
   }
 
@@ -86,7 +88,7 @@ export default function ProjectsPage() {
     try {
       await api.put(`/projects/tasks/${task.id}`, { ...task, status })
       notifySuccess('任务状态已更新')
-      loadTasks(selectedProject.id)
+      loadTasks(selectedProject.id); refreshStats()
     } catch (e) { notifyError(e, '更新失败') }
   }
 
@@ -95,7 +97,7 @@ export default function ProjectsPage() {
     try {
       await api.delete(`/projects/tasks/${taskId}`)
       notifySuccess('任务已删除')
-      loadTasks(selectedProject.id)
+      loadTasks(selectedProject.id); refreshStats()
     } catch (e) { notifyError(e, '删除失败') }
   }
 
@@ -106,7 +108,7 @@ export default function ProjectsPage() {
       notifySuccess('项目已删除')
       setSelectedProject(null)
       setTab('list')
-      loadProjects(page, search)
+      loadProjects(page, search); refreshStats()
     } catch (e) { notifyError(e, '删除失败') }
   }
 

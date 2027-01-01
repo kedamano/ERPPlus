@@ -50,6 +50,8 @@ export default function InventoryPage() {
   const [ocrOpen, setOcrOpen] = useState(false)
   const [currencies, setCurrencies] = useState([])
 
+  const refreshStats = () => api.get('/inventory/stats').then(setStats).catch(() => {})
+
   useEffect(() => {
     api.get('/inventory/stats').then(setStats).catch(() => {})
     api.get('/currencies').then(r => setCurrencies(normalizeCurrencyList(r))).catch(() => {})
@@ -101,7 +103,7 @@ export default function InventoryPage() {
       else await api.post('/inventory/products', form)
       notifySuccess(form.id ? '产品已更新' : '产品已创建')
       closeModal()
-      loadTab('products', page)
+      loadTab('products', page); refreshStats()
     } catch (e) { notifyError(e, '保存失败') }
   }
 
@@ -134,7 +136,7 @@ export default function InventoryPage() {
       await api.post('/inventory/purchase-orders', { ...form, currency: form.currency || 'CNY', items: valid })
       notifySuccess('采购订单已创建')
       closeModal()
-      loadTab('orders', page)
+      loadTab('orders', page); refreshStats()
     } catch (e) { notifyError(e, '保存失败') }
   }
 
@@ -144,7 +146,7 @@ export default function InventoryPage() {
       await api.put(`/inventory/purchase-orders/${id}/status`, { status })
       notifySuccess(status === 'received' ? '已收货，库存已更新' : '状态已更新')
       loadTab('orders', page)
-      api.get('/inventory/stats').then(setStats).catch(() => {})
+      refreshStats()
     } catch (e) { notifyError(e, '操作失败') }
   }
 

@@ -28,6 +28,8 @@ export default function HRPage() {
   const [limit] = useState(20)
   const [importOpen, setImportOpen] = useState(false)
 
+  const refreshStats = () => api.get('/hr/stats').then(setStats).catch(() => {})
+
   useEffect(() => {
     Promise.all([
       api.get('/hr/stats'),
@@ -72,7 +74,7 @@ export default function HRPage() {
       if (form.id) await api.put(`/hr/employees/${form.id}`, form)
       else await api.post('/hr/employees', form)
       notifySuccess('员工档案已保存')
-      closeModal(); loadTab('employees', page)
+      closeModal(); loadTab('employees', page); refreshStats()
     } catch (e) { notifyError(e, '保存失败') }
   }
 
@@ -83,7 +85,7 @@ export default function HRPage() {
       if (form.id) await api.put(`/hr/jobs/${form.id}`, form)
       else await api.post('/hr/jobs', form)
       notifySuccess('岗位已保存')
-      closeModal(); loadTab('jobs', page)
+      closeModal(); loadTab('jobs', page); refreshStats()
     } catch (e) { notifyError(e, '保存失败') }
   }
 
@@ -92,7 +94,7 @@ export default function HRPage() {
     try {
       await api.delete(`/hr/jobs/${id}`)
       notifySuccess('岗位已删除')
-      loadTab('jobs', page)
+      loadTab('jobs', page); refreshStats()
     } catch (e) { notifyError(e, '删除失败') }
   }
 
@@ -102,7 +104,7 @@ export default function HRPage() {
     try {
       await api.post('/hr/trainings', form)
       notifySuccess('培训计划已创建')
-      closeModal(); loadTab('trainings', page)
+      closeModal(); loadTab('trainings', page); refreshStats()
     } catch (e) { notifyError(e, '保存失败') }
   }
 

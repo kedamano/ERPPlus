@@ -218,7 +218,7 @@ export default function FinancePage() {
       const r = await api.patch(`/finance/invoices/${payTarget.id}/pay`, { amount: payAmount === '' ? null : amt })
       notifySuccess(r.message || '付款成功')
       setPayTarget(null)
-      loadTab(invoiceType, page)
+      loadTab(tab, page)
       refreshStats()
     } catch (e) { setPayError(e.error || e.message || '付款失败') }
   }
@@ -228,7 +228,7 @@ export default function FinancePage() {
     try {
       await api.delete(`/finance/invoices/${id}`)
       notifySuccess('发票已删除')
-      loadTab(invoiceType, page)
+      loadTab(tab, page)
       refreshStats()
     } catch (e) { notifyError(e, '删除失败') }
   }

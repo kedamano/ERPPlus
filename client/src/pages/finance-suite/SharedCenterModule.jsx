@@ -167,7 +167,7 @@ export default function SharedCenterModule() {
       <div className="fs-kpi-grid">
         <Kpi label="共享任务总数" value={s.total ?? 0} hint={`完成率 ${s.completion_rate ?? 0}%`} icon="fa-solid fa-list-check" />
         <Kpi label="超时预警" value={s.overdue ?? 0} hint="已超期未完成任务" icon="fa-solid fa-triangle-exclamation" tone={(s.overdue || 0) > 0 ? 'danger' : 'success'} />
-        <Kpi label="平均处理时长" value={`${s.avg_completion_hours ?? 0} h`} hint={`SLA 达标率 ${s.sla_compliance_rate ?? 100}%`} icon="fa-solid fa-stopwatch" tone="info" />
+        <Kpi label="平均处理时长" value={`${s.avg_completion_hours ?? 0} 小时`} hint={`SLA 达标率 ${s.sla_compliance_rate ?? 100}%`} icon="fa-solid fa-stopwatch" tone="info" />
         <Kpi label="质量抽检均分" value={s.quality_avg_score ?? 0} hint={`抽检 ${s.quality_checks ?? 0} 次`} icon="fa-solid fa-award" tone="success" />
       </div>
 
