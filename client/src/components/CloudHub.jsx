@@ -62,6 +62,7 @@ export default function CloudHub({
                 key={mod.id}
                 type="button"
                 className="cloud-hub-card"
+                aria-label={`${mod.name}：${mod.desc}`}
                 onClick={() => navigate(`${basePath}/${mod.id}`)}
               >
                 <span className="cloud-hub-card-top">
