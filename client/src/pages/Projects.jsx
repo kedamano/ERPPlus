@@ -65,6 +65,7 @@ export default function ProjectsPage() {
     if (!form.name?.trim()) return notifyError(null, '请填写项目名称')
     const progress = Number(form.progress || 0)
     if (!Number.isFinite(progress) || progress < 0 || progress > 100) return notifyError(null, '项目进度需在 0-100 之间')
+    if (form.budget !== '' && form.budget != null && Number(form.budget) < 0) return notifyError(null, '预算金额不能为负数')
     if (form.start_date && form.end_date && form.end_date < form.start_date) return notifyError(null, '截止日期不能早于开始日期')
     try {
       if (form.id) await api.put(`/projects/${form.id}`, form)
@@ -117,7 +118,7 @@ export default function ProjectsPage() {
 
   const tabs = [
     { id: 'list', label: '项目列表', icon: 'fa-solid fa-list' },
-    ...(selectedProject ? [{ id: 'tasks', label: `${selectedProject.name.slice(0, 8)}... 任务`, icon: 'fa-solid fa-thumbtack' }] : []),
+    ...(selectedProject ? [{ id: 'tasks', label: `${(selectedProject.name || '').slice(0, 8)}... 任务`, icon: 'fa-solid fa-thumbtack' }] : []),
     { id: 'overview', label: '数据概览', icon: 'fa-solid fa-chart-pie' },
   ]
 

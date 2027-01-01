@@ -71,6 +71,7 @@ export default function HRPage() {
   const saveEmployee = async () => {
     if (!form.full_name?.trim()) return notifyError('请填写员工姓名')
     if (form.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) return notifyError('请输入有效的邮箱地址')
+    if (form.salary !== '' && form.salary != null && Number(form.salary) < 0) return notifyError('薪资不能为负数')
     try {
       if (form.id) await api.put(`/hr/employees/${form.id}`, form)
       else await api.post('/hr/employees', form)
@@ -82,6 +83,8 @@ export default function HRPage() {
   const saveJob = async () => {
     if (!form.title?.trim()) return notifyError('请填写职位名称')
     if (form.headcount != null && form.headcount !== '' && !(Number(form.headcount) > 0)) return notifyError('招聘人数必须大于 0')
+    if (form.salary_min !== '' && form.salary_min != null && Number(form.salary_min) < 0) return notifyError('最低薪资不能为负数')
+    if (form.salary_max !== '' && form.salary_max != null && Number(form.salary_max) < 0) return notifyError('最高薪资不能为负数')
     if (form.salary_min && form.salary_max && Number(form.salary_min) > Number(form.salary_max)) return notifyError('最低薪资不能高于最高薪资')
     try {
       if (form.id) await api.put(`/hr/jobs/${form.id}`, form)
@@ -103,6 +106,8 @@ export default function HRPage() {
   const saveTraining = async () => {
     if (!form.title?.trim()) return notifyError('请填写培训名称')
     if (form.start_date && form.end_date && form.end_date < form.start_date) return notifyError('结束日期不能早于开始日期')
+    if (form.max_participants !== '' && form.max_participants != null && !(Number(form.max_participants) > 0)) return notifyError('培训人数必须大于 0')
+    if (form.cost !== '' && form.cost != null && Number(form.cost) < 0) return notifyError('培训费用不能为负数')
     try {
       await api.post('/hr/trainings', form)
       notifySuccess('培训计划已创建')

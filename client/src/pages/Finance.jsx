@@ -32,10 +32,10 @@ const VOUCHER_TYPES = {
 }
 
 const INVOICE_STATUS = {
-  paid: { label: '已付清', cls: 'badge-success' },
-  partial: { label: '部分付', cls: 'badge-warning' },
-  unpaid: { label: '未付款', cls: 'badge-danger' },
-  overdue: { label: '已逾期', cls: 'badge-danger' },
+  paid: { sales: '已收清', purchase: '已付清', cls: 'badge-success' },
+  partial: { sales: '部分收款', purchase: '部分付款', cls: 'badge-warning' },
+  unpaid: { sales: '未收款', purchase: '未付款', cls: 'badge-danger' },
+  overdue: { sales: '已逾期', purchase: '已逾期', cls: 'badge-danger' },
 }
 
 const TABS = [
@@ -160,6 +160,7 @@ export default function FinancePage() {
     if (!voucherItems.length) { setModalError('请添加至少一条凭证明细'); return }
     for (const item of voucherItems) {
       if (!item.account_id) { setModalError('每条明细必须选择会计科目'); return }
+      if (Number(item.debit) < 0 || Number(item.credit) < 0) { setModalError('借贷金额不能为负数'); return }
       if (!item.debit && !item.credit) { setModalError('每条明细的借方或贷方金额不能都为零'); return }
     }
     if (Math.abs(voucherItems.reduce((s, i) => s + i.debit - i.credit, 0)) > 0.01) {
@@ -224,7 +225,7 @@ export default function FinancePage() {
   }
 
   const deleteInvoice = async (id) => {
-    if (!confirm('确定要删除该发票吗？已发生付款的发票无法删除。')) return
+    if (!confirm(tab === 'sales' ? '确定要删除该发票吗？已发生收款的发票无法删除。' : '确定要删除该发票吗？已发生付款的发票无法删除。')) return
     try {
       await api.delete(`/finance/invoices/${id}`)
       notifySuccess('发票已删除')
@@ -271,12 +272,13 @@ export default function FinancePage() {
         return <span style={{ fontSize: 13, color: overdue ? 'var(--danger)' : 'var(--text-muted)' }}>{inv.due_date || '-'}</span>
       },
     },
-    { key: 'paid_amount', title: '已付金额', align: 'right', render: inv => formatMoney(inv.paid_amount, inv.currency) },
+    { key: 'paid_amount', title: tab === 'sales' ? '已收金额' : '已付金额', align: 'right', render: inv => formatMoney(inv.paid_amount, inv.currency) },
     {
       key: 'status', title: '状态',
       render: inv => {
-        const s = INVOICE_STATUS[inv.status] || { label: inv.status, cls: 'badge-secondary' }
-        return <span className={`badge ${s.cls}`}>{s.label}</span>
+        const s = INVOICE_STATUS[inv.status]
+        const label = s ? (s[tab] || s.purchase) : inv.status
+        return <span className={'badge ' + (s?.cls || 'badge-secondary')}>{label}</span>
       },
     },
     {

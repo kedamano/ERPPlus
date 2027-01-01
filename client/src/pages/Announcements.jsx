@@ -153,7 +153,7 @@ export default function Announcements() {
                   </span>
                   {item.status === 'draft' && <span className="badge badge-secondary">草稿</span>}
                   <span className="cell-muted">{item.creator_name || '系统'}</span>
-                  <span className="cell-muted">{item.created_at}</span>
+                  <span className="cell-muted">{item.created_at?.slice(0, 16) || '-'}</span>
                 </div>
                 <h4 className="announcement-title">{item.title}</h4>
                 <p className="announcement-content">{item.content}</p>

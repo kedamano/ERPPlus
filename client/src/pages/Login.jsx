@@ -18,7 +18,7 @@ export default function LoginPage() {
     setError('')
     setLoading(true)
     try {
-      const res = await api.post('/auth/login', form)
+      const res = await api.post('/auth/login', { ...form, username: form.username.trim() })
       login(res.user, res.token)
     } catch (err) {
       setError(err.error || t('login.failed'))
@@ -116,6 +116,7 @@ export default function LoginPage() {
                   type="button"
                   className="login-pwd-toggle"
                   onClick={() => setShowPwd(v => !v)}
+                  aria-label={showPwd ? '隐藏密码' : '显示密码'}
                 >
                   <i className={showPwd ? 'fa-solid fa-eye-slash' : 'fa-solid fa-eye'} />
                 </button>

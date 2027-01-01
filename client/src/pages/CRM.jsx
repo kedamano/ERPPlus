@@ -93,6 +93,8 @@ export default function CRMPage() {
 
   const saveCustomer = async () => {
     if (!form.name?.trim()) { setModalError('请输入客户名称'); return }
+    if (form.contact_email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.contact_email.trim())) { setModalError('请输入有效的邮箱地址'); return }
+    if (form.annual_value !== '' && form.annual_value != null && Number(form.annual_value) < 0) { setModalError('年度价值不能为负数'); return }
     setModalError('')
     try {
       if (form.id) await api.put(`/crm/customers/${form.id}`, form)
@@ -108,6 +110,7 @@ export default function CRMPage() {
     if (!form.title?.trim()) { setModalError('请输入线索标题'); return }
     const probability = Number(form.probability ?? 20)
     if (!Number.isFinite(probability) || probability < 0 || probability > 100) { setModalError('赢单率需在 0-100 之间'); return }
+    if (form.amount !== '' && form.amount != null && Number(form.amount) < 0) { setModalError('预计金额不能为负数'); return }
     setModalError('')
     try {
       if (form.id) await api.put(`/crm/leads/${form.id}`, form)

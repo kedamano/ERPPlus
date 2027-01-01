@@ -12,6 +12,7 @@ import { SelectInput } from '../components/ui/FormControls'
 
 const fmtMoney = (v) => `¥${Number(v || 0).toLocaleString('zh-CN', { maximumFractionDigits: 0 })}`
 const fmtWan = (v) => `${(Number(v || 0) / 10000).toFixed(1)}万`
+const fmtDateTime = (v) => v ? String(v).slice(0, 16) : '-'
 
 const AGING_LABELS = [
   ['current', '未到期', '#10b981'],
@@ -249,7 +250,7 @@ export default function Insights() {
               {subscription.enabled
                 ? `已开启 · 新增「${SUB_SEVERITY_LABEL[subscription.min_severity] || subscription.min_severity}」洞察时推送站内通知与 Webhook 事件`
                 : '开启后，当出现新的高优先级经营洞察时自动推送站内通知与 Webhook 事件'}
-              {subscription.last_notified_at ? ` · 上次推送 ${subscription.last_notified_at}` : ''}
+              {subscription.last_notified_at ? ` · 上次推送 ${fmtDateTime(subscription.last_notified_at)}` : ''}
             </div>
             {subNotice && <div className={`insight-sub-notice ${subNotice.tone}`}>{subNotice.text}</div>}
           </div>
@@ -294,10 +295,10 @@ export default function Insights() {
                 <i className={`fa-solid ${trend.scoreChange > 0 ? 'fa-arrow-trend-up' : trend.scoreChange < 0 ? 'fa-arrow-trend-down' : 'fa-minus'}`} />
                 较 7 天前 {trend.scoreChange > 0 ? '+' : ''}{trend.scoreChange} 分
               </span>
-              {trend.resolutionRate !== null && (
+              {trend.resolutionRate != null && (
                 <span className="history-rate">风险关闭率 {trend.resolutionRate}%</span>
               )}
-              <span className="history-rate">已关闭 {trend.resolvedCount} 项 · 新增 {trend.newCount} 项</span>
+              <span className="history-rate">已关闭 {trend.resolvedCount ?? 0} 项 · 新增 {trend.newCount ?? 0} 项</span>
             </div>
           </div>
           <div className="card-body">
@@ -333,7 +334,7 @@ export default function Insights() {
             <div className="insight-kpi">
               <span className="insight-kpi-label"><i className="fa-solid fa-building-columns" /> 现金及银行存款</span>
               <strong>{fmtMoney(finance.cashPosition)}</strong>
-              <span className="insight-kpi-sub">{finance.runwayMonths !== null ? `可支撑 ${finance.runwayMonths.toFixed(1)} 个月` : '支出数据不足'}</span>
+              <span className="insight-kpi-sub">{finance.runwayMonths != null ? `可支撑 ${finance.runwayMonths.toFixed(1)} 个月` : '支出数据不足'}</span>
             </div>
             <div className="insight-kpi">
               <span className="insight-kpi-label"><i className="fa-solid fa-file-invoice-dollar" /> 应收账款</span>
@@ -343,12 +344,12 @@ export default function Insights() {
             <div className="insight-kpi">
               <span className="insight-kpi-label"><i className="fa-solid fa-arrow-up-from-bracket" /> 应付账款</span>
               <strong>{fmtMoney(finance.payables)}</strong>
-              <span className="insight-kpi-sub">{finance.payablesCount} 张待付发票</span>
+              <span className="insight-kpi-sub">{finance.payablesCount ?? 0} 张待付发票</span>
             </div>
             <div className="insight-kpi">
               <span className="insight-kpi-label"><i className="fa-solid fa-scale-balanced" /> 净头寸</span>
               <strong>{fmtMoney(finance.netPosition)}</strong>
-              <span className="insight-kpi-sub">近 12 个月净利率 {finance.netMargin !== null ? `${finance.netMargin}%` : '-'}</span>
+              <span className="insight-kpi-sub">近 12 个月净利率 {finance.netMargin != null ? `${finance.netMargin}%` : '-'}</span>
             </div>
           </div>
 
@@ -402,7 +403,7 @@ export default function Insights() {
                       <div key={key} className="aging-row">
                         <div className="aging-row-head">
                           <span><i className="aging-dot" style={{ background: color }} /> {label}</span>
-                          <span className="aging-amount">{fmtMoney(bucket.amount)} <em>{bucket.count} 张</em></span>
+                          <span className="aging-amount">{fmtMoney(bucket.amount)} <em>{bucket.count ?? 0} 张</em></span>
                         </div>
                         <div className="aging-bar"><div style={{ width: `${pct}%`, background: color }} /></div>
                       </div>
@@ -485,12 +486,12 @@ export default function Insights() {
                             <div className="cell-code">{item.code}{item.supplier_name ? ` · ${item.supplier_name}` : ''}</div>
                           </td>
                           <td>
-                            <span className={item.stock_qty <= 0 ? 'cell-stock-danger' : 'cell-stock-warn'}>
-                              {item.stock_qty} {item.unit}
+                            <span className={(item.stock_qty ?? 0) <= 0 ? 'cell-stock-danger' : 'cell-stock-warn'}>
+                              {item.stock_qty ?? 0} {item.unit}
                             </span>
-                            <span className="cell-muted"> / {item.min_stock}</span>
+                            <span className="cell-muted"> / {item.min_stock ?? 0}</span>
                           </td>
-                          <td><strong>{item.suggested_qty} {item.unit}</strong></td>
+                          <td><strong>{item.suggested_qty ?? 0} {item.unit}</strong></td>
                           <td>{fmtMoney(item.estimated_cost)}</td>
                         </tr>
                       ))}
@@ -510,10 +511,10 @@ export default function Insights() {
             </div>
             <div className="card-body">
               <div className="risk-summary">
-                <div><strong>{projects.activeCount}</strong><span>进行中项目</span></div>
-                <div><strong className={projects.atRiskCount > 0 ? 'text-danger' : ''}>{projects.atRiskCount}</strong><span>风险项目</span></div>
-                <div><strong className={projects.overdueTasks > 0 ? 'text-warning' : ''}>{projects.overdueTasks}</strong><span>逾期任务</span></div>
-                <div><strong>{projects.budgetUsage}%</strong><span>预算使用率</span></div>
+                <div><strong>{projects.activeCount ?? 0}</strong><span>进行中项目</span></div>
+                <div><strong className={(projects.atRiskCount ?? 0) > 0 ? 'text-danger' : ''}>{projects.atRiskCount ?? 0}</strong><span>风险项目</span></div>
+                <div><strong className={(projects.overdueTasks ?? 0) > 0 ? 'text-warning' : ''}>{projects.overdueTasks ?? 0}</strong><span>逾期任务</span></div>
+                <div><strong>{projects.budgetUsage ?? 0}%</strong><span>预算使用率</span></div>
               </div>
               {projects.atRisk.length === 0 ? (
                 <div className="insights-inline-empty"><i className="fa-solid fa-circle-check" /> 所有项目进度与成本均在计划内</div>
@@ -523,11 +524,11 @@ export default function Insights() {
                     <div key={p.id} className="risk-item">
                       <div className="risk-item-head">
                         <span className="risk-item-name">{p.name}</span>
-                        <span className="risk-item-progress">{p.progress}%</span>
+                        <span className="risk-item-progress">{p.progress ?? 0}%</span>
                       </div>
-                      <div className="progress-bar"><div className="progress-fill" style={{ width: `${p.progress}%` }} /></div>
+                      <div className="progress-bar"><div className="progress-fill" style={{ width: `${p.progress ?? 0}%` }} /></div>
                       <div className="risk-item-reasons">
-                        {p.reasons.map((r, i) => <span key={i} className="risk-reason"><i className="fa-solid fa-triangle-exclamation" /> {r}</span>)}
+                        {(p.reasons || []).map((r, i) => <span key={i} className="risk-reason"><i className="fa-solid fa-triangle-exclamation" /> {r}</span>)}
                       </div>
                     </div>
                   ))}
@@ -543,24 +544,24 @@ export default function Insights() {
           <div className="card">
             <div className="card-header">
               <h3><i className="fa-solid fa-filter header-icon-inline" /> 销售漏斗与转化</h3>
-              <span className="insights-chart-hint">整体转化率 {crm.conversionRate}%</span>
+              <span className="insights-chart-hint">整体转化率 {crm.conversionRate ?? 0}%</span>
             </div>
             <div className="card-body">
-              {crm.stages.every(s => s.count === 0) ? (
+              {crm.stages.every(s => (s.count ?? 0) === 0) ? (
                 <div className="insights-inline-empty"><i className="fa-solid fa-inbox" /> 暂无线索数据</div>
               ) : (
                 <div className="funnel-list">
                   {crm.stages.map((s, i) => {
-                    const max = Math.max(...crm.stages.map(x => x.count), 1)
+                    const max = Math.max(...crm.stages.map(x => x.count ?? 0), 1)
                     const isBottleneck = crm.bottleneck && crm.bottleneck.from === s.stage
                     return (
                       <div key={s.stage} className="funnel-item">
                         <div className="funnel-item-head">
                           <span>{STAGE_LABELS[s.stage] || s.stage} {isBottleneck && <em className="bottleneck-tag">瓶颈</em>}</span>
-                          <span>{s.count} 条 · {fmtMoney(s.amount)}</span>
+                          <span>{s.count ?? 0} 条 · {fmtMoney(s.amount)}</span>
                         </div>
                         <div className="progress-bar">
-                          <div className="progress-fill" style={{ width: `${(s.count / max) * 100}%`, background: ['#6366f1', '#0891b2', '#4f46e5', '#d97706', '#16a34a'][i] }} />
+                          <div className="progress-fill" style={{ width: `${((s.count ?? 0) / max) * 100}%`, background: ['#6366f1', '#0891b2', '#4f46e5', '#d97706', '#16a34a'][i] }} />
                         </div>
                       </div>
                     )
@@ -572,7 +573,7 @@ export default function Insights() {
                   <div className="debtor-title">低信用客户欠款</div>
                   {crm.creditRisk.map(c => (
                     <div key={c.id} className="debtor-row">
-                      <span className="debtor-name">{c.name} <em>信用 {c.credit_level}</em></span>
+                      <span className="debtor-name">{c.name} <em>信用 {c.credit_level || '-'}</em></span>
                       <span className="debtor-amount">{fmtMoney(c.amount)}</span>
                     </div>
                   ))}
@@ -590,13 +591,13 @@ export default function Insights() {
             </div>
             <div className="card-body">
               <div className="risk-summary">
-                <div><strong>{hr.totalEmployees}</strong><span>在职员工</span></div>
-                <div><strong>{hr.newHires}</strong><span>本月新入职</span></div>
-                <div><strong>{hr.openJobs}</strong><span>在招职位</span></div>
-                <div><strong>{hr.activeCandidates}</strong><span>流程中候选人</span></div>
+                <div><strong>{hr.totalEmployees ?? 0}</strong><span>在职员工</span></div>
+                <div><strong>{hr.newHires ?? 0}</strong><span>本月新入职</span></div>
+                <div><strong>{hr.openJobs ?? 0}</strong><span>在招职位</span></div>
+                <div><strong>{hr.activeCandidates ?? 0}</strong><span>流程中候选人</span></div>
               </div>
               <div className="insights-inline-empty" style={{ marginTop: 14 }}>
-                <i className="fa-solid fa-circle-info" /> 计划招聘 {hr.openHeadcount} 人，建议关注关键岗位到岗周期
+                <i className="fa-solid fa-circle-info" /> 计划招聘 {hr.openHeadcount ?? 0} 人，建议关注关键岗位到岗周期
               </div>
             </div>
           </div>
@@ -628,14 +629,14 @@ export default function Insights() {
                   <div className="ai-action-title-row">
                     <span className="ai-action-title">{action.title}</span>
                     <span className={`ai-action-status status-${action.status}`}>
-                      {action.status === 'pending' ? '待审批' : action.status === 'executed' ? '已执行' : '已拒绝'}
+                      {action.status === 'pending' ? '待审批' : action.status === 'executed' ? '已执行' : action.status === 'rejected' ? '已拒绝' : action.status}
                     </span>
-                    <span className="ai-action-type">{action.typeLabel}</span>
+                    <span className="ai-action-type">{action.typeLabel || action.type}</span>
                   </div>
                   <div className="ai-action-summary">{action.summary}</div>
                   <div className="ai-action-meta">
                     <span><i className="fa-solid fa-user" /> {action.requester_name || '系统'}</span>
-                    <span><i className="fa-regular fa-clock" /> {action.created_at?.slice(0, 16)}</span>
+                    <span><i className="fa-regular fa-clock" /> {fmtDateTime(action.created_at)}</span>
                     {action.status === 'executed' && action.result?.message && (
                       <span className="ai-action-result"><i className="fa-solid fa-circle-check" /> {action.result.message}</span>
                     )}

@@ -138,28 +138,28 @@ export default function Dashboard() {
         <KpiCard
           icon="fa-solid fa-users" label="在职员工" value={kpis.totalEmployees} color="#0ea5e9"
           to="/hr"
-          sub={hr ? `本月新入职 ${hr.newHires} 人` : undefined}
+          sub={hr ? `本月新入职 ${hr.newHires ?? 0} 人` : undefined}
         />
         <KpiCard
           icon="fa-solid fa-handshake" label="活跃客户" value={kpis.totalCustomers} color="#0891b2"
           to="/crm?tab=customers"
-          sub={crm ? `线索转化率 ${crm.conversionRate}%` : undefined}
+          sub={crm ? `线索转化率 ${crm.conversionRate ?? 0}%` : undefined}
         />
         <KpiCard
           icon="fa-solid fa-diagram-project" label="进行中项目" value={kpis.activeProjects} color="#7c3aed"
           to="/projects"
-          sub={proj ? (proj.atRiskCount > 0 ? `${proj.atRiskCount} 个存在风险` : '全部按计划推进') : undefined}
+          sub={proj ? ((proj.atRiskCount ?? 0) > 0 ? `${proj.atRiskCount} 个存在风险` : '全部按计划推进') : undefined}
           subTone={proj?.atRiskCount > 0 ? 'warn' : 'good'}
         />
         <KpiCard
           icon="fa-solid fa-boxes-stacked" label="采购订单" value={kpis.totalOrders} color="#f59e0b"
           to="/inventory?tab=orders"
-          sub={`${kpis.pendingOrders} 个待处理`}
+          sub={`${kpis.pendingOrders ?? 0} 个待处理`}
         />
         <KpiCard
           icon="fa-solid fa-triangle-exclamation" label="库存预警" value={kpis.lowStockItems} color="#ef4444"
           to="/inventory?tab=products"
-          sub={inv ? `${inv.outOfStock} 个断货 · ${inv.lowStock} 个低库存` : undefined}
+          sub={inv ? `${inv.outOfStock ?? 0} 个断货 · ${inv.lowStock ?? 0} 个低库存` : undefined}
           subTone={inv?.outOfStock > 0 ? 'danger' : inv?.lowStock > 0 ? 'warn' : 'good'}
         />
         <KpiCard
@@ -221,15 +221,21 @@ export default function Dashboard() {
           </div>
           <div className="card-body">
             <div className="chart-container">
-              <ResponsiveContainer>
-                <PieChart>
-                  <Pie data={deptDistribution} dataKey="count" nameKey="name" cx="50%" cy="50%" innerRadius={60} outerRadius={90} paddingAngle={2}>
-                    {deptDistribution.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
-                  </Pie>
-                  <Tooltip />
-                  <Legend />
-                </PieChart>
-              </ResponsiveContainer>
+              {deptDistribution.length > 0 ? (
+                <ResponsiveContainer>
+                  <PieChart>
+                    <Pie data={deptDistribution} dataKey="count" nameKey="name" cx="50%" cy="50%" innerRadius={60} outerRadius={90} paddingAngle={2}>
+                      {deptDistribution.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
+                    </Pie>
+                    <Tooltip formatter={(v, name) => [v + ' 人', name]} />
+                    <Legend />
+                  </PieChart>
+                </ResponsiveContainer>
+              ) : (
+                <div className="chart-empty">
+                  <i className="fa-solid fa-users" />暂无部门人员数据
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -275,19 +281,21 @@ export default function Dashboard() {
               <table>
                 <thead><tr><th>产品</th><th>当前库存</th><th>最低库存</th><th>状态</th></tr></thead>
                 <tbody>
-                  {stockAlerts.slice(0, 6).map(item => (
+                  {stockAlerts.length === 0 ? (
+                    <tr><td colSpan={4} className="empty-cell">库存充足，暂无预警</td></tr>
+                  ) : stockAlerts.slice(0, 6).map(item => (
                     <tr key={item.code}>
                       <td>
                         <div style={{ fontWeight: 500 }}>{item.name}</div>
                         <div className="cell-code">{item.code}</div>
                       </td>
-                      <td className={`cell-num ${item.stock_qty <= 0 ? 'cell-stock-danger' : 'cell-stock-warn'}`}>
-                        {item.stock_qty} {item.unit}
+                      <td className={'cell-num ' + ((item.stock_qty ?? 0) <= 0 ? 'cell-stock-danger' : 'cell-stock-warn')}>
+                        {item.stock_qty ?? 0} {item.unit}
                       </td>
-                      <td>{item.min_stock} {item.unit}</td>
+                      <td>{item.min_stock ?? 0} {item.unit}</td>
                       <td>
-                        <span className={`badge ${item.stock_qty <= 0 ? 'badge-danger' : 'badge-warning'}`}>
-                          {item.stock_qty <= 0 ? '断货' : '低库存'}
+                        <span className={'badge ' + ((item.stock_qty ?? 0) <= 0 ? 'badge-danger' : 'badge-warning')}>
+                          {(item.stock_qty ?? 0) <= 0 ? '断货' : '低库存'}
                         </span>
                       </td>
                     </tr>
@@ -311,23 +319,25 @@ export default function Dashboard() {
               <table>
                 <thead><tr><th>项目</th><th>进度</th><th>状态</th><th>截止日</th></tr></thead>
                 <tbody>
-                  {projectProgress.map(p => (
+                  {projectProgress.length === 0 ? (
+                    <tr><td colSpan={4} className="empty-cell">暂无项目数据</td></tr>
+                  ) : projectProgress.map(p => (
                     <tr key={p.name}>
                       <td className="cell-ellipsis">{p.name}</td>
                       <td style={{ width: 120 }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                           <div className="progress-bar" style={{ flex: 1 }}>
-                            <div className="progress-fill" style={{ width: `${p.progress}%` }} />
+                            <div className="progress-fill" style={{ width: (p.progress ?? 0) + '%' }} />
                           </div>
-                          <span className="progress-text">{p.progress}%</span>
+                          <span className="progress-text">{p.progress ?? 0}%</span>
                         </div>
                       </td>
                       <td>
-                        <span className={`badge ${PROJECT_STATUS[p.status]?.[1] || 'badge-secondary'}`}>
+                        <span className={'badge ' + (PROJECT_STATUS[p.status]?.[1] || 'badge-secondary')}>
                           {PROJECT_STATUS[p.status]?.[0] || p.status}
                         </span>
                       </td>
-                      <td className="cell-state">{p.end_date}</td>
+                      <td className="cell-state">{p.end_date || '-'}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -378,17 +388,20 @@ export default function Dashboard() {
             <table>
               <thead><tr><th>任务</th><th>所属项目</th><th>负责人</th><th>优先级</th><th>截止日期</th><th>状态</th></tr></thead>
               <tbody>
-                {recentTasks.map(t => {
+                {recentTasks.length === 0 ? (
+                  <tr><td colSpan={6} className="empty-cell">暂无近期任务</td></tr>
+                ) : recentTasks.map(t => {
                   const pMap = { high: ['高', 'badge-danger'], medium: ['中', 'badge-warning'], low: ['低', 'badge-secondary'] }
                   const sMap = { todo: ['待开始', 'badge-secondary'], in_progress: ['进行中', 'badge-primary'], done: ['已完成', 'badge-success'] }
+                  const today = new Date().toISOString().slice(0, 10)
                   return (
                     <tr key={t.id}>
                       <td style={{ fontWeight: 500 }}>{t.title}</td>
-                      <td className="cell-muted">{t.project_name}</td>
-                      <td>{t.assignee_name}</td>
-                      <td><span className={`badge ${pMap[t.priority]?.[1] || 'badge-secondary'}`}>{pMap[t.priority]?.[0] || t.priority}</span></td>
-                      <td className={t.due_date < new Date().toISOString().slice(0, 10) ? 'cell-overdue' : 'cell-state'}>{t.due_date}</td>
-                      <td><span className={`badge ${sMap[t.status]?.[1] || 'badge-secondary'}`}>{sMap[t.status]?.[0] || t.status}</span></td>
+                      <td className="cell-muted">{t.project_name || '-'}</td>
+                      <td>{t.assignee_name || '未分配'}</td>
+                      <td><span className={'badge ' + (pMap[t.priority]?.[1] || 'badge-secondary')}>{pMap[t.priority]?.[0] || t.priority || '-'}</span></td>
+                      <td className={t.due_date && t.due_date < today ? 'cell-overdue' : 'cell-state'}>{t.due_date || '-'}</td>
+                      <td><span className={'badge ' + (sMap[t.status]?.[1] || 'badge-secondary')}>{sMap[t.status]?.[0] || t.status || '-'}</span></td>
                     </tr>
                   )
                 })}

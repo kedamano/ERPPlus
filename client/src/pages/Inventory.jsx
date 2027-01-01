@@ -98,6 +98,12 @@ export default function InventoryPage() {
   const saveProduct = async () => {
     if (!form.code?.trim()) return notifyError(null, '请填写产品编码')
     if (!form.name?.trim()) return notifyError(null, '请填写产品名称')
+    for (const [key, label] of [['cost_price', '成本价'], ['sale_price', '销售价'], ['min_stock', '最低库存'], ['max_stock', '最高库存']]) {
+      if (form[key] !== '' && form[key] != null && Number(form[key]) < 0) return notifyError(null, label + '不能为负数')
+    }
+    if (form.min_stock !== '' && form.min_stock != null && form.max_stock !== '' && form.max_stock != null && Number(form.min_stock) > Number(form.max_stock)) {
+      return notifyError(null, '最低库存不能高于最高库存')
+    }
     try {
       if (form.id) await api.put(`/inventory/products/${form.id}`, form)
       else await api.post('/inventory/products', form)
@@ -109,6 +115,7 @@ export default function InventoryPage() {
 
   const saveSupplier = async () => {
     if (!form.name?.trim()) return notifyError(null, '请填写供应商名称')
+    if (form.contact_email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.contact_email.trim())) return notifyError(null, '请输入有效的邮箱地址')
     try {
       if (form.id) await api.put(`/inventory/suppliers/${form.id}`, form)
       else await api.post('/inventory/suppliers', form)
@@ -132,6 +139,7 @@ export default function InventoryPage() {
     const valid = orderItems.filter(i => i.product_id)
     if (valid.length === 0) { notifyError(null, '请至少添加一条采购明细'); return }
     if (valid.some(i => !(Number(i.quantity) > 0))) { notifyError(null, '采购数量必须大于 0'); return }
+    if (valid.some(i => Number(i.unit_price) < 0)) { notifyError(null, '采购单价不能为负数'); return }
     try {
       await api.post('/inventory/purchase-orders', { ...form, currency: form.currency || 'CNY', items: valid })
       notifySuccess('采购订单已创建')
@@ -291,10 +299,10 @@ export default function InventoryPage() {
       </div>
 
       <div className="stats-grid">
-        <div className="stat-card"><div className="stat-icon" style={{ background: 'var(--primary-light)', color: 'var(--primary)' }}><i className="fa-solid fa-boxes-stacked" /></div><div className="stat-content"><div className="stat-value">{stats.totalProducts ?? '-'}</div><div className="stat-label">产品总数</div></div></div>
-        <div className="stat-card"><div className="stat-icon" style={{ background: 'var(--danger-soft)', color: 'var(--danger)' }}><i className="fa-solid fa-triangle-exclamation" /></div><div className="stat-content"><div className="stat-value" style={{ color: stats.lowStock > 0 ? 'var(--danger)' : 'inherit' }}>{stats.lowStock ?? '-'}</div><div className="stat-label">库存预警</div></div></div>
+        <div className="stat-card"><div className="stat-icon" style={{ background: 'var(--primary-light)', color: 'var(--primary)' }}><i className="fa-solid fa-boxes-stacked" /></div><div className="stat-content"><div className="stat-value">{stats.totalProducts ?? 0}</div><div className="stat-label">产品总数</div></div></div>
+        <div className="stat-card"><div className="stat-icon" style={{ background: 'var(--danger-soft)', color: 'var(--danger)' }}><i className="fa-solid fa-triangle-exclamation" /></div><div className="stat-content"><div className="stat-value" style={{ color: (stats.lowStock ?? 0) > 0 ? 'var(--danger)' : 'inherit' }}>{stats.lowStock ?? 0}</div><div className="stat-label">库存预警</div></div></div>
         <div className="stat-card"><div className="stat-icon" style={{ background: 'var(--primary-light)', color: 'var(--primary)' }}><i className="fa-solid fa-coins" /></div><div className="stat-content"><div className="stat-value">¥{stats.totalValue ? (stats.totalValue / 10000).toFixed(0) + '万' : '0'}</div><div className="stat-label">库存总值</div></div></div>
-        <div className="stat-card"><div className="stat-icon" style={{ background: 'var(--warning-soft)', color: 'var(--warning)' }}><i className="fa-solid fa-industry" /></div><div className="stat-content"><div className="stat-value">{stats.totalSuppliers ?? '-'}</div><div className="stat-label">供应商数</div></div></div>
+        <div className="stat-card"><div className="stat-icon" style={{ background: 'var(--warning-soft)', color: 'var(--warning)' }}><i className="fa-solid fa-industry" /></div><div className="stat-content"><div className="stat-value">{stats.totalSuppliers ?? 0}</div><div className="stat-label">供应商数</div></div></div>
       </div>
 
       <div className="tabs" role="tablist">
@@ -343,14 +351,20 @@ export default function InventoryPage() {
             <div className="card-header"><h3>按类别库存分布</h3></div>
             <div className="card-body">
               <div className="chart-container">
-                <ResponsiveContainer>
-                  <PieChart>
-                    <Pie data={stats.categoryStats || []} dataKey="total_qty" nameKey="category" cx="50%" cy="50%" outerRadius={100}>
-                      {(stats.categoryStats || []).map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
-                    </Pie>
-                    <Tooltip />
-                  </PieChart>
-                </ResponsiveContainer>
+                {(stats.categoryStats || []).length > 0 ? (
+                  <ResponsiveContainer>
+                    <PieChart>
+                      <Pie data={stats.categoryStats || []} dataKey="total_qty" nameKey="category" cx="50%" cy="50%" outerRadius={100}>
+                        {(stats.categoryStats || []).map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
+                      </Pie>
+                      <Tooltip formatter={(v, name) => [v + ' 件', name]} />
+                    </PieChart>
+                  </ResponsiveContainer>
+                ) : (
+                  <div className="chart-empty">
+                    <i className="fa-solid fa-chart-pie" />暂无库存分类数据
+                  </div>
+                )}
               </div>
             </div>
           </div>
@@ -360,10 +374,10 @@ export default function InventoryPage() {
               <DataTable
                 card={false}
                 columns={[
-                  { key: 'product_name', title: '产品', render: tx => <span style={{ fontWeight: 500 }}>{tx.product_name}</span> },
+                  { key: 'product_name', title: '产品', render: tx => <span style={{ fontWeight: 500 }}>{tx.product_name || '-'}</span> },
                   { key: 'type', title: '类型', render: tx => <span className={`badge ${tx.type === 'in' ? 'badge-success' : 'badge-danger'}`}>{tx.type === 'in' ? '入库' : '出库'}</span> },
                   { key: 'quantity', title: '数量', align: 'right' },
-                  { key: 'created_at', title: '时间', render: tx => <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>{tx.created_at?.slice(0, 16)}</span> },
+                  { key: 'created_at', title: '时间', render: tx => <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>{tx.created_at?.slice(0, 16) || '-'}</span> },
                 ]}
                 rows={(stats.recentTx || []).slice(0, 8)}
                 empty={{ icon: 'fa-solid fa-clock-rotate-left', title: '暂无库存流水' }}
@@ -374,15 +388,21 @@ export default function InventoryPage() {
             <div className="card-header"><h3>库存金额分布</h3></div>
             <div className="card-body">
               <div className="chart-container">
-                <ResponsiveContainer>
-                  <BarChart data={stats.categoryStats || []}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-                    <XAxis dataKey="category" tick={{ fontSize: 12 }} />
-                    <YAxis tick={{ fontSize: 12 }} />
-                    <Tooltip />
-                    <Bar dataKey="total_qty" fill="#4f46e5" radius={[4, 4, 0, 0]} name="库存数量" />
-                  </BarChart>
-                </ResponsiveContainer>
+                {(stats.categoryStats || []).length > 0 ? (
+                  <ResponsiveContainer>
+                    <BarChart data={stats.categoryStats || []}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                      <XAxis dataKey="category" tick={{ fontSize: 12 }} />
+                      <YAxis tick={{ fontSize: 12 }} />
+                      <Tooltip formatter={(v) => ['¥' + Number(v || 0).toLocaleString(), '库存金额']} />
+                      <Bar dataKey="total_value" fill="#4f46e5" radius={[4, 4, 0, 0]} name="库存金额" />
+                    </BarChart>
+                  </ResponsiveContainer>
+                ) : (
+                  <div className="chart-empty">
+                    <i className="fa-solid fa-chart-column" />暂无库存金额数据
+                  </div>
+                )}
               </div>
             </div>
           </div>

@@ -275,7 +275,7 @@ router.get(['/stats', '/inventory/stats'], (req, res) => {
     const lowStock = db.prepare("SELECT COUNT(*) as cnt FROM products WHERE stock_qty <= min_stock AND status='active' AND org_id = ?").get(orgId).cnt;
     const totalValue = db.prepare("SELECT SUM(stock_qty * cost_price) as val FROM products WHERE status='active' AND org_id = ?").get(orgId).val || 0;
     const totalSuppliers = db.prepare("SELECT COUNT(*) as cnt FROM suppliers WHERE status='active' AND org_id = ?").get(orgId).cnt;
-    const categoryStats = db.prepare("SELECT category, COUNT(*) as count, SUM(stock_qty) as total_qty FROM products WHERE status='active' AND org_id = ? GROUP BY category").all(orgId);
+    const categoryStats = db.prepare("SELECT category, COUNT(*) as count, SUM(stock_qty) as total_qty, SUM(stock_qty * cost_price) as total_value FROM products WHERE status='active' AND org_id = ? GROUP BY category").all(orgId);
     const recentTx = db.prepare(`
       SELECT it.*, p.name as product_name, u.full_name as operator_name
       FROM inventory_transactions it JOIN products p ON it.product_id = p.id

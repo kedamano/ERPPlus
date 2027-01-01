@@ -1,4 +1,4 @@
-import { useState, useContext, useEffect } from 'react'
+import { useState, useContext, useEffect, useCallback } from 'react'
 import { AuthContext } from '../App'
 import api from '../utils/api'
 import { errorMessage, notifyError, notifySuccess } from '../utils/feedback'
@@ -10,16 +10,22 @@ export default function Profile() {
   const [activeSection, setActiveSection] = useState('profile')
   const [userInfo, setUserInfo] = useState(null)
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
   const [pwdForm, setPwdForm] = useState({ oldPassword: '', newPassword: '', confirmPassword: '' })
   const [pwdMsg, setPwdMsg] = useState(null)
 
-  useEffect(() => {
+  const loadProfile = useCallback(() => {
+    setLoading(true)
+    setError('')
     api.get('/auth/me').then(data => {
       setUserInfo(data)
-      setLoading(false)
-    }).catch(() => setLoading(false))
+    }).catch(e => {
+      setError(e?.error || e?.message || '加载个人信息失败')
+    }).finally(() => setLoading(false))
   }, [])
+
+  useEffect(() => { loadProfile() }, [loadProfile])
 
   const handleSaveProfile = async () => {
     if (!userInfo.full_name?.trim()) return notifyError(null, '姓名不能为空')
@@ -44,6 +50,9 @@ export default function Profile() {
   const handleChangePassword = async (e) => {
     e.preventDefault()
     setPwdMsg(null)
+    if (!pwdForm.oldPassword) {
+      return setPwdMsg({ type: 'error', text: '请输入原密码' })
+    }
     if (pwdForm.newPassword !== pwdForm.confirmPassword) {
       return setPwdMsg({ type: 'error', text: '两次输入的新密码不一致' })
     }
@@ -64,6 +73,22 @@ export default function Profile() {
 
   if (loading) {
     return <div style={{ textAlign: 'center', padding: 100 }}><div className="spinner" style={{ margin: 'auto' }} /></div>
+  }
+
+  if (error || !userInfo) {
+    return (
+      <div>
+        <div className="page-header">
+          <h2><i className="fa-solid fa-circle-user" />个人中心</h2>
+          <p className="page-subtitle">管理您的个人信息、密码和登录安全</p>
+        </div>
+        <div className="card empty-cell">
+          <i className="fa-solid fa-triangle-exclamation" />
+          <p>{error || '暂无个人信息'}</p>
+          <button className="btn btn-primary btn-sm" onClick={loadProfile}>重新加载</button>
+        </div>
+      </div>
+    )
   }
 
   const sections = [

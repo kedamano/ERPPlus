@@ -126,6 +126,7 @@ export default function SalesPage() {
     if (valid.length === 0) { setModalError('请至少添加一条产品明细'); return }
     if (valid.length !== items.length) { setModalError('存在未选择产品的明细行，请先补齐或删除'); return }
     if (valid.some(i => !(Number(i.quantity) > 0))) { setModalError('明细数量必须大于 0'); return }
+    if (valid.some(i => Number(i.unit_price) < 0)) { setModalError('明细单价不能为负数'); return }
     if (form.order_date && form.expected_date && form.expected_date < form.order_date) { setModalError('预计交付日期不能早于下单日期'); return }
 
     setModalError('')
@@ -405,7 +406,7 @@ export default function SalesPage() {
           <>
               <div className="form-row">
                 <div><label style={{ fontSize: 12, color: 'var(--text-muted)' }}>客户</label><div style={{ fontWeight: 600 }}>{detail.customer_name || '-'}</div></div>
-                <div><label style={{ fontSize: 12, color: 'var(--text-muted)' }}>状态</label><div><span className={`badge ${STATUS_COLOR[detail.status]}`}>{STATUS_LABEL[detail.status]}</span></div></div>
+                <div><label style={{ fontSize: 12, color: 'var(--text-muted)' }}>状态</label><div><span className={'badge ' + (STATUS_COLOR[detail.status] || 'badge-secondary')}>{STATUS_LABEL[detail.status] || detail.status || '-'}</span></div></div>
                 <div><label style={{ fontSize: 12, color: 'var(--text-muted)' }}>订单金额</label><div style={{ fontWeight: 600, color: 'var(--primary)' }}>{formatMoney(detail.total_amount, detail.currency)}{detail.currency && detail.currency !== 'CNY' && <span style={{ display: 'block', fontSize: 11, fontWeight: 400, color: 'var(--text-muted)' }}>≈ {formatMoney(detail.base_total, 'CNY')}</span>}</div></div>
                 <div><label style={{ fontSize: 12, color: 'var(--text-muted)' }}>发货时间</label><div>{detail.shipped_at || '-'}</div></div>
               </div>
@@ -413,10 +414,12 @@ export default function SalesPage() {
                 <table>
                   <thead><tr><th>产品</th><th>数量</th><th>单价</th><th>小计</th></tr></thead>
                   <tbody>
-                    {(detail.items || []).map(it => (
+                    {(detail.items || []).length === 0 ? (
+                      <tr><td colSpan={4} className="empty-cell">暂无订单明细</td></tr>
+                    ) : (detail.items || []).map(it => (
                       <tr key={it.id}>
-                        <td style={{ fontWeight: 500 }}>{it.product_name}</td>
-                        <td>{it.quantity} {it.unit || ''}</td>
+                        <td style={{ fontWeight: 500 }}>{it.product_name || '-'}</td>
+                        <td>{it.quantity ?? 0} {it.unit || ''}</td>
                         <td>{formatMoney(it.unit_price, detail.currency)}</td>
                         <td style={{ fontWeight: 600 }}>{formatMoney(it.amount, detail.currency)}</td>
                       </tr>

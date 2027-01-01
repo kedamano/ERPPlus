@@ -27,7 +27,7 @@ export default function SystemConfigs() {
   const handleSubmit = async (e) => {
     e.preventDefault()
     if (!form.config_key.trim()) return notifyError(null, '配置键不能为空')
-    if (form.config_type === 'number' && (form.config_value === '' || Number.isNaN(Number(form.config_value)))) return notifyError(null, '请输入有效的数字')
+    if (form.config_type === 'number' && (String(form.config_value ?? '').trim() === '' || Number.isNaN(Number(form.config_value)))) return notifyError(null, '请输入有效的数字')
     if (form.config_type === 'json') {
       try { JSON.parse(form.config_value) } catch { return notifyError(null, '请输入有效的 JSON') }
     }
