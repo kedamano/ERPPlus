@@ -41,6 +41,8 @@ const SCOPE_OPTIONS = [
   { key: 'dept', label: '仅本部门' },
   { key: 'self', label: '仅本人' },
 ]
+const MODULE_LABEL = Object.fromEntries(MODULE_OPTIONS.map(m => [m.key, m.label]))
+const MENU_LABEL = Object.fromEntries(MENU_OPTIONS.map(m => [m.key, m.label]))
 
 export default function UsersPage() {
   const [tab, setTab] = useState('users')
@@ -282,12 +284,12 @@ export default function UsersPage() {
                     </div>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
                       {perms.map(p => (
-                        <span key={p} className="badge badge-secondary" style={{ fontSize: 11 }}>{p}</span>
+                        <span key={p} className="badge badge-secondary" style={{ fontSize: 11 }}>{p === '*' ? '全部权限' : (MODULE_LABEL[p] || p)}</span>
                       ))}
                     </div>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 12 }}>
                       {menus.slice(0, 6).map(m => (
-                        <span key={m} className="badge" style={{ fontSize: 11, background: 'var(--primary-light)', color: 'var(--primary)' }}>{m}</span>
+                        <span key={m} className="badge" style={{ fontSize: 11, background: 'var(--primary-light)', color: 'var(--primary)' }}>{MENU_LABEL[m] || m}</span>
                       ))}
                       {menus.length > 6 && <span className="badge badge-secondary" style={{ fontSize: 11 }}>+{menus.length - 6}</span>}
                     </div>

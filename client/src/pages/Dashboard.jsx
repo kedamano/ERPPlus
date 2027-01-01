@@ -12,6 +12,7 @@ import './Dashboard.css'
 
 const COLORS = ['#4f46e5', '#6366f1', '#0ea5e9', '#f59e0b', '#ef4444', '#8b5cf6']
 const fmt = n => n >= 10000 ? `${(n / 10000).toFixed(1)}万` : n?.toLocaleString() || '0'
+const PROJECT_STATUS = { planning: ['规划中', 'badge-warning'], in_progress: ['进行中', 'badge-primary'], completed: ['已完成', 'badge-success'], on_hold: ['暂停', 'badge-secondary'], cancelled: ['已取消', 'badge-danger'] }
 
 function KpiCard({ icon, label, value, color, sub, subTone, prefix = '', to }) {
   const inner = (
@@ -322,8 +323,8 @@ export default function Dashboard() {
                         </div>
                       </td>
                       <td>
-                        <span className={`badge ${p.status === 'in_progress' ? 'badge-primary' : 'badge-warning'}`}>
-                          {p.status === 'in_progress' ? '进行中' : '规划中'}
+                        <span className={`badge ${PROJECT_STATUS[p.status]?.[1] || 'badge-secondary'}`}>
+                          {PROJECT_STATUS[p.status]?.[0] || p.status}
                         </span>
                       </td>
                       <td className="cell-state">{p.end_date}</td>

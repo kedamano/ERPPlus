@@ -5,6 +5,8 @@ import { notifyError, notifySuccess } from '../../utils/feedback'
 import { Kpi, Section, Badge, Money, useLoad, ErrorBox, Table, SubTabs, Field } from './shared'
 import { SelectInput, TextInput } from '../../components/ui/FormControls'
 
+const TEMPLATE_TYPE = { general: '通用', receipt: '收款', payment: '付款', expense: '费用' }
+
 const STATUS = {
   open: { label: '未结账', tone: 'warning' },
   closed: { label: '已结账', tone: 'success' },
@@ -179,7 +181,7 @@ export default function GlModule() {
               empty="暂无凭证模板"
               columns={[
                 { key: 'name', title: '模板名称' },
-                { key: 'type', title: '类型', width: 110 },
+                { key: 'type', title: '类型', width: 110, render: r => TEMPLATE_TYPE[r.type] || r.type },
                 { key: 'description', title: '说明' },
                 { key: 'entries', title: '分录数', width: 90, render: r => (r.entries || []).length },
               ]}

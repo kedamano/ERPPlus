@@ -15,6 +15,7 @@ const COLORS = ['#4f46e5','#6366f1','#0ea5e9','#f59e0b','#ef4444','#8b5cf6']
 
 const STATUS_COLORS = { draft:'badge-secondary', pending:'badge-warning', approved:'badge-primary', received:'badge-success', cancelled:'badge-danger' }
 const STATUS_LABELS = { draft:'草稿', pending:'待审批', approved:'已审批', received:'已收货', cancelled:'已取消' }
+const PAYMENT_TERMS_LABEL = { net15: '15天', net30: '30天', net60: '60天', net90: '90天' }
 
 const TABS = [
   { id: 'products', label: '产品库存', icon: 'fa-solid fa-boxes-stacked' },
@@ -220,10 +221,10 @@ export default function InventoryPage() {
     { key: 'contact_person', title: '联系人' },
     { key: 'contact_phone', title: '联系电话', render: s => <span style={{ fontSize: 13 }}>{s.contact_phone || '-'}</span> },
     { key: 'contact_email', title: '邮箱', render: s => <span style={{ fontSize: 13 }}>{s.contact_email || '-'}</span> },
-    { key: 'payment_terms', title: '账期' },
+    { key: 'payment_terms', title: '账期', render: s => PAYMENT_TERMS_LABEL[s.payment_terms] || s.payment_terms || '-' },
     {
       key: 'credit_rating', title: '信用评级',
-      render: s => <span className={`badge ${s.credit_rating === 'A' ? 'badge-success' : 'badge-warning'}`}>{s.credit_rating}级</span>,
+      render: s => <span className={`badge ${s.credit_rating === 'A' ? 'badge-success' : s.credit_rating === 'B' ? 'badge-warning' : 'badge-secondary'}`}>{s.credit_rating ? `${s.credit_rating}级` : '-'}</span>,
     },
     {
       key: 'status', title: '状态',

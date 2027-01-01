@@ -177,8 +177,8 @@ export default function CRMPage() {
     {
       key: 'credit_level', title: '信用等级',
       render: c => (
-        <span className={`badge ${c.credit_level === 'A' ? 'badge-success' : c.credit_level === 'B' ? 'badge-warning' : 'badge-danger'}`}>
-          {c.credit_level}级
+        <span className={`badge ${c.credit_level === 'A' ? 'badge-success' : c.credit_level === 'B' ? 'badge-warning' : 'badge-secondary'}`}>
+          {c.credit_level ? `${c.credit_level}级` : '-'}
         </span>
       ),
     },
@@ -399,7 +399,7 @@ export default function CRMPage() {
                 },
                 { key: 'name', title: '客户名称', render: c => <span style={{ fontWeight: 500 }}>{c.name}</span> },
                 { key: 'annual_value', title: '年度价值', align: 'right', render: c => <span style={{ fontWeight: 600, color: 'var(--primary)' }}>¥{Number(c.annual_value || 0).toLocaleString()}</span> },
-                { key: 'credit_level', title: '信用等级', render: c => <span className={`badge ${c.credit_level === 'A' ? 'badge-success' : 'badge-warning'}`}>{c.credit_level}级</span> },
+                { key: 'credit_level', title: '信用等级', render: c => <span className={`badge ${c.credit_level === 'A' ? 'badge-success' : c.credit_level === 'B' ? 'badge-warning' : 'badge-secondary'}`}>{c.credit_level ? `${c.credit_level}级` : '-'}</span> },
               ]}
               rows={stats.topCustomers || []}
               rowKey="name"

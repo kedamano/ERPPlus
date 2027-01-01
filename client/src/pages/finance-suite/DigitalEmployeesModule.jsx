@@ -131,7 +131,7 @@ export default function DigitalEmployeesModule() {
                   <div className="fs-emp-meta">
                     <span><i className="fa-solid fa-user-tie" /> {emp.role || '财务专员'}</span>
                     <span><i className="fa-solid fa-clock" /> {emp.schedule || '7×24'}</span>
-                    <span><i className="fa-solid fa-check-double" /> 完成 {emp.tasks_completed} · 成功率 {emp.success_rate}%</span>
+                    <span><i className="fa-solid fa-check-double" /> 完成 {emp.tasks_completed ?? 0} · 成功率 {emp.success_rate ?? 0}%</span>
                   </div>
                   <div className="fs-tag-row">{(emp.skills || []).map(skill => <span className="fs-tag" key={skill}>{skill}</span>)}</div>
                   <div className="fs-emp-actions">
@@ -160,7 +160,7 @@ export default function DigitalEmployeesModule() {
                 { key: 'employee_name', title: '数字员工', width: 130 },
                 { key: 'title', title: '任务' },
                 { key: 'status', title: '结果', width: 80, render: r => { const st = TASK_STATUS[r.status] || { label: r.status || '-', tone: 'neutral' }; return <Badge tone={st.tone}>{st.label}</Badge> } },
-                { key: 'duration_ms', title: '耗时', width: 80, align: 'right', render: r => `${r.duration_ms} ms` },
+                { key: 'duration_ms', title: '耗时', width: 80, align: 'right', render: r => r.duration_ms != null ? `${r.duration_ms} ms` : '-' },
               ]}
             />
           )}
@@ -244,8 +244,8 @@ export default function DigitalEmployeesModule() {
                 <span>编码：{detail.code}</span>
                 <span>类型：{TYPE[detail.type] || detail.type}</span>
                 <span>状态：{(STATUS[detail.status] || {}).label || detail.status}</span>
-                <span>完成：{detail.tasks_completed} 次</span>
-                <span>成功率：{detail.success_rate}%</span>
+                <span>完成：{detail.tasks_completed ?? 0} 次</span>
+                <span>成功率：{detail.success_rate ?? 0}%</span>
               </div>
               <h5 className="fs-detail-subtitle">最近任务</h5>
               <Table
@@ -254,7 +254,7 @@ export default function DigitalEmployeesModule() {
                 columns={[
                   { key: 'title', title: '任务' },
                   { key: 'status', title: '结果', width: 80, render: r => { const st = TASK_STATUS[r.status] || { label: r.status || '-', tone: 'neutral' }; return <Badge tone={st.tone}>{st.label}</Badge> } },
-                  { key: 'duration_ms', title: '耗时', width: 80, align: 'right', render: r => `${r.duration_ms} ms` },
+                  { key: 'duration_ms', title: '耗时', width: 80, align: 'right', render: r => r.duration_ms != null ? `${r.duration_ms} ms` : '-' },
                 ]}
               />
               <h5 className="fs-detail-subtitle">运行日志</h5>

@@ -4,7 +4,7 @@ import Modal from '../../components/ui/Modal'
 import { notifyError, notifySuccess } from '../../utils/feedback'
 import {
   Kpi, Section, Badge, useLoad, ErrorBox, Table, Field,
-  UNIT_TYPES, STATUS_META, useCanManage, HistoryList, listOf,
+  UNIT_TYPES, ASSIGNMENT_TYPES, STATUS_META, useCanManage, HistoryList, listOf,
 } from './shared'
 import { MasterDataSelect, NumberInput, SelectInput, TextInput } from '../../components/ui/FormControls'
 
@@ -273,7 +273,7 @@ export default function UnitsModule({ unitType = 'admin' }) {
                 columns={[
                   { key: 'user_name', title: '姓名' },
                   { key: 'position_name', title: '岗位' },
-                  { key: 'assignment_type', title: '任职类型' },
+                  { key: 'assignment_type', title: '任职类型', render: r => { const meta = ASSIGNMENT_TYPES[r.assignment_type] || { label: r.assignment_type, tone: 'neutral' }; return <Badge tone={meta.tone}>{meta.label}</Badge> } },
                   { key: 'is_primary', title: '主岗', render: r => r.is_primary ? <Badge tone="primary">主岗</Badge> : <Badge tone="neutral">兼任</Badge> },
                   { key: 'allocation_pct', title: '分配比例', align: 'right', render: r => `${r.allocation_pct}%` },
                 ]}

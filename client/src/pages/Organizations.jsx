@@ -147,7 +147,7 @@ export default function OrganizationsPage() {
     { key: 'symbol', title: '符号', render: c => <span>{c.symbol || '-'}</span> },
     {
       key: 'rate_to_base', title: '折算汇率（1 外币 = ? 本位币）', align: 'right',
-      render: c => <span style={{ fontWeight: 600, color: 'var(--primary)' }}>{Number(c.rate_to_base).toFixed(4)}</span>,
+      render: c => <span style={{ fontWeight: 600, color: 'var(--primary)' }}>{Number.isFinite(Number(c.rate_to_base)) ? Number(c.rate_to_base).toFixed(4) : '-'}</span>,
     },
     {
       key: 'is_base', title: '类型',

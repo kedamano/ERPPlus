@@ -126,7 +126,7 @@ export default function HRPage() {
         <div className="stat-card"><div className="stat-icon" style={{ background: 'var(--primary-light)', color: 'var(--primary)' }}><i className="fa-solid fa-users"/></div><div className="stat-content"><div className="stat-value">{stats.totalEmployees}</div><div className="stat-label">在职员工</div></div></div>
         <div className="stat-card"><div className="stat-icon" style={{ background: 'var(--primary-light)', color: 'var(--primary)' }}><i className="fa-solid fa-user-plus"/></div><div className="stat-content"><div className="stat-value">{stats.newHires}</div><div className="stat-label">本月新增</div></div></div>
         <div className="stat-card"><div className="stat-icon" style={{ background: 'var(--warning-soft)', color: 'var(--warning)' }}><i className="fa-solid fa-briefcase"/></div><div className="stat-content"><div className="stat-value">{stats.openJobs}</div><div className="stat-label">在招岗位</div></div></div>
-        <div className="stat-card"><div className="stat-icon" style={{ background: 'var(--primary-light)', color: 'var(--primary)' }}><i className="fa-solid fa-coins"/></div><div className="stat-content"><div className="stat-value">¥{stats.avgSalary?.toLocaleString()}</div><div className="stat-label">平均薪资</div></div></div>
+        <div className="stat-card"><div className="stat-icon" style={{ background: 'var(--primary-light)', color: 'var(--primary)' }}><i className="fa-solid fa-coins"/></div><div className="stat-content"><div className="stat-value">¥{Number(stats.avgSalary || 0).toLocaleString()}</div><div className="stat-label">平均薪资</div></div></div>
       </div>
 
       {/* 标签页 */}
@@ -161,7 +161,7 @@ export default function HRPage() {
                         <td style={{ fontFamily: 'monospace', fontSize: 13 }}>{e.employee_no}</td>
                         <td>
                           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                            <div style={{ width: 32, height: 32, borderRadius: '50%', background: 'var(--primary-light)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14, fontWeight: 600, color: 'var(--primary)', flexShrink: 0 }}>{e.full_name[0]}</div>
+                            <div style={{ width: 32, height: 32, borderRadius: '50%', background: 'var(--primary-light)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14, fontWeight: 600, color: 'var(--primary)', flexShrink: 0 }}>{e.full_name?.[0] || '?'}</div>
                             <div>
                               <div style={{ fontWeight: 500 }}>{e.full_name}</div>
                               <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{e.email}</div>
@@ -172,7 +172,7 @@ export default function HRPage() {
                         <td>{e.position}</td>
                         <td style={{ fontSize: 13 }}>{e.hire_date}</td>
                         <td><span className="badge badge-info">{CONTRACT_TYPE_LABEL[e.contract_type] || e.contract_type}</span></td>
-                        <td style={{ fontWeight: 600 }}>¥{e.salary?.toLocaleString()}</td>
+                        <td style={{ fontWeight: 600 }}>¥{Number(e.salary || 0).toLocaleString()}</td>
                         <td><span className={`badge ${e.status === 'active' ? 'badge-success' : 'badge-secondary'}`}>{e.status === 'active' ? '在职' : '离职'}</span></td>
                         <td><button className="btn btn-secondary btn-sm" onClick={() => openModal('employee', e)}>编辑</button></td>
                       </tr>
@@ -192,7 +192,7 @@ export default function HRPage() {
                         <td style={{ fontWeight: 500 }}>{j.title}</td>
                         <td>{j.dept_name}</td>
                         <td>{j.headcount} 人</td>
-                        <td style={{ fontSize: 13 }}>¥{j.salary_min?.toLocaleString()} ~ ¥{j.salary_max?.toLocaleString()}</td>
+                        <td style={{ fontSize: 13 }}>{j.salary_min == null && j.salary_max == null ? '-' : `¥${Number(j.salary_min || 0).toLocaleString()} ~ ¥${Number(j.salary_max || 0).toLocaleString()}`}</td>
                         <td><span className="badge badge-info">{j.applicant_count} 人</span></td>
                         <td><span className={`badge ${j.status === 'open' ? 'badge-success' : 'badge-secondary'}`}>{j.status === 'open' ? '招聘中' : '已关闭'}</span></td>
                         <td style={{ fontSize: 13, color: 'var(--text-muted)' }}>{j.created_at?.slice(0, 10)}</td>
@@ -268,7 +268,7 @@ export default function HRPage() {
                         <td style={{ fontSize: 13 }}>{t.start_date} ~ {t.end_date}</td>
                         <td>{t.location}</td>
                         <td>{t.actual_participants}/{t.max_participants} 人</td>
-                        <td>¥{t.cost?.toLocaleString()}</td>
+                        <td>¥{Number(t.cost || 0).toLocaleString()}</td>
                         <td><span className={`badge ${t.status === 'completed' ? 'badge-success' : t.status === 'in_progress' ? 'badge-primary' : 'badge-warning'}`}>
                           {t.status === 'completed' ? '已完成' : t.status === 'in_progress' ? '进行中' : '计划中'}
                         </span></td>

@@ -183,6 +183,7 @@ export default function CashModule() {
                 { key: 'txn_date', title: '日期', width: 110 },
                 { key: 'account_name', title: '账户', width: 140 },
                 { key: 'type', title: '类型', width: 80, render: r => r.type === 'receipt' ? <Badge tone="success">收款</Badge> : <Badge tone="danger">付款</Badge> },
+                { key: 'method', title: '方式', width: 80, render: r => r.method === 'bank' ? '银行' : r.method === 'cash' ? '现金' : (r.method || '-') },
                 { key: 'counterparty', title: '对方单位' },
                 { key: 'amount', title: '金额', align: 'right', render: r => <Money value={r.amount} currency={r.currency} /> },
                 { key: 'base_amount', title: '本位币', align: 'right', render: r => <Money value={r.base_amount} /> },

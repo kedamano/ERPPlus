@@ -204,7 +204,8 @@ router.post('/tasks/:id/priority', auditLog('finance', 'update_shared_task_prior
   const task = getTask(db, req.params.id, currentOrgId(req));
   const priority = req.body?.priority;
   if (!['high', 'medium', 'low'].includes(priority)) throw badRequest('优先级只能是 high / medium / low');
-  return { task: transition(req, task.id, 'priority', task.status, { priority, comment: `优先级调整为 ${priority}` }), message: '优先级已更新' };
+  const priorityLabel = { high: '高', medium: '中', low: '低' }[priority] || priority;
+  return { task: transition(req, task.id, 'priority', task.status, { priority, comment: `优先级调整为${priorityLabel}` }), message: '优先级已更新' };
 }));
 
 router.post('/tasks/:id/notes', auditLog('finance', 'update_shared_task_notes', { getTargetId: (req) => req.params.id }), wrap((req) => {

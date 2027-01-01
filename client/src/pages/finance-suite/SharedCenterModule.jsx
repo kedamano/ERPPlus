@@ -20,6 +20,18 @@ const PRIORITY = {
   low: { label: '低', tone: 'neutral' },
 }
 
+const ACTION_LABEL = {
+  create: '创建任务',
+  claim: '认领任务',
+  assign: '分配任务',
+  approve: '审批通过',
+  reject: '退回修改',
+  complete: '完成任务',
+  transfer: '转派任务',
+  priority: '调整优先级',
+  notes: '更新备注',
+}
+
 const TYPE_LABEL = {
   invoice_review: '发票复核',
   expense_audit: '费用审核',
@@ -527,8 +539,8 @@ export default function SharedCenterModule() {
                   <li key={log.id}>
                     <span className="fs-timeline-dot" />
                     <div>
-                      <div className="fs-timeline-title">{log.action} · {log.operator_name || '系统'}</div>
-                      <div className="fs-timeline-desc">{log.comment || '-'} {log.from_status ? `（${log.from_status} → ${log.to_status}）` : ''}</div>
+                      <div className="fs-timeline-title">{ACTION_LABEL[log.action] || log.action} · {log.operator_name || '系统'}</div>
+                      <div className="fs-timeline-desc">{log.comment || '-'} {log.from_status ? `（${(STATUS[log.from_status] || {}).label || log.from_status} → ${(STATUS[log.to_status] || {}).label || log.to_status}）` : ''}</div>
                       <div className="fs-timeline-time">{log.created_at}</div>
                     </div>
                   </li>
