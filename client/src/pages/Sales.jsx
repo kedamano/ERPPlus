@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react'
 import api from '../utils/api'
 import DataTable from '../components/ui/DataTable'
 import Modal from '../components/ui/Modal'
+import { LoadingState } from '../components/ui/StateView'
 import { useQueryState } from '../hooks/useQueryState'
 import { notifyError, notifySuccess } from '../utils/feedback'
 import { SALES_ORDER_STATUS_MAP, SALES_ORDER_STATUS_COLOR } from '../utils/constants'
@@ -37,6 +38,8 @@ export default function SalesPage() {
   const [customers, setCustomers] = useState([])
   const [products, setProducts] = useState([])
   const [detail, setDetail] = useState(null)
+  const [detailLoading, setDetailLoading] = useState(false)
+  const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')       // 列表级错误
   const [modalError, setModalError] = useState('')  // 弹窗内错误，与列表错误分开
   const [ocrOpen, setOcrOpen] = useState(false)
@@ -52,7 +55,7 @@ export default function SalesPage() {
         setTotalPages(r.totalPages || 1)
         setError('')
       })
-      .catch(e => setError(e.error || '加载销售订单失败'))
+      .catch(e => setError(e?.error || e?.message || '加载销售订单失败'))
       .finally(() => setLoading(false))
   }, [limit, status, query])
 
@@ -126,10 +129,11 @@ export default function SalesPage() {
     if (valid.length === 0) { setModalError('请至少添加一条产品明细'); return }
     if (valid.length !== items.length) { setModalError('存在未选择产品的明细行，请先补齐或删除'); return }
     if (valid.some(i => !(Number(i.quantity) > 0))) { setModalError('明细数量必须大于 0'); return }
-    if (valid.some(i => Number(i.unit_price) < 0)) { setModalError('明细单价不能为负数'); return }
+    if (valid.some(i => !Number.isFinite(Number(i.unit_price)) || Number(i.unit_price) < 0)) { setModalError('明细单价必须为不小于 0 的数字'); return }
     if (form.order_date && form.expected_date && form.expected_date < form.order_date) { setModalError('预计交付日期不能早于下单日期'); return }
 
     setModalError('')
+    setSaving(true)
     try {
       // 只提交需要的字段，避免把前端状态（如临时 key）写进库
       const payload = {
@@ -150,7 +154,11 @@ export default function SalesPage() {
       notifySuccess('订单创建成功')
       if (page === 1) load(1)
       else setParams({ page: 1 })
-    } catch (e) { setModalError(e.error || '保存失败') }
+    } catch (e) {
+      setModalError(e?.error || e?.message || '保存失败')
+    } finally {
+      setSaving(false)
+    }
   }
 
   const changeStatus = async (id, next) => {
@@ -168,14 +176,22 @@ export default function SalesPage() {
     if (!confirm('按订单金额开具应收发票？')) return
     try {
       const r = await api.post(`/sales/sales-orders/${id}/invoice`, {})
-      notifySuccess(`开票成功：${r.invoice_no}，金额 ¥${r.total}`)
+      notifySuccess(`开票成功：${r.invoice_no}，金额 ${formatMoney(r.total, r.currency || 'CNY')}`)
       load(page)
     } catch (e) { notifyError(e, '开票失败') }
   }
 
   const openDetail = async (id) => {
-    try { setDetail(await api.get(`/sales/sales-orders/${id}`)) }
-    catch (e) { notifyError(e, '加载详情失败') }
+    if (detailLoading) return
+    setDetail(null)
+    setDetailLoading(true)
+    try {
+      setDetail(await api.get(`/sales/sales-orders/${id}`))
+    } catch (e) {
+      notifyError(e, '加载详情失败')
+    } finally {
+      setDetailLoading(false)
+    }
   }
 
   const stats = {
@@ -243,7 +259,7 @@ export default function SalesPage() {
         <div className="stat-card"><div className="stat-icon" style={{ background: 'var(--primary-light)', color: 'var(--primary)' }}><i className="fa-solid fa-file-lines" /></div><div className="stat-content"><div className="stat-value">{stats.total}</div><div className="stat-label">订单总数</div></div></div>
         <div className="stat-card"><div className="stat-icon" style={{ background: 'var(--warning-soft)', color: 'var(--warning)' }}><i className="fa-solid fa-hourglass-half" /></div><div className="stat-content"><div className="stat-value">{stats.pending}</div><div className="stat-label">待发货</div></div></div>
         <div className="stat-card"><div className="stat-icon" style={{ background: 'var(--success-soft)', color: 'var(--success)' }}><i className="fa-solid fa-truck-fast" /></div><div className="stat-content"><div className="stat-value">{stats.shipped}</div><div className="stat-label">已发货</div></div></div>
-        <div className="stat-card"><div className="stat-icon" style={{ background: '#ede9fe', color: '#7c3aed' }}><i className="fa-solid fa-coins" /></div><div className="stat-content"><div className="stat-value">¥{stats.amount.toLocaleString()}</div><div className="stat-label">本页订单金额</div></div></div>
+        <div className="stat-card"><div className="stat-icon" style={{ background: '#ede9fe', color: '#7c3aed' }}><i className="fa-solid fa-coins" /></div><div className="stat-content"><div className="stat-value">{formatMoney(stats.amount, 'CNY')}</div><div className="stat-label">本页订单金额</div></div></div>
       </div>
 
       <div className="card">
@@ -257,6 +273,7 @@ export default function SalesPage() {
             <SearchInput placeholder="搜索单号 / 客户，回车确认" value={search}
               onChange={e => setSearch(e.target.value)}
               onSearch={() => applyFilter({ query: search })}
+              onClear={() => applyFilter({ query: '' })}
               style={{ width: 210 }} aria-label="搜索订单" />
             <button className="btn btn-secondary" onClick={() => setOcrOpen(true)}><i className="fa-solid fa-wand-magic-sparkles" style={{ marginRight: 6 }} />AI 识别单据</button>
             <button className="btn btn-primary" onClick={openCreate}><i className="fa-solid fa-plus" style={{ marginRight: 6 }} />新建订单</button>
@@ -290,11 +307,11 @@ export default function SalesPage() {
         open={modal}
         title="新建销售订单"
         size={760}
-        onClose={() => setModal(false)}
+        onClose={() => { if (!saving) setModal(false) }}
         footer={(
           <>
-            <button className="btn btn-secondary" onClick={() => setModal(false)}>取消</button>
-            <button className="btn btn-primary" onClick={save}>保存订单</button>
+            <button className="btn btn-secondary" onClick={() => setModal(false)} disabled={saving}>取消</button>
+            <button className="btn btn-primary" onClick={save} disabled={saving}>{saving ? '保存中…' : '保存订单'}</button>
           </>
         )}
       >
@@ -332,7 +349,7 @@ export default function SalesPage() {
                             onChange={e => updateItem(idx, { product_id: e.target.value })}>
                             <option value="">请选择产品</option>
                             {products.map(p => (
-                              <option key={p.id} value={p.id}>{p.name}（库存 {p.stock_qty}）</option>
+                              <option key={p.id} value={p.id}>{p.name}（库存 {p.stock_qty ?? 0}）</option>
                             ))}
                           </SelectInput>
                         </td>
@@ -345,7 +362,7 @@ export default function SalesPage() {
                             onChange={e => updateItem(idx, { unit_price: e.target.value })} />
                         </td>
                         <td style={{ fontWeight: 600 }}>
-                          ¥{((Number(it.quantity) || 0) * (Number(it.unit_price) || 0)).toLocaleString()}
+                          {formatMoney((Number(it.quantity) || 0) * (Number(it.unit_price) || 0), form.currency || 'CNY')}
                         </td>
                         <td>
                           {items.length > 1 && (
@@ -396,12 +413,13 @@ export default function SalesPage() {
 
       {/* 订单详情 */}
       <Modal
-        open={!!detail}
-        title={`订单详情 · ${detail?.order_no || ''}`}
+        open={!!detail || detailLoading}
+        title={`订单详情 · ${detail?.order_no || (detailLoading ? '加载中…' : '')}`}
         size={720}
-        onClose={() => setDetail(null)}
-        footer={<button className="btn btn-secondary" onClick={() => setDetail(null)}>关闭</button>}
+        onClose={() => { if (!detailLoading) setDetail(null) }}
+        footer={<button className="btn btn-secondary" onClick={() => setDetail(null)} disabled={detailLoading}>关闭</button>}
       >
+        {detailLoading && <LoadingState text="正在加载订单详情…" />}
         {detail && (
           <>
               <div className="form-row">

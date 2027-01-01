@@ -46,21 +46,23 @@ export default function DataTable({
 }) {
   const { user } = useAuth()
   const perms = useMemo(() => parsePermissions(user?.permissions), [user?.permissions])
+  const safeColumns = useMemo(() => (Array.isArray(columns) ? columns : []), [columns])
+  const safeRows = useMemo(() => (Array.isArray(rows) ? rows : []), [rows])
 
   const visibleColumns = useMemo(
-    () => columns.filter(col => !col.hidden && (!col.permission || hasPermission(perms, col.permission))),
-    [columns, perms]
+    () => safeColumns.filter(col => !col.hidden && (!col.permission || hasPermission(perms, col.permission))),
+    [safeColumns, perms]
   )
 
   const [sort, setSort] = useState(null)
 
   const sortedRows = useMemo(() => {
-    if (!sort) return rows
+    if (!sort) return safeRows
     const col = visibleColumns.find(c => c.key === sort.key)
-    if (!col || !col.sortable) return rows
+    if (!col || !col.sortable) return safeRows
     const accessor = col.sortValue || ((row) => row[col.key])
     const factor = sort.dir === 'asc' ? 1 : -1
-    return [...rows].sort((a, b) => {
+    return [...safeRows].sort((a, b) => {
       const va = accessor(a)
       const vb = accessor(b)
       if (va === vb) return 0
@@ -69,7 +71,7 @@ export default function DataTable({
       if (typeof va === 'number' && typeof vb === 'number') return (va - vb) * factor
       return String(va).localeCompare(String(vb), 'zh-CN') * factor
     })
-  }, [rows, sort, visibleColumns])
+  }, [safeRows, sort, visibleColumns])
 
   const toggleSort = (key) => {
     setSort(prev => {

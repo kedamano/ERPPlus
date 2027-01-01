@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useId } from 'react'
 import './ui.css'
 
 /**
@@ -29,6 +29,7 @@ export default function Modal({
   closeOnOverlay = true,
   className = '',
 }) {
+  const titleId = useId()
   useEffect(() => {
     if (!open) return undefined
     const onKeyDown = (e) => {
@@ -60,10 +61,10 @@ export default function Modal({
         style={{ maxWidth: size }}
         role="dialog"
         aria-modal="true"
-        aria-label={typeof title === 'string' ? title : undefined}
+        aria-labelledby={title ? titleId : undefined}
       >
         <div className="modal-header">
-          <h2>{title}</h2>
+          <h2 id={titleId}>{title}</h2>
           <button type="button" className="modal-close" onClick={onClose} aria-label="关闭">
             <i className="fa-solid fa-xmark" aria-hidden="true" />
           </button>

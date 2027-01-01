@@ -70,7 +70,7 @@ export function ToastContainer() {
   if (items.length === 0) return null
 
   return (
-    <div className="toast-stack" role="status" aria-live="polite">
+    <div className="toast-stack" role="status" aria-live={items.some(item => item.type === 'error') ? 'assertive' : 'polite'}>
       {items.map(item => (
         <div key={item.id} className={`toast toast-${item.type}`}>
           <i className={ICONS[item.type]} aria-hidden="true" />

@@ -79,6 +79,7 @@ export function SearchInput({
   inputStyle,
   disabled = false,
   'aria-label': ariaLabel,
+  onKeyDown,
   ...props
 }) {
   const clear = () => {
@@ -98,6 +99,8 @@ export function SearchInput({
         aria-label={ariaLabel || placeholder}
         onChange={onChange}
         onKeyDown={e => {
+          onKeyDown?.(e)
+          if (e.defaultPrevented) return
           if (e.key === 'Enter') {
             e.preventDefault()
             onSearch?.(value)
@@ -156,6 +159,20 @@ export function MasterDataSelect({
     return normalized.filter(opt => [opt.label, opt.code, opt.description, opt.meta].some(v => String(v || '').toLowerCase().includes(q)))
   }, [normalized, query, filterable])
 
+  const enabledIndexes = useMemo(
+    () => filtered.map((opt, idx) => (opt.disabled ? -1 : idx)).filter(idx => idx >= 0),
+    [filtered]
+  )
+
+  const moveActive = (delta) => {
+    if (!enabledIndexes.length) return
+    const pos = enabledIndexes.indexOf(activeIndex)
+    const nextPos = pos === -1
+      ? (delta > 0 ? 0 : enabledIndexes.length - 1)
+      : Math.min(enabledIndexes.length - 1, Math.max(0, pos + delta))
+    setActiveIndex(enabledIndexes[nextPos])
+  }
+
   useEffect(() => {
     if (!open) {
       setQuery('')
@@ -183,6 +200,7 @@ export function MasterDataSelect({
   }, [filtered.length, activeIndex])
 
   const choose = (opt) => {
+    if (opt.disabled) return
     onChange?.(opt.value, opt)
     setOpen(false)
   }
@@ -196,15 +214,27 @@ export function MasterDataSelect({
     if (disabled) return
     if (e.key === 'ArrowDown') {
       e.preventDefault()
-      if (!open) setOpen(true)
-      else setActiveIndex(i => Math.min(filtered.length - 1, i + 1))
+      if (!open) {
+        setOpen(true)
+        setActiveIndex(enabledIndexes[0] ?? 0)
+      } else {
+        moveActive(1)
+      }
     } else if (e.key === 'ArrowUp') {
       e.preventDefault()
-      setActiveIndex(i => Math.max(0, i - 1))
+      if (!open) {
+        setOpen(true)
+        setActiveIndex(enabledIndexes[enabledIndexes.length - 1] ?? 0)
+      } else {
+        moveActive(-1)
+      }
     } else if (e.key === 'Enter') {
       e.preventDefault()
-      if (open && filtered[activeIndex]) choose(filtered[activeIndex])
-      else setOpen(true)
+      if (open && filtered[activeIndex] && !filtered[activeIndex].disabled) choose(filtered[activeIndex])
+      else if (!open) {
+        setOpen(true)
+        setActiveIndex(enabledIndexes[0] ?? 0)
+      }
     } else if (e.key === 'Escape') {
       setOpen(false)
     }
@@ -223,6 +253,7 @@ export function MasterDataSelect({
           aria-haspopup="listbox"
           aria-expanded={open}
           aria-controls={listId}
+          aria-activedescendant={open && filtered[activeIndex] ? `${listId}-opt-${activeIndex}` : undefined}
           aria-label={ariaLabel || placeholder}
         >
           <span className={cx('ui-master-value', !selected && 'is-placeholder')}>
@@ -254,6 +285,7 @@ export function MasterDataSelect({
                 onChange={e => { setQuery(e.target.value); onSearch?.(e.target.value); setActiveIndex(0) }}
                 onKeyDown={onKeyDown}
                 aria-label={searchPlaceholder}
+                aria-activedescendant={open && filtered[activeIndex] ? `${listId}-opt-${activeIndex}` : undefined}
               />
             </div>
           ) : null}
@@ -261,12 +293,13 @@ export function MasterDataSelect({
             {loading ? <div className="ui-master-empty">加载中...</div> : filtered.length === 0 ? <div className="ui-master-empty">{emptyText}</div> : filtered.map((opt, idx) => (
               <button
                 key={opt.value || idx}
+                id={`${listId}-opt-${idx}`}
                 type="button"
                 role="option"
                 aria-selected={String(opt.value) === String(value)}
                 className={cx('ui-master-option', idx === activeIndex && 'is-active', String(opt.value) === String(value) && 'is-selected')}
                 disabled={opt.disabled}
-                onMouseEnter={() => setActiveIndex(idx)}
+                onMouseEnter={() => { if (!opt.disabled) setActiveIndex(idx) }}
                 onClick={() => choose(opt)}
               >
                 {renderOption ? renderOption(opt) : (
@@ -292,6 +325,23 @@ function formatBytes(bytes) {
   if (bytes < 1024) return bytes + ' B'
   if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB'
   return (bytes / (1024 * 1024)).toFixed(1) + ' MB'
+}
+
+function formatAccept(accept) {
+  if (!accept) return ''
+  const labels = { webp: 'WebP', jpeg: 'JPEG', jpg: 'JPG', png: 'PNG', pdf: 'PDF' }
+  return accept.split(',').map(part => part.trim()).filter(Boolean).map(part => {
+    if (part.startsWith('image/')) {
+      const ext = part.slice(6).toLowerCase()
+      return labels[ext] || ext.toUpperCase()
+    }
+    if (part === 'application/pdf') return 'PDF'
+    if (part.startsWith('.')) {
+      const ext = part.slice(1).toLowerCase()
+      return labels[ext] || ext.toUpperCase()
+    }
+    return part
+  }).join(' / ')
 }
 
 export function AttachmentPanel({
@@ -382,7 +432,7 @@ export function AttachmentPanel({
       >
         <i className="fa-solid fa-cloud-arrow-up" aria-hidden="true" />
         <span>{full ? `已达到 ${maxFiles} 个附件上限` : emptyText}</span>
-        <small>{accept ? `支持 ${accept}` : '支持图片、PDF、Office 文档'} · 单个不超过 {maxSizeMB}MB</small>
+        <small>{accept ? `支持 ${formatAccept(accept)}` : '支持图片、PDF、Office 文档'} · 单个不超过 {maxSizeMB}MB</small>
       </button>
       {error ? <div className="ui-attachment-error" role="alert">{error}</div> : null}
       {files.length > 0 ? (

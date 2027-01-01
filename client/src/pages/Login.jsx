@@ -25,7 +25,7 @@ export default function LoginPage() {
       const res = await api.post('/auth/login', { ...form, username: form.username.trim() })
       login(res.user, res.token)
     } catch (err) {
-      setError(err.error || t('login.failed'))
+      setError(err?.error || err?.message || t('login.failed'))
     } finally {
       setLoading(false)
     }
@@ -79,7 +79,7 @@ export default function LoginPage() {
           <p className="login-card-subtitle">{t('login.subtitle')}</p>
 
           {error && (
-            <div className="alert alert-error" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <div className="alert alert-error" role="alert" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <i className="fa-solid fa-circle-exclamation" />
               {error}
             </div>
@@ -87,14 +87,16 @@ export default function LoginPage() {
 
           <form onSubmit={handleSubmit}>
             <div className="form-group">
-              <label className="form-label">
+              <label className="form-label" htmlFor="login-username">
                 <i className="fa-solid fa-user" style={{ marginRight: 6 }} />
                 {t('login.username')}
               </label>
               <div className="login-input-wrapper">
                 <i className="fa-solid fa-user login-input-icon" />
                 <input
+                  id="login-username"
                   className="form-control login-input" type="text" placeholder={t('login.usernamePlaceholder')}
+                  autoComplete="username"
                   value={form.username}
                   onChange={e => setForm(f => ({ ...f, username: e.target.value }))}
                   required
@@ -102,15 +104,17 @@ export default function LoginPage() {
               </div>
             </div>
             <div className="form-group">
-              <label className="form-label">
+              <label className="form-label" htmlFor="login-password">
                 <i className="fa-solid fa-lock" style={{ marginRight: 6 }} />
                 {t('login.password')}
               </label>
               <div className="login-input-wrapper">
                 <i className="fa-solid fa-lock login-input-icon" />
                 <input
+                  id="login-password"
                   className="form-control login-input-with-toggle"
                   type={showPwd ? 'text' : 'password'}
+                  autoComplete="current-password"
                   placeholder={t('login.passwordPlaceholder')}
                   value={form.password}
                   onChange={e => setForm(f => ({ ...f, password: e.target.value }))}
