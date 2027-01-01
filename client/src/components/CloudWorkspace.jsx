@@ -41,8 +41,8 @@ export default function CloudWorkspace({
         </div>
         {badges.length > 0 ? (
           <div className="fs-header-badges">
-            {badges.map(badge => (
-              <span className="fs-header-badge" key={badge.label}>
+            {badges.map((badge, index) => (
+              <span className="fs-header-badge" key={`${badge.label}-${index}`}>
                 <i className={badge.icon} aria-hidden="true" /> {badge.label}
               </span>
             ))}
@@ -56,7 +56,12 @@ export default function CloudWorkspace({
             <span>模块导航</span>
             <span className="cloud-nav-count">{modules.length}</span>
           </div>
-          {grouped.map(group => (
+          {grouped.length === 0 ? (
+            <div className="cloud-nav-empty">
+              <i className="fa-solid fa-lock" aria-hidden="true" />
+              <span>暂无可访问模块</span>
+            </div>
+          ) : grouped.map(group => (
             <div className="cloud-nav-group" key={group.id || group.label}>
               <div className="cloud-nav-group-label">{group.label}</div>
               <div className="cloud-nav-items">
@@ -66,6 +71,7 @@ export default function CloudWorkspace({
                     type="button"
                     className={`cloud-nav-item ${active?.id === mod.id ? 'active' : ''}`.trim()}
                     aria-pressed={active?.id === mod.id}
+                    aria-current={active?.id === mod.id ? 'page' : undefined}
                     onClick={() => onSelect?.(mod.id)}
                   >
                     <span className="cloud-nav-no">{mod.no}</span>
