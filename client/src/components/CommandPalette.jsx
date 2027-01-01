@@ -25,6 +25,8 @@ export default function CommandPalette({ open, onClose, onAskAI, navItems = [] }
   const [query, setQuery] = useState('')
   const [results, setResults] = useState({ groups: [], total: 0 })
   const [loading, setLoading] = useState(false)
+  const [searchError, setSearchError] = useState(false)
+  const [retryTick, setRetryTick] = useState(0)
   const [activeIndex, setActiveIndex] = useState(0)
   const inputRef = useRef(null)
   const listRef = useRef(null)
@@ -34,6 +36,8 @@ export default function CommandPalette({ open, onClose, onAskAI, navItems = [] }
     if (!open) return
     setQuery('')
     setResults({ groups: [], total: 0 })
+    setSearchError(false)
+    setRetryTick(0)
     setActiveIndex(0)
     const timer = setTimeout(() => inputRef.current?.focus(), 60)
     return () => clearTimeout(timer)
@@ -50,12 +54,15 @@ export default function CommandPalette({ open, onClose, onAskAI, navItems = [] }
     if (!open) return
     const q = query.trim()
     if (!q) {
+      requestSeq.current += 1
       setResults({ groups: [], total: 0 })
+      setSearchError(false)
       setLoading(false)
       return
     }
     const seq = ++requestSeq.current
     setLoading(true)
+    setSearchError(false)
     const timer = setTimeout(() => {
       api.get('/search', { params: { q, limit: 5 } })
         .then(res => {
@@ -65,13 +72,14 @@ export default function CommandPalette({ open, onClose, onAskAI, navItems = [] }
         .catch(() => {
           if (seq !== requestSeq.current) return
           setResults({ groups: [], total: 0 })
+          setSearchError(true)
         })
         .finally(() => {
           if (seq === requestSeq.current) setLoading(false)
         })
     }, 180)
     return () => clearTimeout(timer)
-  }, [query, open])
+  }, [query, open, retryTick])
 
   const q = normalize(query)
 
@@ -186,6 +194,13 @@ export default function CommandPalette({ open, onClose, onAskAI, navItems = [] }
         </div>
 
         <div className="cmdk-body" ref={listRef}>
+          {searchError && query.trim() && (
+            <div className="cmdk-error" role="alert">
+              <i className="fa-solid fa-triangle-exclamation" />
+              <span>搜索服务暂时不可用，请稍后重试</span>
+              <button type="button" onClick={() => setRetryTick(t => t + 1)}>重试</button>
+            </div>
+          )}
           {flatItems.length === 0 ? (
             <div className="cmdk-empty">
               <i className="fa-solid fa-magnifying-glass" />

@@ -456,6 +456,7 @@ tbody tr:hover { background: var(--bg-hover); }
   transition: background .15s, color .15s;
 }
 .header-icon-btn:hover { background: var(--bg-hover); color: var(--text); }
+#menu-btn { display: none; }
 .notif-badge {
   position: absolute; top: 1px; right: 1px; background: var(--danger); color: white;
   border-radius: 999px; font-size: 9px; font-weight: 600; min-width: 15px; height: 15px;

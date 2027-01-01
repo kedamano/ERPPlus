@@ -1,7 +1,10 @@
 /* Layout 组件样式 — 顶栏 / 用户菜单 / 移动端抽屉 */
 
 .sidebar-overlay {
-  position: fixed; inset: 0; background: rgba(9, 9, 11, .5); backdrop-filter: blur(2px); z-index: 99;
+  display: none; position: fixed; inset: 0; background: rgba(9, 9, 11, .5); backdrop-filter: blur(2px); z-index: 99;
+}
+@media (max-width: 768px) {
+  .sidebar-overlay { display: block; }
 }
 
 .sidebar-brand-badge {

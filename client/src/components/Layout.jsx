@@ -395,7 +395,8 @@ export default function Layout({ children }) {
             className="header-icon-btn"
             onClick={() => setSidebarOpen(!sidebarOpen)}
             id="menu-btn"
-            aria-label="打开菜单"
+            aria-label={sidebarOpen ? '关闭菜单' : '打开菜单'}
+            aria-expanded={sidebarOpen}
           >
             <i className="fa-solid fa-bars" />
           </button>

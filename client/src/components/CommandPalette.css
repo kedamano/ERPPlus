@@ -157,6 +157,32 @@
 .cmdk-empty p { font-size: 14px; font-weight: 500; color: var(--text); }
 .cmdk-empty span { font-size: 12px; }
 
+.cmdk-error {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 10px 4px;
+  padding: 8px 10px;
+  border: 1px solid rgba(245, 158, 11, .35);
+  border-radius: 8px;
+  background: rgba(245, 158, 11, .08);
+  color: #b45309;
+  font-size: 12px;
+}
+.cmdk-error i { flex-shrink: 0; }
+.cmdk-error span { flex: 1; min-width: 0; }
+.cmdk-error button {
+  flex-shrink: 0;
+  border: 1px solid rgba(245, 158, 11, .45);
+  background: transparent;
+  color: inherit;
+  border-radius: 6px;
+  padding: 2px 8px;
+  font-size: 11px;
+  cursor: pointer;
+}
+.cmdk-error button:hover { background: rgba(245, 158, 11, .14); }
+
 .cmdk-footer {
   display: flex;
   align-items: center;

@@ -14,17 +14,21 @@ function fmtMoney(v) {
 /* ===== 财务报表卡片组件 ===== */
 function ReportCard({ report }) {
   if (!report) return null
+  const generatedAt = report.generated_at ? new Date(report.generated_at) : null
+  const generatedLabel = generatedAt && !Number.isNaN(generatedAt.getTime())
+    ? generatedAt.toLocaleString('zh-CN')
+    : '刚刚'
 
   return (
     <div className="ai-report-card">
       <div className="ai-report-header">
         <div className="ai-report-title">
           <i className="fa-solid fa-chart-column" />
-          <span>{report.title}</span>
+          <span>{report.title || '财务报表'}</span>
         </div>
         <div className="ai-report-time">
           <i className="fa-regular fa-clock" />
-          生成于 {new Date(report.generated_at).toLocaleString('zh-CN')}
+          生成于 {generatedLabel}
         </div>
       </div>
 
@@ -385,22 +389,40 @@ export default function AIAssistant() {
   }
 
   /* 发送消息（使用 smart-chat 接口，自动注入系统数据） */
-  const sendMessage = async () => {
-    if ((!input.trim() && pendingFiles.length === 0) || loading) return
+  const sendMessage = async (overrideText) => {
+    const rawInput = typeof overrideText === 'string' ? overrideText : input
+    if ((!rawInput.trim() && pendingFiles.length === 0) || loading) return
 
     let convId = activeConvId
     if (!convId) convId = newConversation()
 
     const priorMessages = (conversationsRef.current.find(c => c.id === convId)?.messages) || []
 
-    const msgText = input.trim()
-    const images = pendingFiles.filter(f => f.isImage).map(f => f.base64)
-    const imagePreviews = pendingFiles.filter(f => f.isImage).map(f => f.base64)
+    const msgText = rawInput.trim()
+    const imageFiles = pendingFiles.filter(f => f.isImage)
+    const images = imageFiles.map(f => f.base64)
+    const imagePreviews = imageFiles.map(f => f.base64)
+    const docFiles = pendingFiles.filter(f => !f.isImage)
+    const fileNames = docFiles.map(f => f.originalName).filter(Boolean)
+    const textAttachments = docFiles
+      .filter(f => f.textContent)
+      .map(f => {
+        const content = String(f.textContent)
+        const clipped = content.length > 12000 ? content.slice(0, 12000) + '\n…（内容过长，已截断）' : content
+        return `\n\n--- 附件：${f.originalName || '未命名文件'} ---\n${clipped}`
+      })
+      .join('')
+    const unparsedNames = docFiles.filter(f => !f.textContent).map(f => f.originalName).filter(Boolean)
+    const attachmentNote = fileNames.length
+      ? `\n\n[已上传附件：${fileNames.join('、')}${unparsedNames.length ? `；其中 ${unparsedNames.join('、')} 暂不支持内容解析` : ''}]`
+      : ''
+    const apiText = `${msgText}${attachmentNote}${textAttachments}`.trim()
+
     setInput('')
     setPendingFiles([])
     setRetryCount(0)
 
-    await doSendMessage(convId, msgText, images, null, imagePreviews, priorMessages)
+    await doSendMessage(convId, msgText, images, null, imagePreviews, priorMessages, apiText, fileNames)
   }
 
   const scheduleRateLimitRetry = useCallback((fn) => {
@@ -424,13 +446,13 @@ export default function AIAssistant() {
     }, 1000)
   }, [clearRetryTimers])
 
-  const doSendMessage = async (convId, msgText, images, forceModel, imagePreviews, priorMessages) => {
+  const doSendMessage = async (convId, msgText, images, forceModel, imagePreviews, priorMessages, apiText = msgText, fileNames = []) => {
     const userMsg = {
       role: 'user',
       content: msgText,
       images: images || [],
       imagePreviews: imagePreviews || [],
-      file: null,
+      file: fileNames.length ? fileNames.join('、') : null,
       timestamp: new Date().toISOString()
     }
 
@@ -439,7 +461,7 @@ export default function AIAssistant() {
     setConversations(prev => prev.map(c => {
       if (c.id !== convId) return c
       const updatedMsgs = [...c.messages, userMsg, assistantMsg]
-      const title = c.messages.length === 0 ? (msgText?.slice(0, 30) || '对话') : c.title
+      const title = c.messages.length === 0 ? (msgText?.slice(0, 30) || fileNames[0]?.slice(0, 30) || '对话') : c.title
       return { ...c, messages: updatedMsgs, title }
     }))
 
@@ -473,14 +495,15 @@ export default function AIAssistant() {
         }
       }
       // 当前消息
+      const currentText = apiText || msgText
       if (hasImages) {
         const content = [
-          ...(msgText ? [{ type: 'text', text: msgText }] : []),
+          ...(currentText ? [{ type: 'text', text: currentText }] : []),
           ...userMsg.images.map(img => ({ type: 'image_url', image_url: { url: img } }))
         ]
         apiMessages.push({ role: 'user', content })
       } else {
-        apiMessages.push({ role: 'user', content: msgText })
+        apiMessages.push({ role: 'user', content: currentText })
       }
 
       // 使用 smart-chat（带数据上下文）或 vision 接口
@@ -504,7 +527,7 @@ export default function AIAssistant() {
           }))
           scheduleRateLimitRetry(() => {
             setRetryCount(0)
-            void doSendMessage(convId, msgText, images, 'glm-4-flash', imagePreviews, priorMessages)
+            void doSendMessage(convId, msgText, images, 'glm-4-flash', imagePreviews, priorMessages, apiText, fileNames)
           })
           setLoading(false)
           return
@@ -545,7 +568,7 @@ export default function AIAssistant() {
                   }))
                   scheduleRateLimitRetry(() => {
                     setRetryCount(0)
-                    void doSendMessage(convId, msgText, images, 'glm-4-flash', imagePreviews, priorMessages)
+                    void doSendMessage(convId, msgText, images, 'glm-4-flash', imagePreviews, priorMessages, apiText, fileNames)
                   })
                   return // 跳出 pump 循环
                 }
@@ -693,8 +716,7 @@ export default function AIAssistant() {
   const handleQuickCmd = (cmd) => {
     if (cmd.reportType) {
       // 如果是报表命令，直接发送消息让 AI 回复 + 自动生成报表
-      setInput(cmd.prompt)
-      setTimeout(() => sendMessage(), 100)
+      void sendMessage(cmd.prompt)
     } else {
       setInput(cmd.prompt)
       textareaRef.current?.focus()
@@ -900,7 +922,7 @@ export default function AIAssistant() {
                 rows={1} />
               <button
                 className={`ai-send-btn ${loading || (!input.trim() && pendingFiles.length === 0) ? 'disabled' : ''}`}
-                onClick={sendMessage}
+                onClick={() => sendMessage()}
                 disabled={loading || (!input.trim() && pendingFiles.length === 0)}
                 title={loading ? '生成中...' : '发送'}
                 aria-label={loading ? '生成中' : '发送'}>

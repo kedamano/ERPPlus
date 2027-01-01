@@ -27,6 +27,7 @@ export default function CopilotDrawer({ open, onClose, initialPrompt, contextLab
   const inputRef = useRef(null)
   const lastPromptRef = useRef('')
   const abortRef = useRef(null)
+  const requestSeqRef = useRef(0)
 
   useEffect(() => {
     if (!open) return
@@ -66,7 +67,10 @@ export default function CopilotDrawer({ open, onClose, initialPrompt, contextLab
     setMessages(prev => [...prev, userMsg, { id: assistantId, role: 'assistant', content: '', streaming: true }])
     setLoading(true)
 
+    const seq = ++requestSeqRef.current
+    const isCurrent = () => seq === requestSeqRef.current
     const patchAssistant = (content, extra = {}) => {
+      if (!isCurrent()) return
       setMessages(prev => prev.map(m => (m.id === assistantId ? { ...m, content, ...extra } : m)))
     }
 
@@ -79,14 +83,17 @@ export default function CopilotDrawer({ open, onClose, initialPrompt, contextLab
         } catch {
           configured = false
         }
+        if (!isCurrent()) return
         setAiStatus({ configured })
       }
       if (!configured) {
         const res = await api.post('/insights/brief', { focus: text })
+        if (!isCurrent()) return
         patchAssistant(res.brief || '暂无可用简报', { streaming: false, source: res.source || 'rules' })
         return
       }
 
+      if (!isCurrent()) return
       const controller = new AbortController()
       abortRef.current = controller
       const history = [...messages, userMsg]
@@ -140,6 +147,7 @@ export default function CopilotDrawer({ open, onClose, initialPrompt, contextLab
       }
       patchAssistant(full || '未收到回复，请稍后重试。', { streaming: false })
     } catch (err) {
+      if (!isCurrent()) return
       if (err?.name === 'AbortError') {
         patchAssistant('已停止生成。', { streaming: false })
       } else {
@@ -147,8 +155,10 @@ export default function CopilotDrawer({ open, onClose, initialPrompt, contextLab
         patchAssistant(`抱歉，暂时无法回答：${err?.message || '请求失败'}`, { streaming: false })
       }
     } finally {
-      setLoading(false)
-      abortRef.current = null
+      if (isCurrent()) {
+        setLoading(false)
+        abortRef.current = null
+      }
     }
   }, [aiStatus.configured, contextLabel, loading, messages])
 
@@ -163,7 +173,13 @@ export default function CopilotDrawer({ open, onClose, initialPrompt, contextLab
   if (!open) return null
 
   const stop = () => {
+    requestSeqRef.current += 1
     abortRef.current?.abort()
+    abortRef.current = null
+    setLoading(false)
+    setMessages(prev => prev.map(m => (
+      m.streaming ? { ...m, content: m.content || '已停止生成。', streaming: false } : m
+    )))
   }
 
   return (
@@ -183,7 +199,7 @@ export default function CopilotDrawer({ open, onClose, initialPrompt, contextLab
           </div>
           <div className="copilot-header-actions">
             {messages.length > 0 && (
-              <button className="copilot-icon-btn" title="清空对话" aria-label="清空对话" onClick={() => { setMessages([]); setError('') }}>
+              <button className="copilot-icon-btn" title="清空对话" aria-label="清空对话" onClick={() => { stop(); setMessages([]); setError('') }}>
                 <i className="fa-solid fa-broom" />
               </button>
             )}
@@ -227,7 +243,7 @@ export default function CopilotDrawer({ open, onClose, initialPrompt, contextLab
               </div>
             ))
           )}
-          {error && <div className="copilot-error"><i className="fa-solid fa-circle-exclamation" /> {error}</div>}
+          {error && <div className="copilot-error" role="alert"><i className="fa-solid fa-circle-exclamation" /> {error}</div>}
         </div>
 
         <footer className="copilot-footer">
@@ -236,6 +252,7 @@ export default function CopilotDrawer({ open, onClose, initialPrompt, contextLab
               ref={inputRef}
               className="copilot-input"
               rows={1}
+              aria-label="向 AI 副驾驶提问"
               placeholder="询问经营数据、生成简报或让 AI 给出建议…"
               value={input}
               onChange={e => setInput(e.target.value)}
