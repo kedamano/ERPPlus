@@ -3,6 +3,7 @@ import api from '../utils/api'
 import Pagination from '../components/Pagination'
 import ImportWizard from '../components/ImportWizard'
 import { NumberInput, SearchInput, SelectInput, TextArea, TextInput } from '../components/ui/FormControls'
+import { ErrorState } from '../components/ui/StateView'
 import { notifyError, notifySuccess } from '../utils/feedback'
 
 const STAGE_MAP = { applied: '已投递', screening: '筛选中', interview: '面试中', offer: '已发Offer', hired: '已录用', rejected: '已拒绝' }
@@ -19,6 +20,7 @@ export default function HRPage() {
   const [stats, setStats] = useState({})
   const [depts, setDepts] = useState([])
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
   const [search, setSearch] = useState('')
   const [modal, setModal] = useState(null)
   const [form, setForm] = useState({})
@@ -34,12 +36,13 @@ export default function HRPage() {
     Promise.all([
       api.get('/hr/stats'),
       api.get('/users/departments/list'),
-    ]).then(([s, d]) => { setStats(s); setDepts(d) })
+    ]).then(([s, d]) => { setStats(s); setDepts(d) }).catch(() => {})
   }, [])
 
   const loadTab = useCallback((t, p = 1) => {
     if (t !== tab) setPage(1)
     setLoading(true)
+    setError('')
     const map = {
       employees: () => api.get('/hr/employees', { params: { page: p, limit, search } }).then(r => {
         setEmployees(r.data || []); setTotal(r.total || 0); setTotalPages(r.totalPages || 1)
@@ -57,10 +60,12 @@ export default function HRPage() {
         setTrainings(r.data || []); setTotal(r.total || 0); setTotalPages(r.totalPages || 1)
       }),
     }
-    ;(map[t] || (() => Promise.resolve()))().finally(() => setLoading(false))
+    ;(map[t] || (() => Promise.resolve()))()
+      .catch(e => setError(e?.error || e?.message || '加载失败'))
+      .finally(() => setLoading(false))
   }, [tab, search, limit])
 
-  useEffect(() => { loadTab(tab, page) }, [tab, page])
+  useEffect(() => { loadTab(tab, page) }, [tab, page, loadTab])
 
   const switchTab = (t) => { setTab(t); setSearch(''); setPage(1) }
   const openModal = (type, data = {}) => { setModal(type); setForm(data) }
@@ -152,14 +157,18 @@ export default function HRPage() {
 
       {/* 搜索栏 */}
       <div className="search-bar">
-        <SearchInput className="search-input" placeholder="搜索..." value={search} onChange={handleSearch} />
+        {tab === 'employees' && (
+          <SearchInput className="search-input" placeholder="搜索员工姓名 / 工号" value={search} onChange={handleSearch} aria-label="搜索员工" />
+        )}
         {tab === 'employees' && <button className="btn btn-primary" onClick={() => openModal('employee')}><i className="fa-solid fa-user-plus"/>新增员工</button>}
         {tab === 'employees' && <button className="btn btn-secondary" onClick={() => setImportOpen(true)}><i className="fa-solid fa-file-import"/>批量导入</button>}
         {tab === 'jobs' && <button className="btn btn-primary" onClick={() => openModal('job')}><i className="fa-solid fa-plus"/>发布岗位</button>}
         {tab === 'trainings' && <button className="btn btn-primary" onClick={() => openModal('training')}><i className="fa-solid fa-plus"/>创建培训</button>}
       </div>
 
-      {loading ? <div className="loading"><div className="spinner" /></div> : (
+      {loading ? <div className="loading"><div className="spinner" /></div> : error ? (
+        <ErrorState message={error} onRetry={() => loadTab(tab, page)} />
+      ) : (
         <div className="card">
           <div className="card-body" style={{ padding: 0 }}>
             {tab === 'employees' && <>
@@ -210,7 +219,7 @@ export default function HRPage() {
                         <td>
                           <div style={{ display: 'flex', gap: 6 }}>
                             <button className="btn btn-secondary btn-sm" onClick={() => openModal('job', j)}>编辑</button>
-                            <button className="btn btn-sm" style={{ background: 'var(--danger-soft)', color: 'var(--danger)', border: 'none' }} onClick={() => deleteJob(j.id)}><i className="fa-solid fa-trash-can"/></button>
+                            <button className="btn btn-sm" style={{ background: 'var(--danger-soft)', color: 'var(--danger)', border: 'none' }} onClick={() => deleteJob(j.id)} title="删除岗位" aria-label="删除岗位"><i className="fa-solid fa-trash-can"/></button>
                           </div>
                         </td>
                       </tr>
@@ -231,7 +240,7 @@ export default function HRPage() {
                         <td style={{ fontWeight: 500 }}>{c.name || '-'}</td>
                         <td>{c.job_title || '-'}</td>
                         <td style={{ fontSize: 13 }}>{c.phone || '-'} / {c.email || '-'}</td>
-                        <td><span className={`badge ${STAGE_COLOR[c.stage] || 'badge-secondary'}`}>{STAGE_MAP[c.stage] || c.stage}</span></td>
+                        <td><span className={`badge ${STAGE_COLOR[c.stage] || 'badge-secondary'}`}>{STAGE_MAP[c.stage] || c.stage || '-'}</span></td>
                         <td>{c.score ? <span style={{ color: 'var(--warning)', fontWeight: 600 }}><i className="fa-solid fa-star" />{(c.score/20).toFixed(1)}</span> : '-'}</td>
                         <td style={{ fontSize: 13, color: 'var(--text-muted)' }}>{c.created_at?.slice(0, 10) || '-'}</td>
                       </tr>

@@ -2,6 +2,7 @@ import { useState, useEffect, useContext } from 'react'
 import { AuthContext } from '../App'
 import api from '../utils/api'
 import { notifyError, notifySuccess } from '../utils/feedback'
+import { ErrorState } from '../components/ui/StateView'
 import './SharedPages.css'
 import { SearchInput, SelectInput, TextArea, TextInput } from '../components/ui/FormControls'
 
@@ -9,6 +10,7 @@ export default function SystemConfigs() {
   const { user } = useContext(AuthContext)
   const [configs, setConfigs] = useState([])
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
   const [search, setSearch] = useState('')
   const [showForm, setShowForm] = useState(false)
   const [editing, setEditing] = useState(null)
@@ -17,9 +19,13 @@ export default function SystemConfigs() {
 
   const fetchConfigs = () => {
     setLoading(true)
+    setError('')
     api.get('/system/configs').then(data => {
       setConfigs(Array.isArray(data) ? data : [])
-    }).catch(() => setConfigs([])).finally(() => setLoading(false))
+    }).catch(e => {
+      setError(e?.error || e?.message || '加载配置失败')
+      setConfigs([])
+    }).finally(() => setLoading(false))
   }
 
   useEffect(() => { fetchConfigs() }, [])
@@ -53,12 +59,12 @@ export default function SystemConfigs() {
 
   const handleEdit = (item) => {
     setEditing(item)
-    setForm({ config_key: item.config_key, config_value: item.config_value || '', config_type: item.config_type, description: item.description || '', is_public: !!item.is_public })
+    setForm({ config_key: item.config_key || '', config_value: String(item.config_value ?? ''), config_type: item.config_type || 'text', description: item.description || '', is_public: !!item.is_public })
     setShowForm(true)
   }
 
   const filtered = search
-    ? configs.filter(c => c.config_key.toLowerCase().includes(search.toLowerCase()) || (c.description || '').toLowerCase().includes(search.toLowerCase()))
+    ? configs.filter(c => (c.config_key || '').toLowerCase().includes(search.toLowerCase()) || (c.description || '').toLowerCase().includes(search.toLowerCase()))
     : configs
 
   const typeLabels = { text: '文本', number: '数字', boolean: '布尔', json: 'JSON', select: '选项' }
@@ -95,7 +101,7 @@ export default function SystemConfigs() {
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
                 <div className="form-group">
                   <label className="form-label">类型</label>
-                  <SelectInput  value={form.config_type} onChange={e => setForm(f => ({ ...f, config_type: e.target.value }))}>
+                  <SelectInput  value={form.config_type} onChange={e => setForm(f => ({ ...f, config_type: e.target.value, config_value: e.target.value === 'boolean' ? (f.config_value || 'true') : f.config_value }))}>
                     <option value="text">文本</option>
                     <option value="number">数字</option>
                     <option value="boolean">布尔</option>
@@ -139,6 +145,8 @@ export default function SystemConfigs() {
       <div className="card">
         {loading ? (
           <div className="empty-cell"><div className="spinner" style={{ margin: 'auto' }} /></div>
+        ) : error ? (
+          <ErrorState message={error} onRetry={fetchConfigs} />
         ) : (
           <div className="table-container">
             <table className="data-table">
@@ -161,7 +169,7 @@ export default function SystemConfigs() {
                   <tr key={c.id || c.config_key}>
                     <td><code className="code-chip">{c.config_key}</code></td>
                     <td style={{ maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontFamily: 'monospace', fontSize: 13 }} title={c.config_value || ''}>{c.config_type === 'boolean' ? (String(c.config_value) === 'true' ? '是' : '否') : (c.config_value || '-')}</td>
-                    <td><span className="badge badge-secondary">{typeLabels[c.config_type] || c.config_type}</span></td>
+                    <td><span className="badge badge-secondary">{typeLabels[c.config_type] || c.config_type || '-'}</span></td>
                     <td>{c.is_public ? <span className="badge badge-success">公开</span> : <span className="badge badge-secondary">私有</span>}</td>
                     <td className="cell-muted">{c.description || '-'}</td>
                     {isAdmin && (

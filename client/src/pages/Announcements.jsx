@@ -2,6 +2,7 @@ import { useState, useEffect, useContext } from 'react'
 import { AuthContext } from '../App'
 import api from '../utils/api'
 import Modal from '../components/ui/Modal'
+import { ErrorState } from '../components/ui/StateView'
 import { notifyError, notifySuccess } from '../utils/feedback'
 import './SharedPages.css'
 import { SelectInput, TextArea, TextInput } from '../components/ui/FormControls'
@@ -15,6 +16,8 @@ export default function Announcements() {
   const { user } = authCtx
   const [list, setList] = useState([])
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
   const [showForm, setShowForm] = useState(false)
   const [editing, setEditing] = useState(null)
   const [form, setForm] = useState(EMPTY_FORM)
@@ -22,9 +25,13 @@ export default function Announcements() {
 
   const fetchList = () => {
     setLoading(true)
+    setError('')
     api.get('/system/announcements').then(res => {
-      setList(res.data || res.list || res.items || [])
-    }).catch(() => setList([])).finally(() => setLoading(false))
+      setList(Array.isArray(res) ? res : (res?.data || res?.list || res?.items || []))
+    }).catch(e => {
+      setError(e?.error || e?.message || '加载公告失败')
+      setList([])
+    }).finally(() => setLoading(false))
   }
 
   useEffect(() => { fetchList() }, [])
@@ -33,6 +40,7 @@ export default function Announcements() {
     e.preventDefault()
     if (!(form.title || '').trim()) return notifyError(null, '标题不能为空')
     if (!(form.content || '').trim()) return notifyError(null, '公告内容不能为空')
+    setSaving(true)
     try {
       const payload = { ...form, title: (form.title || '').trim(), content: (form.content || '').trim() }
       if (editing) {
@@ -45,7 +53,7 @@ export default function Announcements() {
       setEditing(null)
       setForm(EMPTY_FORM)
       fetchList()
-    } catch (e) { notifyError(e, '保存失败') }
+    } catch (e) { notifyError(e, '保存失败') } finally { setSaving(false) }
   }
 
   const handleDelete = async (id) => {
@@ -59,7 +67,13 @@ export default function Announcements() {
 
   const handleEdit = (item) => {
     setEditing(item)
-    setForm({ title: item.title, content: item.content, type: item.type, priority: item.priority, status: item.status })
+    setForm({
+      title: item.title || '',
+      content: item.content || '',
+      type: item.type || 'notice',
+      priority: item.priority || 'normal',
+      status: item.status || 'published',
+    })
     setShowForm(true)
   }
 
@@ -90,9 +104,9 @@ export default function Announcements() {
         onClose={() => setShowForm(false)}
         footer={(
           <>
-            <button type="button" className="btn btn-secondary" onClick={() => setShowForm(false)}>取消</button>
-            <button type="submit" form="announcement-form" className="btn btn-primary">
-              <i className="fa-solid fa-check" />{editing ? '更新' : '发布'}
+            <button type="button" className="btn btn-secondary" onClick={() => setShowForm(false)} disabled={saving}>取消</button>
+            <button type="submit" form="announcement-form" className="btn btn-primary" disabled={saving}>
+              {saving ? <><i className="fa-solid fa-spinner fa-spin" />保存中...</> : <><i className="fa-solid fa-check" />{editing ? '更新' : '发布'}</>}
             </button>
           </>
         )}
@@ -106,7 +120,7 @@ export default function Announcements() {
             <label className="form-label" htmlFor="ann-content">内容</label>
             <TextArea id="ann-content"  rows={5} value={form.content} onChange={e => setForm(f => ({ ...f, content: e.target.value }))} />
           </div>
-          <div className="form-row" style={{ gridTemplateColumns: '1fr 1fr 1fr' }}>
+          <div className="form-row" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))' }}>
             <div className="form-group">
               <label className="form-label" htmlFor="ann-type">类型</label>
               <SelectInput id="ann-type"  value={form.type} onChange={e => setForm(f => ({ ...f, type: e.target.value }))}>
@@ -138,6 +152,8 @@ export default function Announcements() {
 
       {loading ? (
         <div className="empty-cell"><div className="spinner" style={{ margin: 'auto' }} /></div>
+      ) : error ? (
+        <ErrorState message={error} onRetry={fetchList} />
       ) : list.length === 0 ? (
         <div className="card empty-cell">
           <i className="fa-solid fa-inbox" />
@@ -150,14 +166,14 @@ export default function Announcements() {
               <div className="announcement-main">
                 <div className="announcement-meta">
                   <span className={`badge ${item.priority === 'urgent' || item.priority === 'high' ? 'badge-danger' : item.type === 'alert' ? 'badge-warning' : 'badge-primary'}`}>
-                    {TYPE_LABELS[item.type] || item.type} · {PRIORITY_LABELS[item.priority] || item.priority}
+                    {TYPE_LABELS[item.type] || item.type || '-'} · {PRIORITY_LABELS[item.priority] || item.priority || '-'}
                   </span>
                   {item.status === 'draft' && <span className="badge badge-secondary">草稿</span>}
                   <span className="cell-muted">{item.creator_name || '系统'}</span>
                   <span className="cell-muted">{item.created_at?.slice(0, 16) || '-'}</span>
                 </div>
-                <h4 className="announcement-title">{item.title}</h4>
-                <p className="announcement-content">{item.content}</p>
+                <h4 className="announcement-title">{item.title || '-'}</h4>
+                <p className="announcement-content">{item.content || '-'}</p>
               </div>
               {isAdmin && (
                 <div className="table-actions">

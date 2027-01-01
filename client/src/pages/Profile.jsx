@@ -12,6 +12,7 @@ export default function Profile() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
+  const [pwdSaving, setPwdSaving] = useState(false)
   const [pwdForm, setPwdForm] = useState({ oldPassword: '', newPassword: '', confirmPassword: '' })
   const [pwdMsg, setPwdMsg] = useState(null)
 
@@ -63,12 +64,15 @@ export default function Profile() {
     if (!/[A-Za-z]/.test(pwdForm.newPassword) || !/\d/.test(pwdForm.newPassword)) {
       return setPwdMsg({ type: 'error', text: '新密码需同时包含字母和数字' })
     }
+    setPwdSaving(true)
     try {
       await api.post('/auth/change-password', { oldPassword: pwdForm.oldPassword, newPassword: pwdForm.newPassword })
       setPwdMsg({ type: 'success', text: '密码修改成功' })
       setPwdForm({ oldPassword: '', newPassword: '', confirmPassword: '' })
     } catch (e) {
       setPwdMsg({ type: 'error', text: errorMessage(e, '密码修改失败') })
+    } finally {
+      setPwdSaving(false)
     }
   }
 
@@ -133,7 +137,7 @@ export default function Profile() {
                   {userInfo.full_name?.[0] || '?'}
                 </div>
                 <div>
-                  <div className="profile-name">{userInfo.full_name}</div>
+                  <div className="profile-name">{userInfo.full_name || userInfo.username || '-'}</div>
                   <div className="profile-account">
                     @{userInfo.username} {userInfo.role_name && <span className="badge badge-primary">{userInfo.role_name}</span>}
                   </div>
@@ -182,7 +186,7 @@ export default function Profile() {
                 定期更换密码可以提高账户安全性。修改后请重新登录。
               </p>
               {pwdMsg && (
-                <div className={`alert alert-${pwdMsg.type === 'success' ? 'success' : 'error'}`} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <div className={`alert alert-${pwdMsg.type === 'success' ? 'success' : 'error'}`} role="alert" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                   <i className={`fa-solid fa-${pwdMsg.type === 'success' ? 'circle-check' : 'circle-exclamation'}`} />
                   {pwdMsg.text}
                 </div>
@@ -206,8 +210,8 @@ export default function Profile() {
                     value={pwdForm.confirmPassword}
                     onChange={e => setPwdForm(f => ({ ...f, confirmPassword: e.target.value }))} />
                 </div>
-                <button type="submit" className="btn btn-primary">
-                  <i className="fa-solid fa-lock" />确认修改
+                <button type="submit" className="btn btn-primary" disabled={pwdSaving}>
+                  {pwdSaving ? <><i className="fa-solid fa-spinner fa-spin" />修改中...</> : <><i className="fa-solid fa-lock" />确认修改</>}
                 </button>
               </form>
             </>
