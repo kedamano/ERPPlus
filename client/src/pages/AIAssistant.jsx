@@ -750,7 +750,7 @@ export default function AIAssistant() {
             >
               <i className="fa-regular fa-message" />
               <span className="ai-sidebar-item-title">{conv.title}</span>
-              <button className="ai-sidebar-item-del" onClick={(e) => deleteConversation(conv.id, e)} title="删除对话">
+              <button className="ai-sidebar-item-del" onClick={(e) => deleteConversation(conv.id, e)} title="删除对话" aria-label={`删除对话 ${conv.title || ''}`}>
                 <i className="fa-regular fa-trash-can" />
               </button>
             </div>
@@ -771,7 +771,7 @@ export default function AIAssistant() {
         <div className="ai-topbar">
           <div className="ai-topbar-left">
             {!sidebarOpen && (
-              <button className="ai-topbar-icon" onClick={() => setSidebarOpen(true)} title="展开侧栏">
+              <button className="ai-topbar-icon" onClick={() => setSidebarOpen(true)} title="展开侧栏" aria-label="展开侧栏">
                 <i className="fa-solid fa-bars" />
               </button>
             )}
@@ -800,7 +800,7 @@ export default function AIAssistant() {
             </span>
           </div>
           <div className="ai-topbar-right">
-            <button className="ai-topbar-icon" onClick={newConversation} title="新建对话">
+            <button className="ai-topbar-icon" onClick={newConversation} title="新建对话" aria-label="新建对话">
               <i className="fa-solid fa-pen-to-square" />
             </button>
           </div>
@@ -876,7 +876,7 @@ export default function AIAssistant() {
                   ? <img src={f.base64} alt="预览" className="ai-pending-thumb" />
                   : <div className="ai-pending-doc"><i className="fa-solid fa-file-lines" /><span>{f.originalName}</span></div>
                 }
-                <button onClick={() => setPendingFiles(prev => prev.filter((_, j) => j !== i))}>
+                <button onClick={() => setPendingFiles(prev => prev.filter((_, j) => j !== i))} aria-label="移除附件" title="移除附件">
                   <i className="fa-solid fa-xmark" />
                 </button>
               </div>
@@ -890,7 +890,7 @@ export default function AIAssistant() {
             <div className="ai-input-box">
               <input type="file" ref={fileInputRef} style={{ display: 'none' }}
                 accept="image/*,.pdf,.doc,.docx,.txt,.xlsx,.csv" multiple onChange={handleFileUpload} />
-              <button className="ai-input-btn" onClick={() => fileInputRef.current?.click()} title="上传文件或图片">
+              <button className="ai-input-btn" onClick={() => fileInputRef.current?.click()} title="上传文件或图片" aria-label="上传文件或图片">
                 <i className="fa-solid fa-paperclip" />
               </button>
               <textarea ref={textareaRef} className="ai-input-textarea"
@@ -902,8 +902,9 @@ export default function AIAssistant() {
                 className={`ai-send-btn ${loading || (!input.trim() && pendingFiles.length === 0) ? 'disabled' : ''}`}
                 onClick={sendMessage}
                 disabled={loading || (!input.trim() && pendingFiles.length === 0)}
-                title={loading ? '停止生成' : '发送'}>
-                {loading ? <i className="fa-solid fa-stop" /> : <i className="fa-solid fa-paper-plane" />}
+                title={loading ? '生成中...' : '发送'}
+                aria-label={loading ? '生成中' : '发送'}>
+                {loading ? <i className="fa-solid fa-spinner fa-spin" /> : <i className="fa-solid fa-paper-plane" />}
               </button>
             </div>
             <div className="ai-input-hint">

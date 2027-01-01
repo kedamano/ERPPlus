@@ -67,17 +67,15 @@ export default function OrganizationsPage() {
     setSaving(true)
     setModalError('')
     try {
+      const payload = {
+        code: form.code?.trim(), name: form.name.trim(), short_name: form.short_name?.trim(),
+        tax_no: form.tax_no?.trim(), address: form.address?.trim(), phone: form.phone?.trim(), base_currency: form.base_currency,
+      }
       if (form.id) {
-        await api.put(`/organizations/${form.id}`, {
-          name: form.name, short_name: form.short_name, tax_no: form.tax_no,
-          address: form.address, phone: form.phone, base_currency: form.base_currency,
-        })
+        await api.put(`/organizations/${form.id}`, payload)
         notifySuccess('组织已更新')
       } else {
-        await api.post('/organizations', {
-          code: form.code, name: form.name, short_name: form.short_name, tax_no: form.tax_no,
-          address: form.address, phone: form.phone, base_currency: form.base_currency,
-        })
+        await api.post('/organizations', payload)
         notifySuccess('组织已创建')
       }
       closeModal()
@@ -97,14 +95,16 @@ export default function OrganizationsPage() {
     setSaving(true)
     setModalError('')
     try {
+      const code = form.code.trim()
+      const payload = { name: form.name.trim(), symbol: form.symbol?.trim() }
       if (form.is_base) {
-        await api.put(`/currencies/${form.code}`, { name: form.name, symbol: form.symbol })
+        await api.put(`/currencies/${code}`, payload)
         notifySuccess('币种已更新')
-      } else if (currencies.some(c => c.code === form.code)) {
-        await api.put(`/currencies/${form.code}`, { name: form.name, symbol: form.symbol, rate_to_base: rate })
+      } else if (currencies.some(c => c.code === code)) {
+        await api.put(`/currencies/${code}`, { ...payload, rate_to_base: rate })
         notifySuccess('汇率已更新')
       } else {
-        await api.post('/currencies', { code: form.code, name: form.name, symbol: form.symbol, rate_to_base: rate })
+        await api.post('/currencies', { code, ...payload, rate_to_base: rate })
         notifySuccess('币种已创建')
       }
       closeModal()

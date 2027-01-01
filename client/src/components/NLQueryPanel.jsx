@@ -149,23 +149,31 @@ export default function NLQueryPanel() {
       {result?.matched && (
         <div className="nlq-result">
           <div className="nlq-result-head">
-            <span className="nlq-result-title"><i className="fa-solid fa-chart-simple" /> {result.title}</span>
-            <span className="nlq-result-count">{result.rows.length} 条结果</span>
+            <span className="nlq-result-title"><i className="fa-solid fa-chart-simple" /> {result.title || '查询结果'}</span>
+            <span className="nlq-result-count">{(result.rows || []).length} 条结果</span>
           </div>
-          <p className="nlq-summary">{result.summary}</p>
+          <p className="nlq-summary">{result.summary || '-'}</p>
           {renderChart()}
-          {result.rows.length > 0 && (
+          {(result.rows || []).length === 0 ? (
+            <div className="nlq-unmatched">
+              <i className="fa-solid fa-inbox" />
+              <div>
+                <strong>暂无匹配数据</strong>
+                <p>请调整问题或尝试其他查询。</p>
+              </div>
+            </div>
+          ) : (
             <div className="table-wrap nlq-table-wrap">
               <table>
                 <thead>
                   <tr>
-                    {result.columns.map(col => <th key={col.key}>{col.label}</th>)}
+                    {(result.columns || []).map(col => <th key={col.key}>{col.label}</th>)}
                   </tr>
                 </thead>
                 <tbody>
-                  {result.rows.map((row, idx) => (
+                  {(result.rows || []).map((row, idx) => (
                     <tr key={idx}>
-                      {result.columns.map(col => (
+                      {(result.columns || []).map(col => (
                         <td key={col.key} className={col.type === 'money' ? 'nlq-money' : ''}>
                           {formatCell(row[col.key], col.type)}
                         </td>

@@ -68,8 +68,9 @@ export default function ProjectsPage() {
     if (form.budget !== '' && form.budget != null && Number(form.budget) < 0) return notifyError(null, '预算金额不能为负数')
     if (form.start_date && form.end_date && form.end_date < form.start_date) return notifyError(null, '截止日期不能早于开始日期')
     try {
-      if (form.id) await api.put(`/projects/${form.id}`, form)
-      else await api.post('/projects', form)
+      const payload = { ...form, name: form.name.trim() }
+      if (form.id) await api.put(`/projects/${form.id}`, payload)
+      else await api.post('/projects', payload)
       notifySuccess('项目已保存')
       closeModal(); loadProjects(page, search); refreshStats()
     } catch (e) { notifyError(e, '保存失败') }
@@ -78,8 +79,9 @@ export default function ProjectsPage() {
   const saveTask = async () => {
     if (!form.title?.trim()) return notifyError(null, '请填写任务标题')
     try {
-      if (form.id) await api.put(`/projects/tasks/${form.id}`, form)
-      else await api.post(`/projects/${selectedProject.id}/tasks`, form)
+      const payload = { ...form, title: form.title.trim() }
+      if (form.id) await api.put(`/projects/tasks/${form.id}`, payload)
+      else await api.post(`/projects/${selectedProject.id}/tasks`, payload)
       notifySuccess('任务已保存')
       closeModal(); loadTasks(selectedProject.id); refreshStats()
     } catch (e) { notifyError(e, '保存失败') }

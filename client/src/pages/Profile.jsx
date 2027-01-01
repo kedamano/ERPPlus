@@ -33,12 +33,13 @@ export default function Profile() {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(userInfo.email.trim())) return notifyError(null, '请输入有效的邮箱地址')
     setSaving(true)
     try {
-      await api.put('/users/' + userInfo.id, {
-        full_name: userInfo.full_name,
-        email: userInfo.email,
-        phone: userInfo.phone,
-      })
-      login({ ...user, full_name: userInfo.full_name, email: userInfo.email, phone: userInfo.phone }, localStorage.getItem('erp_token'))
+      const payload = {
+        full_name: userInfo.full_name.trim(),
+        email: userInfo.email.trim(),
+        phone: userInfo.phone?.trim() || userInfo.phone,
+      }
+      await api.put('/users/' + userInfo.id, payload)
+      login({ ...user, ...payload }, localStorage.getItem('erp_token'))
       notifySuccess('个人资料更新成功')
     } catch (e) {
       notifyError(e, '更新失败')

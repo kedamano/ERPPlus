@@ -89,8 +89,9 @@ export default function UsersPage() {
     if (!form.email?.trim()) return notifyError('邮箱不能为空')
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) return notifyError('请输入有效的邮箱地址')
     try {
-      if (form.id) await api.put(`/users/${form.id}`, form)
-      else await api.post('/users', form)
+      const payload = { ...form, username: form.username.trim(), full_name: form.full_name.trim(), email: form.email.trim() }
+      if (form.id) await api.put(`/users/${form.id}`, payload)
+      else await api.post('/users', payload)
       notifySuccess('用户已保存')
       closeModal(); loadAll(page, search)
     } catch (e) { notifyError(e, '保存失败') }

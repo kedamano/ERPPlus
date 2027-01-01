@@ -100,6 +100,7 @@ export default function Pagination({ total, page, totalPages, onChange }) {
           disabled={page <= 1}
           onClick={() => onChange(1)}
           title="首页"
+          aria-label="首页"
         >
           <i className="fa-solid fa-angles-left" />
         </button>
@@ -108,6 +109,7 @@ export default function Pagination({ total, page, totalPages, onChange }) {
           disabled={page <= 1}
           onClick={() => onChange(page - 1)}
           title="上一页"
+          aria-label="上一页"
         >
           <i className="fa-solid fa-angle-left" />
         </button>
@@ -119,6 +121,7 @@ export default function Pagination({ total, page, totalPages, onChange }) {
             key={p}
             className={`pagination-btn ${p === page ? 'active' : ''}`}
             onClick={() => onChange(p)}
+            aria-current={p === page ? 'page' : undefined}
           >
             {p}
           </button>
@@ -131,6 +134,7 @@ export default function Pagination({ total, page, totalPages, onChange }) {
           disabled={page >= totalPages}
           onClick={() => onChange(page + 1)}
           title="下一页"
+          aria-label="下一页"
         >
           <i className="fa-solid fa-angle-right" />
         </button>
@@ -139,6 +143,7 @@ export default function Pagination({ total, page, totalPages, onChange }) {
           disabled={page >= totalPages}
           onClick={() => onChange(totalPages)}
           title="末页"
+          aria-label="末页"
         >
           <i className="fa-solid fa-angles-right" />
         </button>

@@ -97,8 +97,9 @@ export default function CRMPage() {
     if (form.annual_value !== '' && form.annual_value != null && Number(form.annual_value) < 0) { setModalError('年度价值不能为负数'); return }
     setModalError('')
     try {
-      if (form.id) await api.put(`/crm/customers/${form.id}`, form)
-      else await api.post('/crm/customers', form)
+      const payload = { ...form, name: form.name.trim(), contact_email: form.contact_email?.trim() || form.contact_email }
+      if (form.id) await api.put(`/crm/customers/${form.id}`, payload)
+      else await api.post('/crm/customers', payload)
       notifySuccess(form.id ? '客户已更新' : '客户已创建')
       closeModal()
       loadTab('customers', page, query)
@@ -113,8 +114,9 @@ export default function CRMPage() {
     if (form.amount !== '' && form.amount != null && Number(form.amount) < 0) { setModalError('预计金额不能为负数'); return }
     setModalError('')
     try {
-      if (form.id) await api.put(`/crm/leads/${form.id}`, form)
-      else await api.post('/crm/leads', form)
+      const payload = { ...form, title: form.title.trim() }
+      if (form.id) await api.put(`/crm/leads/${form.id}`, payload)
+      else await api.post('/crm/leads', payload)
       notifySuccess('线索已保存')
       closeModal()
       loadTab('leads', page, query, stage)
@@ -126,8 +128,9 @@ export default function CRMPage() {
     setModalError('')
     setSaving(true)
     try {
-      if (form.id) await api.put(`/crm/service/${form.id}`, form)
-      else await api.post('/crm/service', form)
+      const payload = { ...form, title: form.title.trim() }
+      if (form.id) await api.put(`/crm/service/${form.id}`, payload)
+      else await api.post('/crm/service', payload)
       notifySuccess(form.id ? '工单已更新' : '工单已创建')
       closeModal()
       loadTab('service', page)

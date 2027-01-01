@@ -183,7 +183,7 @@ export default function CopilotDrawer({ open, onClose, initialPrompt, contextLab
           </div>
           <div className="copilot-header-actions">
             {messages.length > 0 && (
-              <button className="copilot-icon-btn" title="清空对话" onClick={() => { setMessages([]); setError('') }}>
+              <button className="copilot-icon-btn" title="清空对话" aria-label="清空对话" onClick={() => { setMessages([]); setError('') }}>
                 <i className="fa-solid fa-broom" />
               </button>
             )}

@@ -369,7 +369,7 @@ export default function Layout({ children }) {
             </div>
             {!sidebarCollapsed && (
               <div className="user-details">
-                <div className="name">{user?.full_name || user?.username}</div>
+                <div className="name">{user?.full_name || user?.username || '用户'}</div>
                 <div className="role">{user?.role_name || '管理员'}</div>
               </div>
             )}
@@ -471,6 +471,7 @@ export default function Layout({ children }) {
             className="header-ai-btn"
             onClick={() => openCopilot('')}
             title="打开 AI 副驾驶"
+            aria-label="打开 AI 副驾驶"
           >
             <i className="fa-solid fa-wand-magic-sparkles" />
             <span className="header-ai-text">AI 副驾驶</span>
@@ -478,7 +479,7 @@ export default function Layout({ children }) {
           {/* 语言切换 */}
           <select
             className="header-lang-select"
-            aria-label="Language"
+            aria-label="切换语言"
             value={i18n.language}
             onChange={e => changeLanguage(e.target.value)}
           >
@@ -509,13 +510,13 @@ export default function Layout({ children }) {
                 {user?.full_name?.[0] || user?.username?.[0] || 'U'}
               </div>
               <span className="user-menu-name">
-                {user?.full_name || user?.username}
+                {user?.full_name || user?.username || '用户'}
               </span>
               <i className="fa-solid fa-chevron-down user-menu-caret" aria-hidden="true" />
             </button>
             <div id="user-dropdown-menu" className={`user-dropdown-menu ${userMenuOpen ? 'show' : ''}`}>
               <div className="dropdown-header">
-                <div className="dropdown-header-name">{user?.full_name || user?.username}</div>
+                <div className="dropdown-header-name">{user?.full_name || user?.username || '用户'}</div>
                 <div className="dropdown-header-role">{user?.role_name || '管理员'}</div>
               </div>
               <div className="dropdown-divider" />

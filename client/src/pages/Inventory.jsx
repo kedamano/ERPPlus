@@ -105,8 +105,9 @@ export default function InventoryPage() {
       return notifyError(null, '最低库存不能高于最高库存')
     }
     try {
-      if (form.id) await api.put(`/inventory/products/${form.id}`, form)
-      else await api.post('/inventory/products', form)
+      const payload = { ...form, code: form.code.trim(), name: form.name.trim() }
+      if (form.id) await api.put(`/inventory/products/${form.id}`, payload)
+      else await api.post('/inventory/products', payload)
       notifySuccess(form.id ? '产品已更新' : '产品已创建')
       closeModal()
       loadTab('products', page); refreshStats()
@@ -117,8 +118,9 @@ export default function InventoryPage() {
     if (!form.name?.trim()) return notifyError(null, '请填写供应商名称')
     if (form.contact_email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.contact_email.trim())) return notifyError(null, '请输入有效的邮箱地址')
     try {
-      if (form.id) await api.put(`/inventory/suppliers/${form.id}`, form)
-      else await api.post('/inventory/suppliers', form)
+      const payload = { ...form, name: form.name.trim(), contact_email: form.contact_email?.trim() || form.contact_email }
+      if (form.id) await api.put(`/inventory/suppliers/${form.id}`, payload)
+      else await api.post('/inventory/suppliers', payload)
       notifySuccess(form.id ? '供应商已更新' : '供应商已创建')
       closeModal()
       loadTab('suppliers', page)

@@ -73,8 +73,9 @@ export default function HRPage() {
     if (form.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) return notifyError('请输入有效的邮箱地址')
     if (form.salary !== '' && form.salary != null && Number(form.salary) < 0) return notifyError('薪资不能为负数')
     try {
-      if (form.id) await api.put(`/hr/employees/${form.id}`, form)
-      else await api.post('/hr/employees', form)
+      const payload = { ...form, full_name: form.full_name.trim(), email: form.email?.trim() || form.email }
+      if (form.id) await api.put(`/hr/employees/${form.id}`, payload)
+      else await api.post('/hr/employees', payload)
       notifySuccess('员工档案已保存')
       closeModal(); loadTab('employees', page); refreshStats()
     } catch (e) { notifyError(e, '保存失败') }
@@ -87,8 +88,9 @@ export default function HRPage() {
     if (form.salary_max !== '' && form.salary_max != null && Number(form.salary_max) < 0) return notifyError('最高薪资不能为负数')
     if (form.salary_min && form.salary_max && Number(form.salary_min) > Number(form.salary_max)) return notifyError('最低薪资不能高于最高薪资')
     try {
-      if (form.id) await api.put(`/hr/jobs/${form.id}`, form)
-      else await api.post('/hr/jobs', form)
+      const payload = { ...form, title: form.title.trim() }
+      if (form.id) await api.put(`/hr/jobs/${form.id}`, payload)
+      else await api.post('/hr/jobs', payload)
       notifySuccess('岗位已保存')
       closeModal(); loadTab('jobs', page); refreshStats()
     } catch (e) { notifyError(e, '保存失败') }
@@ -109,7 +111,7 @@ export default function HRPage() {
     if (form.max_participants !== '' && form.max_participants != null && !(Number(form.max_participants) > 0)) return notifyError('培训人数必须大于 0')
     if (form.cost !== '' && form.cost != null && Number(form.cost) < 0) return notifyError('培训费用不能为负数')
     try {
-      await api.post('/hr/trainings', form)
+      await api.post('/hr/trainings', { ...form, title: form.title.trim() })
       notifySuccess('培训计划已创建')
       closeModal(); loadTab('trainings', page); refreshStats()
     } catch (e) { notifyError(e, '保存失败') }

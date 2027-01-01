@@ -31,13 +31,14 @@ export default function Announcements() {
 
   const handleSubmit = async (e) => {
     e.preventDefault()
-    if (!form.title.trim()) return notifyError(null, '标题不能为空')
-    if (!form.content.trim()) return notifyError(null, '公告内容不能为空')
+    if (!(form.title || '').trim()) return notifyError(null, '标题不能为空')
+    if (!(form.content || '').trim()) return notifyError(null, '公告内容不能为空')
     try {
+      const payload = { ...form, title: (form.title || '').trim(), content: (form.content || '').trim() }
       if (editing) {
-        await api.put('/system/announcements/' + editing.id, form)
+        await api.put('/system/announcements/' + editing.id, payload)
       } else {
-        await api.post('/system/announcements', form)
+        await api.post('/system/announcements', payload)
       }
       notifySuccess(editing ? '公告已更新' : '公告已发布')
       setShowForm(false)
