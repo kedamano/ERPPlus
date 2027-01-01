@@ -82,6 +82,10 @@ export default function UsersPage() {
   const closeModal = () => { setModal(null); setForm({}) }
 
   const saveUser = async () => {
+    if (!form.username?.trim()) return notifyError('用户名不能为空')
+    if (!form.full_name?.trim()) return notifyError('姓名不能为空')
+    if (!form.email?.trim()) return notifyError('邮箱不能为空')
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) return notifyError('请输入有效的邮箱地址')
     try {
       if (form.id) await api.put(`/users/${form.id}`, form)
       else await api.post('/users', form)

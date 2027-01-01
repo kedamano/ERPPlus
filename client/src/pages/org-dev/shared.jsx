@@ -26,7 +26,6 @@ export const ROLE_LABELS = {
   member: '成员',
   sponsor: '发起人',
   reviewer: '审批人',
-  owner: '负责人',
 }
 
 export const HISTORY_ACTION_LABELS = {

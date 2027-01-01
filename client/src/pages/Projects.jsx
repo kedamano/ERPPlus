@@ -60,6 +60,10 @@ export default function ProjectsPage() {
   const closeModal = () => { setModal(null); setForm({}) }
 
   const saveProject = async () => {
+    if (!form.name?.trim()) return notifyError(null, '请填写项目名称')
+    const progress = Number(form.progress || 0)
+    if (!Number.isFinite(progress) || progress < 0 || progress > 100) return notifyError(null, '项目进度需在 0-100 之间')
+    if (form.start_date && form.end_date && form.end_date < form.start_date) return notifyError(null, '截止日期不能早于开始日期')
     try {
       if (form.id) await api.put(`/projects/${form.id}`, form)
       else await api.post('/projects', form)
@@ -69,6 +73,7 @@ export default function ProjectsPage() {
   }
 
   const saveTask = async () => {
+    if (!form.title?.trim()) return notifyError(null, '请填写任务标题')
     try {
       if (form.id) await api.put(`/projects/tasks/${form.id}`, form)
       else await api.post(`/projects/${selectedProject.id}/tasks`, form)

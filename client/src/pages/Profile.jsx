@@ -1,7 +1,7 @@
 import { useState, useContext, useEffect } from 'react'
 import { AuthContext } from '../App'
 import api from '../utils/api'
-import { notifyError, notifySuccess } from '../utils/feedback'
+import { errorMessage, notifyError, notifySuccess } from '../utils/feedback'
 import './SharedPages.css'
 import { TextInput } from '../components/ui/FormControls'
 
@@ -22,6 +22,9 @@ export default function Profile() {
   }, [])
 
   const handleSaveProfile = async () => {
+    if (!userInfo.full_name?.trim()) return notifyError(null, '姓名不能为空')
+    if (!userInfo.email?.trim()) return notifyError(null, '邮箱不能为空')
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(userInfo.email.trim())) return notifyError(null, '请输入有效的邮箱地址')
     setSaving(true)
     try {
       await api.put('/users/' + userInfo.id, {
@@ -55,7 +58,7 @@ export default function Profile() {
       setPwdMsg({ type: 'success', text: '密码修改成功' })
       setPwdForm({ oldPassword: '', newPassword: '', confirmPassword: '' })
     } catch (e) {
-      setPwdMsg({ type: 'error', text: e.error || '密码修改失败' })
+      setPwdMsg({ type: 'error', text: errorMessage(e, '密码修改失败') })
     }
   }
 
@@ -167,7 +170,7 @@ export default function Profile() {
                 </div>
                 <div className="form-group">
                   <label className="form-label" htmlFor="pwd-new">新密码</label>
-                  <TextInput id="pwd-new"  type="password" required placeholder="至少6位"
+                  <TextInput id="pwd-new"  type="password" required placeholder="至少8位，含字母和数字"
                     value={pwdForm.newPassword}
                     onChange={e => setPwdForm(f => ({ ...f, newPassword: e.target.value }))} />
                 </div>

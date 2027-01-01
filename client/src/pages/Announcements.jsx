@@ -32,6 +32,7 @@ export default function Announcements() {
   const handleSubmit = async (e) => {
     e.preventDefault()
     if (!form.title.trim()) return notifyError(null, '标题不能为空')
+    if (!form.content.trim()) return notifyError(null, '公告内容不能为空')
     try {
       if (editing) {
         await api.put('/system/announcements/' + editing.id, form)

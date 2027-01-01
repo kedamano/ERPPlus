@@ -110,8 +110,8 @@ export default function SystemConfigs() {
                 <label className="form-label">配置值</label>
                 {form.config_type === 'boolean' ? (
                   <SelectInput  value={form.config_value} onChange={e => setForm(f => ({ ...f, config_value: e.target.value }))}>
-                    <option value="true">True</option>
-                    <option value="false">False</option>
+                    <option value="true">是</option>
+                    <option value="false">否</option>
                   </SelectInput>
                 ) : (
                   <TextArea  rows={form.config_type === 'json' ? 4 : 2} value={form.config_value} onChange={e => setForm(f => ({ ...f, config_value: e.target.value }))} placeholder={form.config_type === 'json' ? '{' + '"key": "value"}' : '输入配置值'} />
@@ -155,7 +155,7 @@ export default function SystemConfigs() {
                 ) : filtered.map(c => (
                   <tr key={c.id || c.config_key}>
                     <td><code className="code-chip">{c.config_key}</code></td>
-                    <td style={{ maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontFamily: 'monospace', fontSize: 13 }}>{c.config_value || '-'}</td>
+                    <td style={{ maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontFamily: 'monospace', fontSize: 13 }} title={c.config_value || ''}>{c.config_type === 'boolean' ? (String(c.config_value) === 'true' ? '是' : '否') : (c.config_value || '-')}</td>
                     <td><span className="badge badge-secondary">{typeLabels[c.config_type] || c.config_type}</span></td>
                     <td>{c.is_public ? <span className="badge badge-success">公开</span> : <span className="badge badge-secondary">私有</span>}</td>
                     <td className="cell-muted">{c.description || '-'}</td>

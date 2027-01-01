@@ -379,7 +379,7 @@ export default function FinancePage() {
                         <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
                         <XAxis dataKey="month" tick={{ fontSize: 12, fill: 'var(--text-muted)' }} />
                         <YAxis tick={{ fontSize: 11, fill: 'var(--text-muted)' }} tickFormatter={v => `${(v / 10000).toFixed(0)}万`} />
-                        <Tooltip formatter={v => [`¥${Number(v).toLocaleString()}`, '']} />
+                        <Tooltip formatter={(v, name) => [`¥${Number(v).toLocaleString()}`, name]} />
                         <Legend />
                         <Bar dataKey="income" name="收入" fill="#4f46e5" radius={[4, 4, 0, 0]} />
                         <Bar dataKey="expense" name="支出" fill="#ef4444" radius={[4, 4, 0, 0]} />

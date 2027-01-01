@@ -199,7 +199,7 @@ export default function Dashboard() {
                     <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
                     <XAxis dataKey="month" tick={{ fontSize: 12, fill: 'var(--text-muted)' }} />
                     <YAxis tick={{ fontSize: 11, fill: 'var(--text-muted)' }} tickFormatter={v => `${(v / 10000).toFixed(0)}万`} />
-                    <Tooltip formatter={v => [`¥${Number(v).toLocaleString()}`, '']} />
+                    <Tooltip formatter={(v, name) => [`¥${Number(v).toLocaleString()}`, name]} />
                     <Legend />
                     <Line type="monotone" dataKey="income" name="收入" stroke="#4f46e5" strokeWidth={2} dot={{ r: 4 }} />
                     <Line type="monotone" dataKey="expense" name="支出" stroke="#ef4444" strokeWidth={2} dot={{ r: 4 }} />

@@ -67,6 +67,7 @@ export default function HRPage() {
   const handlePageChange = (p) => setPage(p)
 
   const saveEmployee = async () => {
+    if (!form.full_name?.trim()) return notifyError('请填写员工姓名')
     try {
       if (form.id) await api.put(`/hr/employees/${form.id}`, form)
       else await api.post('/hr/employees', form)
@@ -76,6 +77,8 @@ export default function HRPage() {
   }
 
   const saveJob = async () => {
+    if (!form.title?.trim()) return notifyError('请填写职位名称')
+    if (form.salary_min && form.salary_max && Number(form.salary_min) > Number(form.salary_max)) return notifyError('最低薪资不能高于最高薪资')
     try {
       if (form.id) await api.put(`/hr/jobs/${form.id}`, form)
       else await api.post('/hr/jobs', form)
@@ -94,6 +97,8 @@ export default function HRPage() {
   }
 
   const saveTraining = async () => {
+    if (!form.title?.trim()) return notifyError('请填写培训名称')
+    if (form.start_date && form.end_date && form.end_date < form.start_date) return notifyError('结束日期不能早于开始日期')
     try {
       await api.post('/hr/trainings', form)
       notifySuccess('培训计划已创建')

@@ -126,6 +126,7 @@ export default function SalesPage() {
     if (valid.length === 0) { setModalError('请至少添加一条产品明细'); return }
     if (valid.length !== items.length) { setModalError('存在未选择产品的明细行，请先补齐或删除'); return }
     if (valid.some(i => !(Number(i.quantity) > 0))) { setModalError('明细数量必须大于 0'); return }
+    if (form.order_date && form.expected_date && form.expected_date < form.order_date) { setModalError('预计交付日期不能早于下单日期'); return }
 
     setModalError('')
     try {

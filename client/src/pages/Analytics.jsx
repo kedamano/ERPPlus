@@ -198,7 +198,7 @@ function DimensionTab() {
                   <XAxis dataKey="name" tick={{ fontSize: 11, fill: 'var(--text-muted)' }} />
                   <YAxis yAxisId="left" tick={{ fontSize: 11, fill: 'var(--text-muted)' }} />
                   <YAxis yAxisId="right" orientation="right" tick={{ fontSize: 11, fill: 'var(--text-muted)' }} tickFormatter={v => `${(v/1000).toFixed(0)}k`} />
-                  <Tooltip formatter={(v, n) => n === '薪资总额' ? moneyFmt(v) : [v, n]} />
+                  <Tooltip formatter={(v, n) => n === '平均薪资' ? [moneyFmt(v), n] : [v, n]} />
                   <Legend />
                   <Bar yAxisId="left" dataKey="count" name="人数" fill="#0ea5e9" radius={[4, 4, 0, 0]} barSize={30} />
                   <Line yAxisId="right" type="monotone" dataKey="avgSalary" name="平均薪资" stroke="#f59e0b" strokeWidth={2} dot={{ r: 4 }} />
@@ -395,7 +395,7 @@ function TrendTab() {
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
                   <XAxis dataKey="month" tick={{ fontSize: 11, fill: 'var(--text-muted)' }} />
                   <YAxis tick={{ fontSize: 11, fill: 'var(--text-muted)' }} tickFormatter={v => `${(v/10000).toFixed(0)}万`} />
-                  <Tooltip formatter={(v, n) => [moneyFmt(v), n]} />
+                  <Tooltip formatter={(v, n) => [moneyFmt(v), { arTotal: '应收总额', arPaid: '应收已收', apTotal: '应付总额', apPaid: '应付已付' }[n] || n]} />
                   <Legend formatter={v => ({ arTotal: '应收总额', arPaid: '应收已收', apTotal: '应付总额', apPaid: '应付已付' }[v] || v)} />
                   <Bar dataKey="arTotal" name="arTotal" fill="#f59e0b" radius={[4, 4, 0, 0]} />
                   <Bar dataKey="arPaid" name="arPaid" fill="#10b981" radius={[4, 4, 0, 0]} />
@@ -435,7 +435,7 @@ function TrendTab() {
                   <XAxis dataKey="month" tick={{ fontSize: 11, fill: 'var(--text-muted)' }} />
                   <YAxis yAxisId="left" tick={{ fontSize: 11, fill: 'var(--text-muted)' }} />
                   <YAxis yAxisId="right" orientation="right" tick={{ fontSize: 11, fill: 'var(--text-muted)' }} tickFormatter={v => `${(v/10000).toFixed(0)}万`} />
-                  <Tooltip formatter={(v, n) => n === 'amount' ? moneyFmt(v) : [v, n]} />
+                  <Tooltip formatter={(v, n) => n === 'amount' ? [moneyFmt(v), '金额'] : [v, '数量']} />
                   <Legend formatter={v => v === 'amount' ? '金额' : '数量'} />
                   <Bar yAxisId="left" dataKey="count" name="count" fill="#8b5cf6" radius={[4, 4, 0, 0]} />
                   <Line yAxisId="right" type="monotone" dataKey="amount" name="amount" stroke="#f59e0b" strokeWidth={2} dot={{ r: 4 }} />
@@ -456,7 +456,7 @@ function TrendTab() {
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
                   <XAxis dataKey="month" tick={{ fontSize: 11, fill: 'var(--text-muted)' }} />
                   <YAxis tick={{ fontSize: 11, fill: 'var(--text-muted)' }} />
-                  <Tooltip />
+                  <Tooltip formatter={(v, n) => [v, n === 'inbound' ? '入库' : '出库']} />
                   <Legend formatter={v => v === 'inbound' ? '入库' : '出库'} />
                   <Area type="monotone" dataKey="inbound" name="inbound" stroke="#10b981" fill="#10b98130" strokeWidth={2} />
                   <Area type="monotone" dataKey="outbound" name="outbound" stroke="#ef4444" fill="#ef444420" strokeWidth={2} />
@@ -802,7 +802,7 @@ function ForecastTab() {
                       <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
                       <XAxis dataKey="department" tick={{ fontSize: 11, fill: 'var(--text-muted)' }} />
                       <YAxis tick={{ fontSize: 11, fill: 'var(--text-muted)' }} tickFormatter={v => `${(v/1000).toFixed(0)}k`} />
-                      <Tooltip formatter={(v, n) => n === 'avgSalary' || n === 'totalSalary' ? moneyFmt(v) : [v, n]} />
+                      <Tooltip formatter={(v, n) => n === 'avgSalary' || n === 'totalSalary' ? [moneyFmt(v), n === 'avgSalary' ? '平均薪资' : '薪资总额'] : [v, '人数']} />
                       <Legend formatter={v => v === 'count' ? '人数' : v === 'avgSalary' ? '平均薪资' : '薪资总额'} />
                       <Bar dataKey="count" name="count" fill="#0ea5e9" radius={[4, 4, 0, 0]} barSize={30} />
                       <Line type="monotone" dataKey="avgSalary" name="avgSalary" stroke="#f59e0b" strokeWidth={2} />

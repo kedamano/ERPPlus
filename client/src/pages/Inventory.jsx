@@ -93,6 +93,8 @@ export default function InventoryPage() {
   const closeModal = () => { setModal(null); setForm({}) }
 
   const saveProduct = async () => {
+    if (!form.code?.trim()) return notifyError(null, '请填写产品编码')
+    if (!form.name?.trim()) return notifyError(null, '请填写产品名称')
     try {
       if (form.id) await api.put(`/inventory/products/${form.id}`, form)
       else await api.post('/inventory/products', form)
@@ -103,6 +105,7 @@ export default function InventoryPage() {
   }
 
   const saveSupplier = async () => {
+    if (!form.name?.trim()) return notifyError(null, '请填写供应商名称')
     try {
       if (form.id) await api.put(`/inventory/suppliers/${form.id}`, form)
       else await api.post('/inventory/suppliers', form)
@@ -122,8 +125,10 @@ export default function InventoryPage() {
   }
 
   const saveOrder = async () => {
+    if (!form.supplier_id) { notifyError(null, '请选择供应商'); return }
     const valid = orderItems.filter(i => i.product_id)
     if (valid.length === 0) { notifyError(null, '请至少添加一条采购明细'); return }
+    if (valid.some(i => !(Number(i.quantity) > 0))) { notifyError(null, '采购数量必须大于 0'); return }
     try {
       await api.post('/inventory/purchase-orders', { ...form, currency: form.currency || 'CNY', items: valid })
       notifySuccess('采购订单已创建')
