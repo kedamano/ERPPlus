@@ -84,7 +84,7 @@ export default function CollaborationModule() {
               <div className="od-service-head">
                 <span className="od-service-method">{svc.method}</span>
                 <h4>{svc.name}</h4>
-                <Badge tone={svc.status === 'connected' ? 'success' : 'neutral'}>{svc.status === 'connected' ? '已连接' : svc.status}</Badge>
+                <Badge tone={svc.status === 'connected' ? 'success' : svc.status === 'error' ? 'danger' : 'neutral'}>{svc.status === 'connected' ? '已连接' : svc.status === 'error' ? '连接异常' : '未连接'}</Badge>
                 <button type="button" className="btn btn-secondary btn-sm" disabled={calling === svc.key} onClick={() => callService(svc)}>
                   {calling === svc.key ? '调用中...' : '调用'}
                 </button>

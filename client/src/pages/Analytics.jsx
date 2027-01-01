@@ -21,6 +21,12 @@ const fmt = n => {
 
 const moneyFmt = n => `¥${fmt(n)}`
 
+const PROJECT_STATUS_LABEL = { planning: '规划中', in_progress: '进行中', completed: '已完成', on_hold: '暂停', cancelled: '已取消' }
+const TASK_PRIORITY_LABEL = { high: '高', medium: '中', low: '低', urgent: '紧急' }
+const ORDER_STATUS_LABEL = { draft: '草稿', pending: '待审批', approved: '已审批', received: '已收货', cancelled: '已取消' }
+const INVOICE_STATUS_LABEL = { paid: '已付清', partial: '部分付', unpaid: '未付款', overdue: '已逾期' }
+const SALES_STAGE_LABEL = { lead: '线索', qualified: '意向客户', proposal: '方案制定', negotiation: '商务谈判', won: '赢单', lost: '失单' }
+
 const TABS = [
   { key: 'overview', label: '数据概览', icon: 'fa-solid fa-gauge-high' },
   { key: 'dimension', label: '多维分析', icon: 'fa-solid fa-cube' },
@@ -216,7 +222,7 @@ function DimensionTab() {
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
                   <XAxis dataKey="name" tick={{ fontSize: 11, fill: 'var(--text-muted)' }} />
                   <YAxis tick={{ fontSize: 11, fill: 'var(--text-muted)' }} tickFormatter={v => `${(v/10000).toFixed(0)}万`} />
-                  <Tooltip formatter={(v, n) => n === '成本总值' ? moneyFmt(v) : [v, n]} />
+                  <Tooltip formatter={(v, n) => n === '成本总值' ? [moneyFmt(v), n] : [v, n]} />
                   <Legend />
                   <Bar dataKey="totalStock" name="总库存量" fill="#10b981" radius={[4, 4, 0, 0]} />
                   <Bar dataKey="totalCost" name="成本总值" fill="#4f46e5" radius={[4, 4, 0, 0]} />
@@ -234,7 +240,7 @@ function DimensionTab() {
             {data.byProjectStatus?.length ? (
               <ResponsiveContainer>
                 <PieChart>
-                  <Pie data={data.byProjectStatus} dataKey="count" nameKey="name" cx="50%" cy="50%" outerRadius={90} innerRadius={40} paddingAngle={2}>
+                  <Pie data={data.byProjectStatus.map(p => ({ ...p, name: PROJECT_STATUS_LABEL[p.name] || p.name }))} dataKey="count" nameKey="name" cx="50%" cy="50%" outerRadius={90} innerRadius={40} paddingAngle={2}>
                     {data.byProjectStatus.map((_, i) => <Cell key={i} fill={COLORS20[i % COLORS20.length]} />)}
                   </Pie>
                   <Tooltip />
@@ -249,7 +255,7 @@ function DimensionTab() {
           <div className="chart-container" style={{ height: 260 }}>
             {data.byTaskPriority?.length ? (
               <ResponsiveContainer>
-                <BarChart data={data.byTaskPriority}>
+                <BarChart data={data.byTaskPriority.map(p => ({ ...p, name: TASK_PRIORITY_LABEL[p.name] || p.name }))}>
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
                   <XAxis dataKey="name" tick={{ fontSize: 11, fill: 'var(--text-muted)' }} />
                   <YAxis tick={{ fontSize: 11, fill: 'var(--text-muted)' }} />
@@ -268,7 +274,7 @@ function DimensionTab() {
             {data.byOrderStatus?.length ? (
               <ResponsiveContainer>
                 <PieChart>
-                  <Pie data={data.byOrderStatus} dataKey="count" nameKey="name" cx="50%" cy="50%" outerRadius={90} innerRadius={40} paddingAngle={2}>
+                  <Pie data={data.byOrderStatus.map(o => ({ ...o, name: ORDER_STATUS_LABEL[o.name] || o.name }))} dataKey="count" nameKey="name" cx="50%" cy="50%" outerRadius={90} innerRadius={40} paddingAngle={2}>
                     {data.byOrderStatus.map((_, i) => <Cell key={i} fill={COLORS20[i % COLORS20.length]} />)}
                   </Pie>
                   <Tooltip />
@@ -287,7 +293,7 @@ function DimensionTab() {
             {data.byInvoiceStatus?.length ? (
               <ResponsiveContainer>
                 <PieChart>
-                  <Pie data={data.byInvoiceStatus} dataKey="count" nameKey="name" cx="50%" cy="50%" outerRadius={90} innerRadius={40} paddingAngle={2}>
+                  <Pie data={data.byInvoiceStatus.map(i => ({ ...i, name: INVOICE_STATUS_LABEL[i.name] || i.name }))} dataKey="count" nameKey="name" cx="50%" cy="50%" outerRadius={90} innerRadius={40} paddingAngle={2}>
                     {data.byInvoiceStatus.map((_, i) => <Cell key={i} fill={COLORS20[i % COLORS20.length]} />)}
                   </Pie>
                   <Tooltip formatter={(v, n) => [v, n]} />
@@ -322,7 +328,7 @@ function DimensionTab() {
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
                   <XAxis dataKey="month" tick={{ fontSize: 11, fill: 'var(--text-muted)' }} />
                   <YAxis tick={{ fontSize: 11, fill: 'var(--text-muted)' }} tickFormatter={v => `${(v/10000).toFixed(0)}万`} />
-                  <Tooltip formatter={(v, n) => n === 'wonAmount' ? moneyFmt(v) : [v, n]} />
+                  <Tooltip formatter={(v, n) => n === '赢单金额' ? [moneyFmt(v), n] : [v, n]} />
                   <Legend />
                   <Area type="monotone" dataKey="wonAmount" name="赢单金额" stroke="#10b981" fill="#10b98130" strokeWidth={2} />
                   <Area type="monotone" dataKey="totalCount" name="线索总数" stroke="#4f46e5" fill="#4f46e520" strokeWidth={2} />
@@ -377,10 +383,10 @@ function TrendTab() {
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
                   <XAxis dataKey="month" tick={{ fontSize: 11, fill: 'var(--text-muted)' }} />
                   <YAxis tick={{ fontSize: 11, fill: 'var(--text-muted)' }} tickFormatter={v => `${(v/10000).toFixed(0)}万`} />
-                  <Tooltip formatter={(v, n) => [moneyFmt(v), n === 'income' ? '收入' : '支出']} />
-                  <Legend formatter={v => v === 'income' ? '收入' : '支出'} />
-                  <Area type="monotone" dataKey="income" name="income" stroke="#10b981" fill="#10b98130" strokeWidth={2} />
-                  <Area type="monotone" dataKey="expense" name="expense" stroke="#ef4444" fill="#ef444420" strokeWidth={2} />
+                  <Tooltip formatter={(v, n) => [moneyFmt(v), n]} />
+                  <Legend />
+                  <Area type="monotone" dataKey="income" name="收入" stroke="#10b981" fill="#10b98130" strokeWidth={2} />
+                  <Area type="monotone" dataKey="expense" name="支出" stroke="#ef4444" fill="#ef444420" strokeWidth={2} />
                 </AreaChart>
               </ResponsiveContainer>
             ) : <EmptyChart />}
@@ -395,12 +401,12 @@ function TrendTab() {
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
                   <XAxis dataKey="month" tick={{ fontSize: 11, fill: 'var(--text-muted)' }} />
                   <YAxis tick={{ fontSize: 11, fill: 'var(--text-muted)' }} tickFormatter={v => `${(v/10000).toFixed(0)}万`} />
-                  <Tooltip formatter={(v, n) => [moneyFmt(v), { arTotal: '应收总额', arPaid: '应收已收', apTotal: '应付总额', apPaid: '应付已付' }[n] || n]} />
-                  <Legend formatter={v => ({ arTotal: '应收总额', arPaid: '应收已收', apTotal: '应付总额', apPaid: '应付已付' }[v] || v)} />
-                  <Bar dataKey="arTotal" name="arTotal" fill="#f59e0b" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="arPaid" name="arPaid" fill="#10b981" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="apTotal" name="apTotal" fill="#ef4444" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="apPaid" name="apPaid" fill="#0ea5e9" radius={[4, 4, 0, 0]} />
+                  <Tooltip formatter={(v, n) => [moneyFmt(v), n]} />
+                  <Legend />
+                  <Bar dataKey="arTotal" name="应收总额" fill="#f59e0b" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="arPaid" name="应收已收" fill="#10b981" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="apTotal" name="应付总额" fill="#ef4444" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="apPaid" name="应付已付" fill="#0ea5e9" radius={[4, 4, 0, 0]} />
                 </ComposedChart>
               </ResponsiveContainer>
             ) : <EmptyChart />}
@@ -435,10 +441,10 @@ function TrendTab() {
                   <XAxis dataKey="month" tick={{ fontSize: 11, fill: 'var(--text-muted)' }} />
                   <YAxis yAxisId="left" tick={{ fontSize: 11, fill: 'var(--text-muted)' }} />
                   <YAxis yAxisId="right" orientation="right" tick={{ fontSize: 11, fill: 'var(--text-muted)' }} tickFormatter={v => `${(v/10000).toFixed(0)}万`} />
-                  <Tooltip formatter={(v, n) => n === 'amount' ? [moneyFmt(v), '金额'] : [v, '数量']} />
-                  <Legend formatter={v => v === 'amount' ? '金额' : '数量'} />
-                  <Bar yAxisId="left" dataKey="count" name="count" fill="#8b5cf6" radius={[4, 4, 0, 0]} />
-                  <Line yAxisId="right" type="monotone" dataKey="amount" name="amount" stroke="#f59e0b" strokeWidth={2} dot={{ r: 4 }} />
+                  <Tooltip formatter={(v, n) => [n === '线索金额' ? moneyFmt(v) : v, n]} />
+                  <Legend />
+                  <Bar yAxisId="left" dataKey="count" name="线索数量" fill="#8b5cf6" radius={[4, 4, 0, 0]} />
+                  <Line yAxisId="right" type="monotone" dataKey="amount" name="线索金额" stroke="#f59e0b" strokeWidth={2} dot={{ r: 4 }} />
                 </ComposedChart>
               </ResponsiveContainer>
             ) : <EmptyChart />}
@@ -456,10 +462,10 @@ function TrendTab() {
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
                   <XAxis dataKey="month" tick={{ fontSize: 11, fill: 'var(--text-muted)' }} />
                   <YAxis tick={{ fontSize: 11, fill: 'var(--text-muted)' }} />
-                  <Tooltip formatter={(v, n) => [v, n === 'inbound' ? '入库' : '出库']} />
-                  <Legend formatter={v => v === 'inbound' ? '入库' : '出库'} />
-                  <Area type="monotone" dataKey="inbound" name="inbound" stroke="#10b981" fill="#10b98130" strokeWidth={2} />
-                  <Area type="monotone" dataKey="outbound" name="outbound" stroke="#ef4444" fill="#ef444420" strokeWidth={2} />
+                  <Tooltip formatter={(v, n) => [v, n]} />
+                  <Legend />
+                  <Area type="monotone" dataKey="inbound" name="入库" stroke="#10b981" fill="#10b98130" strokeWidth={2} />
+                  <Area type="monotone" dataKey="outbound" name="出库" stroke="#ef4444" fill="#ef444420" strokeWidth={2} />
                 </AreaChart>
               </ResponsiveContainer>
             ) : <EmptyChart />}
@@ -475,9 +481,9 @@ function TrendTab() {
                   <XAxis dataKey="month" tick={{ fontSize: 11, fill: 'var(--text-muted)' }} />
                   <YAxis tick={{ fontSize: 11, fill: 'var(--text-muted)' }} />
                   <Tooltip />
-                  <Legend formatter={v => v === 'total' ? '总工单' : '已解决'} />
-                  <Bar dataKey="total" name="total" fill="#0ea5e9" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="resolved" name="resolved" fill="#10b981" radius={[4, 4, 0, 0]} />
+                  <Legend />
+                  <Bar dataKey="total" name="总工单" fill="#0ea5e9" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="resolved" name="已解决" fill="#10b981" radius={[4, 4, 0, 0]} />
                 </ComposedChart>
               </ResponsiveContainer>
             ) : <EmptyChart />}
@@ -598,10 +604,10 @@ function ForecastTab() {
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
                 <XAxis dataKey="month" tick={{ fontSize: 11, fill: 'var(--text-muted)' }} />
                 <YAxis tick={{ fontSize: 11, fill: 'var(--text-muted)' }} tickFormatter={v => `${(v/10000).toFixed(0)}万`} />
-                <Tooltip formatter={(v, n) => [moneyFmt(v), n === 'income' ? '收入' : '支出']} />
-                <Legend formatter={v => v === 'income' ? '收入' : '支出'} />
-                <Line type="monotone" dataKey="income" name="income" stroke="#10b981" strokeWidth={2} dot={{ r: 4 }} strokeDasharray={d => d.isForecast ? '5 5' : '0'} />
-                <Line type="monotone" dataKey="expense" name="expense" stroke="#ef4444" strokeWidth={2} dot={{ r: 4 }} strokeDasharray={d => d.isForecast ? '5 5' : '0'} />
+                <Tooltip formatter={(v, n) => [moneyFmt(v), n]} />
+                <Legend />
+                <Line type="monotone" dataKey="income" name="收入" stroke="#10b981" strokeWidth={2} dot={{ r: 4 }} strokeDasharray={d => d.isForecast ? '5 5' : '0'} />
+                <Line type="monotone" dataKey="expense" name="支出" stroke="#ef4444" strokeWidth={2} dot={{ r: 4 }} strokeDasharray={d => d.isForecast ? '5 5' : '0'} />
               </LineChart>
             </ResponsiveContainer>
           ) : <EmptyChart />}
@@ -765,9 +771,9 @@ function ForecastTab() {
                       <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
                       <XAxis dataKey="groupKey" tick={{ fontSize: 11, fill: 'var(--text-muted)' }} angle={-20} textAnchor="end" height={50} />
                       <YAxis tick={{ fontSize: 11, fill: 'var(--text-muted)' }} tickFormatter={v => `${(v/10000).toFixed(0)}万`} />
-                      <Tooltip formatter={(v, n) => n === 'totalAmount' ? moneyFmt(v) : [v, n]} />
-                      <Legend formatter={v => ({ totalAmount: '总金额', avgAmount: '平均金额', count: '数量' }[v] || v)} />
-                      <Bar dataKey="totalAmount" name="totalAmount" fill="#4f46e5" radius={[4, 4, 0, 0]} />
+                      <Tooltip formatter={(v, n) => [moneyFmt(v), n]} />
+                      <Legend />
+                      <Bar dataKey="totalAmount" name="总金额" fill="#4f46e5" radius={[4, 4, 0, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
@@ -802,32 +808,95 @@ function ForecastTab() {
                       <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
                       <XAxis dataKey="department" tick={{ fontSize: 11, fill: 'var(--text-muted)' }} />
                       <YAxis tick={{ fontSize: 11, fill: 'var(--text-muted)' }} tickFormatter={v => `${(v/1000).toFixed(0)}k`} />
-                      <Tooltip formatter={(v, n) => n === 'avgSalary' || n === 'totalSalary' ? [moneyFmt(v), n === 'avgSalary' ? '平均薪资' : '薪资总额'] : [v, '人数']} />
-                      <Legend formatter={v => v === 'count' ? '人数' : v === 'avgSalary' ? '平均薪资' : '薪资总额'} />
-                      <Bar dataKey="count" name="count" fill="#0ea5e9" radius={[4, 4, 0, 0]} barSize={30} />
-                      <Line type="monotone" dataKey="avgSalary" name="avgSalary" stroke="#f59e0b" strokeWidth={2} />
+                      <Tooltip formatter={(v, n) => [n === '平均薪资' ? moneyFmt(v) : v, n]} />
+                      <Legend />
+                      <Bar dataKey="count" name="人数" fill="#0ea5e9" radius={[4, 4, 0, 0]} barSize={30} />
+                      <Line type="monotone" dataKey="avgSalary" name="平均薪资" stroke="#f59e0b" strokeWidth={2} />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
               </ChartCard>
             )}
 
-            {/* 明细表格 */}
-            {reportData.main && reportData.main.length > 0 && reportType !== 'hr' && reportType !== 'projects' && (
+            {/* 销售明细 */}
+            {reportType === 'sales' && reportData.main?.length > 0 && (
               <div className="card" style={{ marginTop: 16 }}>
-                <div className="card-header"><h3>明细数据</h3><span className="badge badge-secondary">{reportData.main.length} 条</span></div>
+                <div className="card-header"><h3>销售明细</h3><span className="badge badge-secondary">{reportData.main.length} 条</span></div>
                 <div className="card-body" style={{ padding: 0 }}>
                   <div className="table-wrap">
                     <table className="bi-table">
                       <thead>
-                        <tr>{Object.keys(reportData.main[0]).map(k => <th key={k}>{k}</th>)}</tr>
+                        <tr><th>{groupBy === 'customer' ? '客户' : groupBy === 'stage' ? '销售阶段' : '月份'}</th><th>线索数</th><th>总金额</th><th>平均金额</th></tr>
                       </thead>
                       <tbody>
                         {reportData.main.slice(0, 50).map((row, i) => (
                           <tr key={i}>
-                            {Object.values(row).map((val, j) => (
-                              <td key={j}>{typeof val === 'number' && val > 100 ? moneyFmt(val) : val}</td>
-                            ))}
+                            <td style={{ fontWeight: 500 }}>{groupBy === 'stage' ? (SALES_STAGE_LABEL[row.groupKey] || row.groupKey) : row.groupKey}</td>
+                            <td>{row.count}</td>
+                            <td style={{ fontWeight: 600 }}>{moneyFmt(row.totalAmount)}</td>
+                            <td>{moneyFmt(row.avgAmount)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* 财务明细 */}
+            {reportType === 'finance' && reportData.main?.length > 0 && (
+              <div className="card" style={{ marginTop: 16 }}>
+                <div className="card-header"><h3>财务明细</h3><span className="badge badge-secondary">{reportData.main.length} 条</span></div>
+                <div className="card-body" style={{ padding: 0 }}>
+                  <div className="table-wrap">
+                    <table className="bi-table">
+                      <thead>
+                        <tr><th>{groupBy === 'type' ? '类型' : '月份'}</th><th>单据数</th><th>不含税金额</th><th>税额</th><th>含税总额</th><th>已付金额</th></tr>
+                      </thead>
+                      <tbody>
+                        {reportData.main.slice(0, 50).map((row, i) => (
+                          <tr key={i}>
+                            <td style={{ fontWeight: 500 }}>{row.groupKey}</td>
+                            <td>{row.count}</td>
+                            <td style={{ fontWeight: 600 }}>{moneyFmt(row.totalAmount)}</td>
+                            <td>{moneyFmt(row.totalTax)}</td>
+                            <td>{moneyFmt(row.totalWithTax)}</td>
+                            <td>{moneyFmt(row.totalPaid)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* 库存明细 */}
+            {reportType === 'inventory' && reportData.main?.length > 0 && (
+              <div className="card" style={{ marginTop: 16 }}>
+                <div className="card-header"><h3>库存明细</h3><span className="badge badge-secondary">{reportData.main.length} 条</span></div>
+                <div className="card-body" style={{ padding: 0 }}>
+                  <div className="table-wrap">
+                    <table className="bi-table">
+                      <thead>
+                        <tr><th>产品编码</th><th>产品名称</th><th>分类</th><th>单位</th><th>库存数量</th><th>成本价</th><th>销售价</th><th>最低库存</th><th>最高库存</th><th>供应商</th><th>库存成本</th><th>库存状态</th></tr>
+                      </thead>
+                      <tbody>
+                        {reportData.main.slice(0, 100).map(row => (
+                          <tr key={row.code}>
+                            <td style={{ fontFamily: 'monospace', fontSize: 13 }}>{row.code}</td>
+                            <td style={{ fontWeight: 500 }}>{row.name}</td>
+                            <td>{row.category || '-'}</td>
+                            <td>{row.unit || '-'}</td>
+                            <td>{row.stock_qty}</td>
+                            <td>{moneyFmt(row.cost_price)}</td>
+                            <td>{moneyFmt(row.sale_price)}</td>
+                            <td>{row.min_stock ?? '-'}</td>
+                            <td>{row.max_stock ?? '-'}</td>
+                            <td>{row.supplier_name || '-'}</td>
+                            <td style={{ fontWeight: 600 }}>{moneyFmt(row.totalCost)}</td>
+                            <td><span className={`badge ${row.stockStatus === '断货' ? 'badge-danger' : row.stockStatus === '低库存' ? 'badge-warning' : row.stockStatus === '超库存' ? 'badge-info' : 'badge-success'}`}>{row.stockStatus}</span></td>
                           </tr>
                         ))}
                       </tbody>

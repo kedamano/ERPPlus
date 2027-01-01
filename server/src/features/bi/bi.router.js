@@ -526,7 +526,7 @@ router.get('/export/:type', (req, res) => {
       case 'sales': {
         const rows = db.prepare(`
           SELECT sl.title as '线索标题', COALESCE(c.name, sl.customer_name) as '客户',
-                 sl.amount as '金额', sl.stage as '阶段', sl.probability as '赢单率%',
+                 sl.amount as '金额', CASE sl.stage WHEN 'lead' THEN '线索' WHEN 'qualified' THEN '意向客户' WHEN 'proposal' THEN '方案制定' WHEN 'negotiation' THEN '商务谈判' WHEN 'won' THEN '赢单' WHEN 'lost' THEN '失单' ELSE sl.stage END as '阶段', sl.probability as '赢单率%',
                  sl.expected_close as '预计成交', u.full_name as '负责人', sl.created_at as '创建时间'
           FROM sales_leads sl
           LEFT JOIN customers c ON sl.customer_id = c.id
@@ -579,6 +579,7 @@ router.get('/export/:type', (req, res) => {
         break;
       }
 
+      case 'hr':
       case 'employees': {
         const rows = db.prepare(`
           SELECT e.employee_no as '工号', e.full_name as '姓名', e.gender as '性别',

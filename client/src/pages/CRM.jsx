@@ -354,7 +354,7 @@ export default function CRMPage() {
                         <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
                         <XAxis dataKey="name" tick={{ fontSize: 12, fill: 'var(--text-muted)' }} />
                         <YAxis tick={{ fontSize: 11, fill: 'var(--text-muted)' }} />
-                        <Tooltip formatter={(v, n) => [n === 'amount' ? `¥${Number(v || 0).toLocaleString()}` : v, n === 'amount' ? '金额' : '数量']} />
+                        <Tooltip formatter={(v, n) => [v, n]} />
                         <Legend />
                         <Bar dataKey="count" name="数量" fill="#4f46e5" radius={[4, 4, 0, 0]} />
                       </BarChart>
@@ -376,7 +376,7 @@ export default function CRMPage() {
                         <Pie data={stats.topCustomers.map(c => ({ name: c.name?.slice(0, 6), value: c.annual_value }))} dataKey="value" cx="50%" cy="50%" outerRadius={100}>
                           {stats.topCustomers.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
                         </Pie>
-                        <Tooltip formatter={v => [`¥${(v / 10000).toFixed(0)}万`]} />
+                        <Tooltip formatter={(v, name) => [v >= 10000 ? `¥${(v / 10000).toFixed(1)}万` : `¥${Number(v || 0).toLocaleString()}`, name]} />
                         <Legend />
                       </PieChart>
                     </ResponsiveContainer>
