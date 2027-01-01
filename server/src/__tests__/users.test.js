@@ -110,6 +110,82 @@ describe('用户管理模块', () => {
     });
   });
 
+  describe('角色与部门管理', () => {
+    let roleId;
+    let deptId;
+
+    it('应该创建角色', async () => {
+      const res = await request(app)
+        .post('/api/users/roles')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({
+          name: `测试角色_${Date.now()}`,
+          description: '测试角色',
+          permissions: ['dashboard'],
+          menus: ['dashboard'],
+          data_scope: 'self',
+          fields: {},
+        });
+      expect(res.status).toBe(200);
+      expect(res.body).toHaveProperty('id');
+      roleId = res.body.id;
+    });
+
+    it('应该通过用户更新接口分配多角色', async () => {
+      if (!testUserId || !roleId) return;
+      const res = await request(app)
+        .put(`/api/users/${testUserId}`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ role_ids: [roleId] });
+      expect(res.status).toBe(200);
+    });
+
+    it('GET /api/users/:id/roles 应该返回用户角色', async () => {
+      if (!testUserId || !roleId) return;
+      const res = await request(app)
+        .get(`/api/users/${testUserId}/roles`)
+        .set('Authorization', `Bearer ${authToken}`);
+      expect(res.status).toBe(200);
+      expect(res.body.some(r => r.id === roleId)).toBe(true);
+    });
+
+    it('应该更新角色授权配置', async () => {
+      if (!roleId) return;
+      const res = await request(app)
+        .put(`/api/users/roles/${roleId}`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ name: '测试角色更新', permissions: ['dashboard', 'crm'], menus: ['dashboard', 'crm'], data_scope: 'dept' });
+      expect(res.status).toBe(200);
+    });
+
+    it('应该解除用户角色并删除角色', async () => {
+      if (!testUserId || !roleId) return;
+      const clear = await request(app)
+        .put(`/api/users/${testUserId}`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ role_ids: [] });
+      expect(clear.status).toBe(200);
+      const res = await request(app)
+        .delete(`/api/users/roles/${roleId}`)
+        .set('Authorization', `Bearer ${authToken}`);
+      expect(res.status).toBe(200);
+    });
+
+    it('应该创建并删除部门', async () => {
+      const create = await request(app)
+        .post('/api/users/departments')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ name: `测试部门_${Date.now()}`, description: '测试部门' });
+      expect(create.status).toBe(200);
+      expect(create.body).toHaveProperty('id');
+      deptId = create.body.id;
+      const del = await request(app)
+        .delete(`/api/users/departments/${deptId}`)
+        .set('Authorization', `Bearer ${authToken}`);
+      expect(del.status).toBe(200);
+    });
+  });
+
   describe('缺失功能（路由未实现，标记为 pending）', () => {
     it.todo('GET /api/users/:id 查看单个用户 — 待补路由');
     it.todo('DELETE /api/users/:id 删除用户 — 待补路由');
