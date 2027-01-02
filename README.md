@@ -13,7 +13,7 @@
 [![React](https://img.shields.io/badge/React-18-149ECA?logo=react&logoColor=white)](https://react.dev/)
 [![Express](https://img.shields.io/badge/Express-4-000000?logo=express&logoColor=white)](https://expressjs.com/)
 [![SQLite](https://img.shields.io/badge/SQLite-better--sqlite3-003B57?logo=sqlite&logoColor=white)](https://www.sqlite.org/)
-[![Tests](https://img.shields.io/badge/tests-1013%20passed-16a34a)](#测试与质量)
+[![Tests](https://img.shields.io/badge/tests-1015%20passed-16a34a)](#测试与质量)
 [![License](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENSE)
 
 [快速开始](#快速开始) · [核心能力](#核心能力) · [系统架构](#系统架构) · [安全与权限](#安全与权限) · [测试与质量](#测试与质量) · [文档](#文档)
@@ -175,7 +175,7 @@ npm --prefix client run build          # 前端生产构建
 
 CI（`.github/workflows/ci.yml`）在 push / PR 到 `main` 时执行前后端 lint、后端覆盖率、前端测试与构建、依赖安全审计、Playwright E2E 冒烟与 Docker 镜像构建验证。
 
-最近一次本地验证：后端 729 通过 + 3 todo，前端 284 通过，前后端 lint 0 error，前端生产构建通过。
+最近一次本地验证：后端 729 通过 + 3 todo，前端 286 通过，前后端 lint 0 error，前端生产构建通过。
 
 ## 文档
 

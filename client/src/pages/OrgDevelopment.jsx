@@ -93,6 +93,7 @@ export default function OrgDevelopmentPage() {
       active={active}
       backTo="/org-dev"
       className="od-page"
+      bare={active?.id === 'overview'}
     >
       <Suspense fallback={<ModuleFallback />}>
         {ActiveComponent ? <ActiveComponent key={active.id} {...(active.props || {})} /> : <div className="fs-empty">当前账号没有可访问的组织发展云模块</div>}

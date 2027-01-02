@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor, fireEvent } from '@testing-library/react'
+import { render, screen, waitFor, fireEvent, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import OrgDevelopmentPage, { ORG_MODULES } from '@/pages/OrgDevelopment'
 import { AuthContext } from '@/App'
@@ -77,7 +77,9 @@ vi.mock('@/utils/api', () => ({
       if (url === '/org-dev/org-chart') return Promise.resolve({ data: [{ ...treeUnit, positions: [{ id: 'p1', name: '财务经理', headcount_limit: 1 }] }], total: 2 })
       if (url === '/org-dev/history') return Promise.resolve({ data: [historyRow], total: 1 })
       if (url === '/org-dev/units') return Promise.resolve({ data: [unit, { ...unit, id: 'u2', code: 'PRJ-ERP', name: 'ERP 实施项目组', unit_type: 'project' }], total: 2 })
+      if (url === '/org-dev/units/u0') return Promise.resolve({ ...treeUnit, positions: [position], assignments: [assignment], headcount: { used_headcount: 3, approved_headcount: 10, usage_rate: 30 }, history: [historyRow] })
       if (url === '/org-dev/units/u1') return Promise.resolve({ ...unit, children: [], positions: [position], assignments: [assignment], headcount: { used_headcount: 3, approved_headcount: 10, usage_rate: 30 }, history: [historyRow] })
+      if (url === '/org-dev/units/u2') return Promise.resolve({ ...treeUnit.children[0], positions: [], assignments: [], headcount: { used_headcount: 0, approved_headcount: 0, usage_rate: 0 }, history: [] })
       if (url === '/users') return Promise.resolve({ data: [user], total: 1 })
       if (url === '/org-dev/headcount/overview') return Promise.resolve({
         year: 2026, totals: { planned_headcount: 120, approved_headcount: 100, used_headcount: 60, available_headcount: 40, usage_rate: 60, over_limit_units: 0 },
@@ -136,7 +138,7 @@ describe('OrgDevelopment page', () => {
     expect(screen.getAllByText('组织架构').length).toBeGreaterThan(0)
     expect(screen.queryByText('编制管控')).not.toBeInTheDocument()
     fireEvent.click(screen.getAllByRole('button', { name: /组织架构/ })[0])
-    await waitFor(() => expect(api.get).toHaveBeenCalledWith('/org-dev/insights'))
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith('/org-dev/insights'), { timeout: 5000 })
   })
 
   it('renders 12 org development modules and the overview', async () => {
@@ -151,7 +153,38 @@ describe('OrgDevelopment page', () => {
     await waitFor(() => expect(api.get).toHaveBeenCalledWith('/org-dev/insights'), { timeout: 5000 })
     expect(await screen.findByText('集团组织架构', {}, { timeout: 5000 })).toBeInTheDocument()
     expect((await screen.findAllByText('ERPPlus 集团总部', {}, { timeout: 5000 })).length).toBeGreaterThan(0)
+    fireEvent.click(screen.getByRole('button', { name: /健康预警/ }))
     expect(await screen.findByText('组织健康预警', {}, { timeout: 5000 })).toBeInTheDocument()
+  })
+
+  it('filters the overview tree and opens unit detail', async () => {
+    renderPage()
+    fireEvent.click(screen.getAllByRole('button', { name: /组织架构/ })[0])
+    expect(await screen.findByText('集团组织架构', {}, { timeout: 5000 })).toBeInTheDocument()
+    const treeSearch = await screen.findByLabelText('搜索组织树', {}, { timeout: 5000 })
+    fireEvent.change(treeSearch, { target: { value: '财务' } })
+    expect(await screen.findByText('匹配 1 个组织', {}, { timeout: 5000 })).toBeInTheDocument()
+    fireEvent.change(treeSearch, { target: { value: '' } })
+    await waitFor(() => expect(screen.queryByText('匹配 1 个组织')).not.toBeInTheDocument())
+    fireEvent.click(screen.getAllByRole('button', { name: '财务共享工作组' })[0])
+    expect(await screen.findByText('暂无下级组织', {}, { timeout: 5000 })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /查看详情/ }))
+    expect(await screen.findByText('组织详情 · 财务共享工作组', {}, { timeout: 5000 })).toBeInTheDocument()
+  })
+
+  it('opens the overview create form and submits a new unit', async () => {
+    renderPage()
+    fireEvent.click(screen.getAllByRole('button', { name: /组织架构/ })[0])
+    expect(await screen.findByText('集团组织架构', {}, { timeout: 5000 })).toBeInTheDocument()
+    fireEvent.click(await screen.findByRole('button', { name: /新增组织/ }, { timeout: 5000 }))
+    expect(await screen.findByRole('heading', { name: '新增组织' }, { timeout: 5000 })).toBeInTheDocument()
+    const dialog = screen.getByRole('dialog')
+    fireEvent.change(within(dialog).getByLabelText(/组织编码/), { target: { value: 'DEPT-OV' } })
+    fireEvent.change(within(dialog).getByLabelText(/组织名称/), { target: { value: '概览新部门' } })
+    fireEvent.click(screen.getByRole('button', { name: '保存' }))
+    await waitFor(() => {
+      expect(api.post).toHaveBeenCalledWith('/org-dev/units', expect.objectContaining({ code: 'DEPT-OV', name: '概览新部门', parent_id: 'u0' }))
+    })
   })
 
   it('switches to admin units and creates a new organization', async () => {
@@ -236,6 +269,7 @@ describe('OrgDevelopment page', () => {
   it('shows write actions for module-scoped permissions', async () => {
     const overview = renderPage({ permissions: '["org_dev.overview"]' })
     fireEvent.click(screen.getAllByRole('button', { name: /组织架构/ })[0])
+    fireEvent.click(await screen.findByRole('tab', { name: /变更记录/ }, { timeout: 5000 }))
     expect(await screen.findByRole('button', { name: /回溯到此版本/ }, { timeout: 5000 })).toBeInTheDocument()
     overview.unmount()
 

@@ -14,8 +14,19 @@ export default function CloudWorkspace({
   backTo,
   backLabel = '返回导航',
   className = '',
+  bare = false,
   children,
 }) {
+  if (bare) {
+    return (
+      <div className={`cloud-page fs-page ${className}`.trim()}>
+        <main className="cloud-main">
+          <div className="cloud-content">{children}</div>
+        </main>
+      </div>
+    )
+  }
+
   return (
     <div className={`cloud-page fs-page ${className}`.trim()}>
       <header className="page-header cloud-header">

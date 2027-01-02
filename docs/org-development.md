@@ -6,19 +6,19 @@
 
 ## 一、蓝图能力映射
 
-| 蓝图能力                 | ERPPlus 模块             | 前端入口                                    | 后端接口                                                                                              |
-| ------------------------ | ------------------------ | ------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| 组织架构 / 行政组织      | 01 组织架构、02 行政组织 | `/org-dev?module=overview`、`?module=admin` | `GET /api/org-dev/units?unit_type=admin`、`GET /api/org-dev/org-chart`、`GET /api/organizations/tree` |
-| 项目团队                 | 03 项目团队              | `?module=project`                           | `GET/POST/PUT/DELETE /api/org-dev/units`（`unit_type=project`）                                       |
-| 工作组                   | 04 工作组                | `?module=team`                              | `GET/POST/PUT/DELETE /api/org-dev/units`（`unit_type=team`）                                          |
-| 编制管控                 | 05 编制管控              | `?module=headcount`                         | `/api/org-dev/headcount/plans`、`/usage`、`/rules`、`/overview`                                       |
-| 岗位设置                 | 06 岗位设置              | `?module=positions`                         | `/api/org-dev/positions`、`/positions/reporting-tree`                                                 |
-| 职位体系                 | 07 职位体系              | `?module=job-system`                        | `/api/org-dev/job-systems`、`/job-positions`、`/standard-positions`                                   |
-| 样板间                   | 08 样板间                | `?module=templates`                         | `/api/org-dev/templates`、`/templates/usage`、`/templates/:id/apply`                                  |
-| 矩阵管理                 | 09 矩阵管理              | `?module=matrix`                            | `/api/org-dev/matrix/assignments`、`/relations`、`/overview`、`/conflicts`、`/graph`                  |
-| 洞察对标 / 外部服务      | 10 洞察对标              | `?module=insights`                          | `/api/org-dev/insights`、`/external/benchmarks`、`/external/diagnostics`                              |
-| 业务协同 / 数据服务      | 11 业务协同              | `?module=collaboration`                     | `/api/org-dev/collaboration`、`/services`                                                             |
-| HRBP / 经理人 / 自助门户 | 12 工作台                | `?module=workspace`                         | `/api/org-dev/workspace/hrbp`、`/workspace/manager`、`/search`                                        |
+| 蓝图能力                 | ERPPlus 模块             | 前端入口                                                 | 后端接口                                                                                              |
+| ------------------------ | ------------------------ | -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| 组织架构 / 行政组织      | 01 组织架构、02 行政组织 | `/org-dev/overview`、`/org-dev/admin`（兼容 `?module=`） | `GET /api/org-dev/units?unit_type=admin`、`GET /api/org-dev/org-chart`、`GET /api/organizations/tree` |
+| 项目团队                 | 03 项目团队              | `?module=project`                                        | `GET/POST/PUT/DELETE /api/org-dev/units`（`unit_type=project`）                                       |
+| 工作组                   | 04 工作组                | `?module=team`                                           | `GET/POST/PUT/DELETE /api/org-dev/units`（`unit_type=team`）                                          |
+| 编制管控                 | 05 编制管控              | `?module=headcount`                                      | `/api/org-dev/headcount/plans`、`/usage`、`/rules`、`/overview`                                       |
+| 岗位设置                 | 06 岗位设置              | `?module=positions`                                      | `/api/org-dev/positions`、`/positions/reporting-tree`                                                 |
+| 职位体系                 | 07 职位体系              | `?module=job-system`                                     | `/api/org-dev/job-systems`、`/job-positions`、`/standard-positions`                                   |
+| 样板间                   | 08 样板间                | `?module=templates`                                      | `/api/org-dev/templates`、`/templates/usage`、`/templates/:id/apply`                                  |
+| 矩阵管理                 | 09 矩阵管理              | `?module=matrix`                                         | `/api/org-dev/matrix/assignments`、`/relations`、`/overview`、`/conflicts`、`/graph`                  |
+| 洞察对标 / 外部服务      | 10 洞察对标              | `?module=insights`                                       | `/api/org-dev/insights`、`/external/benchmarks`、`/external/diagnostics`                              |
+| 业务协同 / 数据服务      | 11 业务协同              | `?module=collaboration`                                  | `/api/org-dev/collaboration`、`/services`                                                             |
+| HRBP / 经理人 / 自助门户 | 12 工作台                | `?module=workspace`                                      | `/api/org-dev/workspace/hrbp`、`/workspace/manager`、`/search`                                        |
 
 所有接口同时支持 `/api/v1/org-dev/*` 兼容路径。
 
@@ -50,7 +50,13 @@
 
 支持组织树、组织架构图、停用 / 启用、删除约束（存在下级 / 岗位 / 任职 / 编制计划时禁止删除）、变更历史与回溯。
 
-组织架构图（`/org-dev?module=overview`）采用紧凑的纵向层级树：节点展示组织类型、负责人、岗位数、编制使用进度与岗位标签，支持搜索组织名称 / 编码、展开 / 收起全部、单节点折叠、缩放（70%–130%）与点击节点查看详情；移动端自动单列且无横向溢出。
+组织架构页（`/org-dev/overview`）采用「左侧组织树 + 右侧组织信息与数据表格」双栏布局：
+
+- 左侧组织树默认选中集团根节点并展开前两级，支持按名称 / 编码搜索并高亮匹配、展开 / 收起全部、单节点折叠、折叠为侧边栏、拖拽调整宽度与刷新；点击节点切换右侧数据。
+- 右侧顶部展示当前组织路径、类型、状态、编码、负责人、直属下级与编制概览，提供查看详情、编辑组织与更多操作；下方标签页包含下级组织、岗位信息、任职人员、编制信息、组织架构图与变更记录。
+- 下级组织表格支持名称 / 编码搜索、类型与状态筛选、包含所有下级、排序、列设置、列宽拖拽、分页与刷新；直属下级数量可定位到左侧组织树。
+- 组织架构图收纳到「组织架构图」标签页，保留紧凑纵向层级树、搜索、展开 / 收起全部、单节点折叠、缩放（70%–130%）与点击节点查看详情。
+- 组织详情、健康预警、新增 / 编辑组织使用抽屉承载；停用 / 启用 / 删除 / 调整上级与历史回溯按 `org_dev.<module>` 权限展示；移动端自动单列且无横向溢出。
 
 ### 3. 职位体系与岗位
 
@@ -124,21 +130,21 @@
 
 - 新增 `client/src/pages/OrgDevelopment.jsx` 与 `client/src/pages/org-dev/*` 子模块，复用财务云的 `fs-` 设计 token 与公共组件，新增 `od-` 样式命名空间。
 - `/org-dev` 使用 `CloudHub` 展示 12 个模块卡片（组织与岗位 / 编制与矩阵 / 模板与洞察），按 `org_dev.<module>` 过滤；点击卡片进入 `/org-dev/:moduleId` 模块页，模块页使用 `CloudWorkspace` 壳并提供「返回导航」，兼容旧 `?module=` 深链。
-- 组织架构树 / 架构图（搜索、折叠、缩放、编制进度与岗位标签）、岗位汇报树、矩阵图谱（SVG 双列布局）、冲突卡片、对标表、诊断建议、服务调用 JSON 预览、自助搜索分组结果。
+- 组织架构页采用左侧组织树 + 右侧数据表格双栏布局：组织树搜索高亮、展开 / 收起、折叠与宽度拖拽；右侧组织信息、标签页（下级组织 / 岗位信息 / 任职人员 / 编制信息 / 组织架构图 / 变更记录）、表格筛选 / 排序 / 列设置 / 列宽拖拽 / 分页、详情 / 健康预警 / 表单抽屉；组织架构图保留搜索、折叠、缩放、编制进度与岗位标签。岗位汇报树、矩阵图谱（SVG 双列布局）、冲突卡片、对标表、诊断建议、服务调用 JSON 预览、自助搜索分组结果保持不变。
 - 支持暗色模式与移动端；所有页面无横向溢出。
 
 ---
 
 ## 六、验证记录
 
-| 层级                               | 结果                                                                                                                                                         |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 后端单测 `org-dev.test.js`         | 44 passed                                                                                                                                                    |
-| 后端全量                           | 38 套件 **688 passed + 3 todo**，行覆盖率 87.98%                                                                                                             |
-| 前端单测 `OrgDevelopment.test.jsx` | 9 passed                                                                                                                                                     |
-| 前端全量                           | 41 文件 **276 passed**，行覆盖率 60.94%                                                                                                                      |
-| 前端构建 / lint                    | 构建通过，ESLint 0 error                                                                                                                                     |
-| Playwright                         | 12 模块切换、行政组织新增 / 删除、编制计划审批、矩阵任职与冲突、样板间应用弹窗、自助搜索、服务调用、暗色模式、移动端；0 console error、0 4xx/5xx、无横向溢出 |
+| 层级                               | 结果                                                                                                                                                                                                                                                                                       |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 后端单测 `org-dev.test.js`         | 44 passed                                                                                                                                                                                                                                                                                  |
+| 后端全量                           | 40 套件 **729 passed + 3 todo**                                                                                                                                                                                                                                                            |
+| 前端单测 `OrgDevelopment.test.jsx` | 12 passed                                                                                                                                                                                                                                                                                  |
+| 前端全量                           | 43 文件 **286 passed**                                                                                                                                                                                                                                                                     |
+| 前端构建 / lint                    | 构建通过，ESLint 0 error                                                                                                                                                                                                                                                                   |
+| Playwright                         | 12 模块切换、组织架构页双栏布局（组织树搜索 / 展开 / 折叠 / 拖拽、表格筛选 / 排序 / 列设置 / 分页、详情 / 健康预警 / 表单抽屉、历史回溯）、行政组织新增 / 删除、编制计划审批、矩阵任职与冲突、样板间应用弹窗、自助搜索、服务调用、暗色模式、移动端；0 console error、0 4xx/5xx、无横向溢出 |
 
 截图：
 

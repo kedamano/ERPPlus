@@ -223,7 +223,7 @@
 - `server/src/__tests__/permissions.test.js`：`finance.gl` 仅可访问总账、不可访问固定资产与旧财务；`finance` 父级覆盖子级；`hr.onboarding` 仅可访问入职、不可访问合同/旧 HR/自助审批；`org_dev` 可写组织发展、普通员工不可写。`org-dev.test.js` 覆盖 `org_dev.<module>` 模块级写权限、组织类型隔离与历史回溯权限。
 - `client/src/__tests__/utils/permissions.test.js`：`hasPermission` 父子语义、`hasMenuAccess` 与 `hasMenuOrChildAccess`、旧令牌回退。
 - `client/src/__tests__/components/Layout.test.jsx`：一级导航只显示授权入口，不再渲染二级菜单。
-- 云页面测试：`FinanceSuite.test.jsx`、`OrgDevelopment.test.jsx`、`CoreHR.test.jsx`、`OperationsSuite.test.jsx` 覆盖云导航页卡片、模块页「返回导航」与细粒度权限过滤。
+- 云页面测试：`FinanceSuite.test.jsx`、`OrgDevelopment.test.jsx`、`CoreHR.test.jsx`、`OperationsSuite.test.jsx` 覆盖云导航页卡片、模块页「返回导航」与细粒度权限过滤；`OrgDevelopment.test.jsx` 额外覆盖组织架构页双栏布局、组织树搜索、详情抽屉、健康预警与新增组织表单。
 - `server/src/__tests__/security-hardening.test.js`：AI / BI / Dashboard 权限隔离、组织与自审批、提权防护、生产与物流库存闭环。
 - `server/src/__tests__/users.test.js`：补充角色创建 / 更新 / 删除、用户多角色分配与部门创建 / 删除覆盖。
 - `client/src/__tests__/components/FormControls.test.jsx`：FormField 标签 / 必填 / 错误、TextInput / NumberInput / SelectInput / TextArea 事件、SearchInput 回车 / 清空 / Esc、MasterDataSelect 搜索 / 选择 / 清空 / 键盘、AttachmentPanel 选择 / 校验 / 预览 / 移除。
@@ -233,11 +233,11 @@
 | 范围 | 测试文件 |                    结果 |
 | ---- | -------: | ----------------------: |
 | 后端 |       40 | **729 passed + 3 todo** |
-| 前端 |       43 |          **284 passed** |
+| 前端 |       43 |          **286 passed** |
 
 - 前端生产构建通过；前后端 ESLint 0 error；依赖审计无 high/critical；Docker 镜像构建与冒烟通过；Playwright E2E 6 项通过。
 - 测试数据库按 Jest worker + 测试文件隔离（`test-<workerId>-<file>.db`），启动前清理旧库，避免残留数据互相影响。
-- Playwright 验证：登录 → 云导航页卡片进入模块 → 返回导航 → 细粒度角色可见性 → 暗色模式 → 移动端 → 普通员工仅见自助服务中心；控制台 0 error、接口 0 4xx/5xx、移动端无横向溢出。
+- Playwright 验证：登录 → 云导航页卡片进入模块 → 返回导航 → 细粒度角色可见性 → 暗色模式 → 移动端 → 普通员工仅见自助服务中心；组织架构页双栏布局、组织树搜索 / 展开 / 折叠 / 拖拽、表格筛选 / 排序 / 列设置 / 分页、详情 / 健康预警 / 表单抽屉与历史回溯；控制台 0 error、接口 0 4xx/5xx、移动端无横向溢出。
 
 ---
 
