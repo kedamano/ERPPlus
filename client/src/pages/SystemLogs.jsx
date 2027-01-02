@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo } from 'react'
+import { useQueryState } from '../hooks/useQueryState'
 import api from '../utils/api'
 import DataTable from '../components/ui/DataTable'
 import { SearchInput } from '../components/ui/FormControls'
@@ -266,13 +267,18 @@ const TABS = [
 const PAGE_SIZE = 20
 
 export default function SystemLogs() {
-  const [activeTab, setActiveTab] = useState('audit')
+  const { values, setParams } = useQueryState({ tab: 'audit', page: 1 })
+  const activeTab = values.tab
+  const page = Number(values.page) || 1
+  const setPage = (next) => setParams({ page: next }, { replace: false })
+  const setActiveTab = (next) => setParams({ tab: next, page: 1 }, { replace: false })
   const [data, setData] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [page, setPage] = useState(1)
   const [total, setTotal] = useState(0)
-  const [search, setSearch] = useState('')
+  const [searchByTab, setSearchByTab] = useState({ audit: '', api: '', login: '' })
+  const search = searchByTab[activeTab] || ''
+  const setSearch = (value) => setSearchByTab(prev => ({ ...prev, [activeTab]: value }))
   const [summary, setSummary] = useState(null)
 
   const currentTab = TABS.find(t => t.key === activeTab)
@@ -296,14 +302,11 @@ export default function SystemLogs() {
   }, [])
 
   useEffect(() => {
-    setPage(1)
-    setSearch('')
-    loadPage(activeTab, 1)
-  }, [activeTab, loadPage])
+    loadPage(activeTab, page)
+  }, [activeTab, page, loadPage])
 
   const handlePageChange = (p) => {
     setPage(p)
-    loadPage(activeTab, p)
   }
 
   const filteredData = useMemo(() => {
@@ -391,8 +394,9 @@ export default function SystemLogs() {
           placeholder="搜索当前页日志..."
           value={search}
           onChange={e => setSearch(e.target.value)}
-          aria-label="搜索日志"
+          aria-label="搜索当前页日志"
         />
+        <span className="fs-muted">仅筛选当前页已加载日志；接口未提供全量搜索。</span>
       </div>
 
       <DataTable

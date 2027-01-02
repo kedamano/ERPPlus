@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useContext } from 'react'
+import { useQueryState } from '../hooks/useQueryState'
 import api from '../utils/api'
 import { AuthContext } from '../App'
 import { parsePermissions } from '../utils/permissions'
@@ -7,6 +8,7 @@ import Modal from '../components/ui/Modal'
 import { notifySuccess } from '../utils/feedback'
 import { normalizeCurrencyList } from '../utils/currency'
 import { NumberInput, SelectInput, TextInput } from '../components/ui/FormControls'
+import { Link } from 'react-router-dom'
 
 const TABS = [
   { id: 'orgs', label: '组织管理', icon: 'fa-solid fa-building-columns' },
@@ -20,7 +22,9 @@ export default function OrganizationsPage() {
   const perms = parsePermissions(user?.permissions)
   const canManage = perms.includes('*')
 
-  const [tab, setTab] = useState('orgs')
+  const { values, setParams } = useQueryState({ tab: 'orgs' })
+  const tab = values.tab
+  const setTab = (next) => setParams({ tab: next }, { replace: false })
   const [orgs, setOrgs] = useState([])
   const [currencies, setCurrencies] = useState([])
   const [loading, setLoading] = useState(true)
@@ -127,9 +131,11 @@ export default function OrganizationsPage() {
       ),
     },
     { key: 'code', title: '编码', render: o => <span style={{ fontFamily: 'monospace', fontSize: 13 }}>{o.code || '-'}</span> },
-    { key: 'tax_no', title: '税号', render: o => <span style={{ fontSize: 13 }}>{o.tax_no || '-'}</span> },
-    { key: 'address', title: '地址', render: o => <span style={{ fontSize: 13 }}>{o.address || '-'}</span> },
-    { key: 'phone', title: '联系电话', render: o => <span style={{ fontSize: 13 }}>{o.phone || '-'}</span> },
+    ...(canManage ? [
+      { key: 'tax_no', title: '税号', render: o => <span style={{ fontSize: 13 }}>{o.tax_no || '-'}</span> },
+      { key: 'address', title: '地址', render: o => <span style={{ fontSize: 13 }} title={o.address || ''}>{o.address || '-'}</span> },
+      { key: 'phone', title: '联系电话', render: o => <span style={{ fontSize: 13 }}>{o.phone || '-'}</span> },
+    ] : []),
     { key: 'base_currency', title: '本位币', render: o => <span className="badge badge-info">{o.base_currency || 'CNY'}</span> },
     {
       key: 'status', title: '状态',
@@ -147,7 +153,7 @@ export default function OrganizationsPage() {
     { key: 'symbol', title: '符号', render: c => <span>{c.symbol || '-'}</span> },
     {
       key: 'rate_to_base', title: '折算汇率（1 外币 = ? 本位币）', align: 'right',
-      render: c => <span style={{ fontWeight: 600, color: 'var(--primary)' }}>{c.rate_to_base == null || c.rate_to_base === '' || !Number.isFinite(Number(c.rate_to_base)) ? '-' : Number(c.rate_to_base).toFixed(4)}</span>,
+      render: c => <span style={{ fontWeight: 600, color: 'var(--primary)' }} title={c.rate_to_base == null ? '' : String(c.rate_to_base)}>{c.rate_to_base == null || c.rate_to_base === '' || !Number.isFinite(Number(c.rate_to_base)) ? '-' : Number(c.rate_to_base).toFixed(4)}</span>,
     },
     {
       key: 'is_base', title: '类型',
@@ -164,7 +170,7 @@ export default function OrganizationsPage() {
     <div>
       <div className="page-header">
         <h1><i className="fa-solid fa-building-columns" style={{ marginRight: 10, color: 'var(--primary)' }} />组织与币种</h1>
-        <p>多组织数据隔离、本位币与外币汇率维护；顶栏可随时切换当前组织</p>
+        <p>组织账套管理（非组织发展云行政架构）、本位币与外币汇率维护；进入本页不会切换顶栏当前组织，需在顶栏手动切换。行政组织架构请前往 <Link to="/org-dev/admin">组织发展云 · 行政组织</Link>。</p>
       </div>
 
       <div className="tabs" role="tablist">
@@ -218,7 +224,7 @@ export default function OrganizationsPage() {
             empty={{ icon: 'fa-solid fa-money-bill-transfer', title: '暂无币种', hint: '点击右上角「新增币种」添加外币' }}
           />
           <div style={{ padding: '12px 16px', fontSize: 12.5, color: 'var(--text-muted)', borderTop: '1px solid var(--border)' }}>
-            单据金额按所选币种记录，同时按汇率折算为本位币（base_total）用于财务统计与经营洞察汇总。
+            单据金额按所选币种记录，同时按汇率折算为本位币（base_total）用于财务统计与经营洞察汇总。汇率方向为「1 单位外币折合多少本位币」，列表显示 4 位小数，编辑时保留输入精度；金额按 2 位小数展示。
           </div>
         </div>
       )}

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useQueryState } from '../../hooks/useQueryState'
 import api from '../../utils/api'
 import Modal from '../../components/ui/Modal'
 import { notifyError, notifySuccess } from '../../utils/feedback'
@@ -30,13 +31,21 @@ const currentPeriod = () => {
 }
 
 export default function ExpensesModule() {
-  const [tab, setTab] = useState('claims')
+  const { values, setParams } = useQueryState({ tab: 'claims' })
+  const tab = values.tab
+  const setTab = (next) => setParams({ tab: next }, { replace: false })
   const [modal, setModal] = useState(null)
   const [payTarget, setPayTarget] = useState(null)
   const [saving, setSaving] = useState(false)
   const [form, setForm] = useState({ title: '', category: 'travel', department_id: '', amount: '', currency: 'CNY', expense_date: new Date().toISOString().slice(0, 10), description: '' })
   const [budgetForm, setBudgetForm] = useState({ department_id: '', category: 'travel', period: currentPeriod(), budget_amount: '' })
   const [payAccount, setPayAccount] = useState('')
+  const [claimKeyword, setClaimKeyword] = useState('')
+  const [claimCategory, setClaimCategory] = useState('')
+  const [claimStatus, setClaimStatus] = useState('')
+  const [budgetPeriod, setBudgetPeriod] = useState('')
+  const [budgetDept, setBudgetDept] = useState('')
+  const [budgetCategory, setBudgetCategory] = useState('')
 
   const summary = useLoad(() => api.get('/finance/expenses/summary'))
   const claims = useLoad(() => api.get('/finance/expenses/claims', { params: { limit: 50 } }))
@@ -102,6 +111,21 @@ export default function ExpensesModule() {
   const deptList = Array.isArray(departments.data) ? departments.data : []
   const accountList = Array.isArray(accounts.data) ? accounts.data : []
   const currencyList = Array.isArray(currencies.data) ? currencies.data : []
+  const claimRows = (claims.data?.data || []).filter(row => {
+    if (claimCategory && row.category !== claimCategory) return false
+    if (claimStatus && row.status !== claimStatus) return false
+    if (!claimKeyword) return true
+    const q = claimKeyword.toLowerCase()
+    return [row.claim_no, row.applicant_name, row.title, row.department_name].some(v => String(v || '').toLowerCase().includes(q))
+  })
+  const budgetRows = (budgets.data || []).filter(row => {
+    if (budgetPeriod && row.period !== budgetPeriod) return false
+    if (budgetDept && row.department_id !== budgetDept) return false
+    if (budgetCategory && row.category !== budgetCategory) return false
+    return true
+  })
+  const claimFilterActive = Boolean(claimKeyword || claimCategory || claimStatus)
+  const budgetFilterActive = Boolean(budgetPeriod || budgetDept || budgetCategory)
 
   return (
     <div className="fs-module">
@@ -109,13 +133,13 @@ export default function ExpensesModule() {
         <Kpi label="报销总额" value={<Money value={s.total_amount || 0} />} hint={`共 ${s.total_count ?? 0} 笔`} icon="fa-solid fa-receipt" />
         <Kpi label="待审批" value={<Money value={s.pending_amount || 0} />} hint={`${s.pending_count ?? 0} 笔待处理`} icon="fa-solid fa-hourglass-half" tone="warning" />
         <Kpi label="已付款" value={<Money value={s.paid_amount || 0} />} hint={`${s.paid_count ?? 0} 笔已支付`} icon="fa-solid fa-circle-check" tone="success" />
-        <Kpi label="预算使用率" value={`${s.budget_usage_rate ?? 0}%`} hint={`预算 ${(s.budget_total || 0).toLocaleString()} · 已用 ${(s.budget_used || 0).toLocaleString()}`} icon="fa-solid fa-chart-pie" tone="info" />
+        <Kpi label="预算使用率" value={s.budget_total > 0 ? `${s.budget_usage_rate ?? 0}%` : '—'} hint={s.budget_total > 0 ? `预算 ${(s.budget_total || 0).toLocaleString()} · 已用 ${(s.budget_used || 0).toLocaleString()}` : '未设置预算，无法计算使用率'} icon="fa-solid fa-chart-pie" tone="info" />
       </div>
 
       <div className="fs-toolbar">
         <button type="button" className="btn btn-primary" onClick={() => setModal('claim')}><i className="fa-solid fa-plus" /> 新建报销</button>
         <button type="button" className="btn btn-secondary" onClick={() => setModal('budget')}><i className="fa-solid fa-chart-pie" /> 设置预算</button>
-        <button type="button" className="btn btn-secondary" onClick={reloadAll}><i className="fa-solid fa-rotate-right" /> 刷新</button>
+        <button type="button" className="btn btn-secondary" onClick={reloadAll} title="刷新费用数据" aria-label="刷新费用数据"><i className="fa-solid fa-rotate-right" /> 刷新费用数据</button>
       </div>
 
       <SubTabs
@@ -128,12 +152,30 @@ export default function ExpensesModule() {
       />
 
       {tab === 'claims' ? (
-        <Section title="费用报销单" subtitle="报销申请、审批、付款与预算控制一体化">
-          {claims.error ? <ErrorBox error={claims.error} onRetry={claims.reload} /> : (
+        <Section title="费用报销单" subtitle={claimFilterActive ? `筛选当前已加载报销单：${claimRows.length} / ${(claims.data?.data || []).length} 笔` : '报销申请、审批、付款与预算控制一体化'}>
+          <div className="fs-toolbar">
+            <Field label="单号 / 申请人 / 事由">
+              <TextInput value={claimKeyword} onChange={e => setClaimKeyword(e.target.value)} placeholder="单号、申请人或事由" aria-label="按单号或申请人筛选报销单" />
+            </Field>
+            <Field label="费用类别">
+              <SelectInput value={claimCategory} onChange={e => setClaimCategory(e.target.value)} aria-label="按费用类别筛选">
+                <option value="">全部类别</option>
+                {Object.entries(CATEGORY).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+              </SelectInput>
+            </Field>
+            <Field label="状态">
+              <SelectInput value={claimStatus} onChange={e => setClaimStatus(e.target.value)} aria-label="按报销状态筛选">
+                <option value="">全部状态</option>
+                {Object.entries(STATUS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
+              </SelectInput>
+            </Field>
+            {claimFilterActive ? <button type="button" className="btn btn-secondary btn-sm" onClick={() => { setClaimKeyword(''); setClaimCategory(''); setClaimStatus('') }}>清空筛选</button> : null}
+          </div>
+          {claims.error ? <ErrorBox error={claims.error} onRetry={claims.reload} updatedAt={claims.updatedAt} /> : (
             <Table
               loading={claims.loading}
-              rows={claims.data?.data || []}
-              empty="暂无报销单"
+              rows={claimRows}
+              empty={claimFilterActive ? '当前筛选条件下暂无报销单' : '暂无报销单'}
               columns={[
                 { key: 'claim_no', title: '单号', width: 150 },
                 { key: 'title', title: '报销事由' },
@@ -162,12 +204,30 @@ export default function ExpensesModule() {
       ) : null}
 
       {tab === 'budgets' ? (
-        <Section title="部门费用预算" subtitle="按部门与费用类别控制预算执行">
-          {budgets.error ? <ErrorBox error={budgets.error} onRetry={budgets.reload} /> : (
+        <Section title="部门费用预算" subtitle={budgetFilterActive ? `筛选当前预算：${budgetRows.length} / ${(budgets.data || []).length} 条` : '按部门与费用类别控制预算执行'}>
+          <div className="fs-toolbar">
+            <Field label="期间">
+              <TextInput type="month" value={budgetPeriod} onChange={e => setBudgetPeriod(e.target.value)} aria-label="按预算期间筛选" />
+            </Field>
+            <Field label="部门">
+              <SelectInput value={budgetDept} onChange={e => setBudgetDept(e.target.value)} aria-label="按预算部门筛选">
+                <option value="">全部部门</option>
+                {deptList.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
+              </SelectInput>
+            </Field>
+            <Field label="费用类别">
+              <SelectInput value={budgetCategory} onChange={e => setBudgetCategory(e.target.value)} aria-label="按预算费用类别筛选">
+                <option value="">全部类别</option>
+                {Object.entries(CATEGORY).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+              </SelectInput>
+            </Field>
+            {budgetFilterActive ? <button type="button" className="btn btn-secondary btn-sm" onClick={() => { setBudgetPeriod(''); setBudgetDept(''); setBudgetCategory('') }}>清空筛选</button> : null}
+          </div>
+          {budgets.error ? <ErrorBox error={budgets.error} onRetry={budgets.reload} updatedAt={budgets.updatedAt} /> : (
             <Table
               loading={budgets.loading}
-              rows={budgets.data || []}
-              empty="暂无预算数据"
+              rows={budgetRows}
+              empty={budgetFilterActive ? '当前筛选条件下暂无预算数据' : '暂无预算数据'}
               columns={[
                 { key: 'period', title: '期间', width: 90 },
                 { key: 'department_name', title: '部门' },

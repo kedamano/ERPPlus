@@ -26,8 +26,8 @@ const TABS = [
 
 export default function InventoryPage() {
   // Tab / 页码 / 搜索词写入 URL，刷新后仍停留在原位置
-  const { values, setParams } = useQueryState({ tab: 'products', page: 1, q: '' })
-  const { tab, page, q: search } = values
+  const { values, setParams } = useQueryState({ tab: 'products', page: 1, q: '', category: '', low_stock: '' })
+  const { tab, page, q: search, category: categoryFilter, low_stock: lowStock } = values
   const limit = 20
 
   const [products, setProducts] = useState([])
@@ -64,6 +64,8 @@ export default function InventoryPage() {
     setError('')
     const params = { page: p, limit }
     if (t !== 'orders' && search) params.search = search
+    if (t === 'products' && categoryFilter) params.category = categoryFilter
+    if (t === 'products' && lowStock === '1') params.low_stock = '1'
     const calls = {
       products: () => api.get('/inventory/products', { params }),
       suppliers: () => api.get('/inventory/suppliers', { params }),
@@ -80,13 +82,13 @@ export default function InventoryPage() {
       })
       .catch(e => setError(e.error || e.message || '加载失败'))
       .finally(() => setLoading(false))
-  }, [search, limit])
+  }, [search, limit, categoryFilter, lowStock])
 
   useEffect(() => { if (tab !== 'analysis') loadTab(tab, page) }, [tab, page, search, loadTab])
 
-  const switchTab = (t) => setParams({ tab: t, page: 1, q: '' })
+  const switchTab = (t) => setParams({ tab: t, page: 1, q: '', category: '', low_stock: '' }, { replace: false })
 
-  const submitSearch = () => setParams({ q: searchInput, page: 1 })
+  const submitSearch = () => setParams({ q: searchInput, page: 1 }, { replace: false })
 
   const openModal = (type, data = {}) => {
     setModal(type)
@@ -333,6 +335,15 @@ export default function InventoryPage() {
               aria-label={tab === 'products' ? '搜索产品' : '搜索供应商'}
             />
           )}
+          {tab === 'products' && (
+            <>
+              <SelectInput value={categoryFilter} onChange={e => setParams({ category: e.target.value, page: 1 }, { replace: false })} aria-label="按产品分类筛选" style={{ width: 140 }}>
+                <option value="">全部分类</option>
+                {(stats.categoryStats || []).map(item => <option key={item.category || 'none'} value={item.category || ''}>{item.category || '未分类'}</option>)}
+              </SelectInput>
+              <button type="button" className={`btn btn-sm ${lowStock === '1' ? 'btn-primary' : 'btn-secondary'}`} onClick={() => setParams({ low_stock: lowStock === '1' ? '' : '1', page: 1 }, { replace: false })} aria-pressed={lowStock === '1'} title="仅显示库存低于最低库存的产品">仅看库存预警</button>
+            </>
+          )}
           {tab === 'products' && <button className="btn btn-primary" onClick={() => openModal('product')}><i className="fa-solid fa-plus" />新增产品</button>}
           {tab === 'suppliers' && <button className="btn btn-primary" onClick={() => openModal('supplier')}><i className="fa-solid fa-plus" />新增供应商</button>}
           {tab === 'orders' && <button className="btn btn-secondary" onClick={() => setOcrOpen(true)}><i className="fa-solid fa-wand-magic-sparkles" />AI 识别单据</button>}
@@ -358,7 +369,7 @@ export default function InventoryPage() {
                 ? '点击「新建采购单」或「AI 识别单据」创建第一张采购订单'
                 : '可点击上方按钮新增，或使用批量导入',
           }}
-          pagination={{ page, limit, total, totalPages, onChange: p => setParams({ page: p }) }}
+          pagination={{ page, limit, total, totalPages, onChange: p => setParams({ page: p }, { replace: false }) }}
         />
       )}
 

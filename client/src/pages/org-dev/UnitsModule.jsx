@@ -26,10 +26,10 @@ export default function UnitsModule({ unitType = 'admin' }) {
   const [saving, setSaving] = useState(false)
   const [detailId, setDetailId] = useState('')
 
-  const units = useLoad(() => api.get('/org-dev/units', { params: { unit_type: unitType } }))
-  const allUnits = useLoad(() => api.get('/org-dev/units'))
-  const users = useLoad(() => api.get('/users', { params: { limit: 100 } }).then(listOf).catch(() => []))
-  const detail = useLoad(() => (detailId ? api.get(`/org-dev/units/${detailId}`) : Promise.resolve(null)), [detailId])
+  const units = useLoad(() => api.get('/org-dev/units', { params: { unit_type: unitType } }), [unitType], { cacheKey: `org-dev:units:${unitType}` })
+  const allUnits = useLoad(() => api.get('/org-dev/units'), [], { cacheKey: 'org-dev:units' })
+  const users = useLoad(() => api.get('/users', { params: { limit: 100 } }).then(listOf).catch(() => []), [], { cacheKey: 'users:list:100' })
+  const detail = useLoad(() => (detailId ? api.get(`/org-dev/units/${detailId}`) : Promise.resolve(null)), [detailId], { cacheKey: detailId ? `org-dev:units:detail:${detailId}` : '' })
 
   const reloadAll = () => { units.reload(); allUnits.reload(); if (detailId) detail.reload() }
   const rows = listOf(units.data)
@@ -44,6 +44,12 @@ export default function UnitsModule({ unitType = 'admin' }) {
   const activeCount = rows.filter(r => r.status === 'active').length
   const totalApproved = rows.reduce((s, r) => s + (Number(r.headcount_approved ?? r.approved_headcount) || 0), 0)
   const totalUsed = rows.reduce((s, r) => s + (Number(r.headcount_used ?? r.used_headcount) || 0), 0)
+  const overLimitCount = rows.filter(r => {
+    const approved = Number(r.headcount_approved ?? r.approved_headcount) || 0
+    const used = Number(r.headcount_used ?? r.used_headcount) || 0
+    return approved > 0 && used > approved
+  }).length
+  const unitsUnavailable = units.error && !units.data
   const userList = listOf(users.data)
   const unitList = listOf(allUnits.data)
 
@@ -117,10 +123,10 @@ export default function UnitsModule({ unitType = 'admin' }) {
   return (
     <div className="fs-module">
       <div className="fs-kpi-grid">
-        <Kpi label={`${copy.title}数量`} value={rows.length} hint={`在用 ${activeCount} 个`} icon="fa-solid fa-sitemap" />
-        <Kpi label="批准编制" value={totalApproved} hint="年度批准编制合计" icon="fa-solid fa-gauge-high" tone="info" />
-        <Kpi label="已用编制" value={totalUsed} hint={`利用率 ${totalApproved ? Math.round((totalUsed / totalApproved) * 100) : 0}%`} icon="fa-solid fa-user-group" tone="success" />
-        <Kpi label="超编组织" value={rows.filter(r => r.over_limit).length} hint="已用人数超过批准编制" icon="fa-solid fa-triangle-exclamation" tone="danger" />
+        <Kpi label={`${copy.title}数量`} value={unitsUnavailable ? '—' : rows.length} hint={`在用 ${unitsUnavailable ? '—' : activeCount} 个`} icon="fa-solid fa-sitemap" />
+        <Kpi label="批准编制" value={unitsUnavailable ? '—' : totalApproved} hint="年度批准编制合计" icon="fa-solid fa-gauge-high" tone="info" />
+        <Kpi label="已用编制" value={unitsUnavailable ? '—' : totalUsed} hint={totalApproved > 0 ? `利用率 ${Math.round((totalUsed / totalApproved) * 100)}%` : '批准编制为 0，无法计算利用率'} icon="fa-solid fa-user-group" tone="success" />
+        <Kpi label="超编组织" value={unitsUnavailable ? '—' : overLimitCount} hint="已用人数超过批准编制（仅统计有批准编制的组织）" icon="fa-solid fa-triangle-exclamation" tone="danger" />
       </div>
 
       <Section
@@ -139,32 +145,43 @@ export default function UnitsModule({ unitType = 'admin' }) {
               <option value="inactive">停用</option>
             </SelectInput>
           </Field>
-          <button type="button" className="btn btn-secondary btn-sm" onClick={units.reload}><i className="fa-solid fa-rotate-right" /> 刷新</button>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={units.reload} title="刷新当前表格" aria-label="刷新当前表格"><i className="fa-solid fa-rotate-right" /> 刷新当前表格</button>
         </div>
-        {units.error ? <ErrorBox error={units.error} onRetry={units.reload} /> : (
+        {units.error ? <ErrorBox error={units.error} onRetry={units.reload} updatedAt={units.updatedAt} /> : null}
+        {unitsUnavailable ? null : (
           <Table
             loading={units.loading}
             rows={filtered}
             empty="暂无组织数据"
             columns={[
-              { key: 'code', title: '编码', width: 120 },
-              { key: 'name', title: '名称', render: r => (
-                <button type="button" className="btn btn-link btn-sm" style={{ padding: 0 }} onClick={() => setDetailId(r.id)}>{r.name}</button>
+              { key: 'identity', title: '组织名称 / 编码', render: r => (
+                <div>
+                  <button type="button" className="btn btn-link btn-sm" style={{ padding: 0, fontWeight: 600 }} onClick={() => setDetailId(r.id)}>{r.name}</button>
+                  <div className="fs-muted">{r.code}</div>
+                </div>
               ) },
               { key: 'unit_type', title: '类型', width: 100, render: r => { const meta = UNIT_TYPES[r.unit_type] || { label: r.unit_type, tone: 'neutral' }; return <Badge tone={meta.tone}>{meta.label}</Badge> } },
-              { key: 'parent_name', title: '上级组织', render: r => r.parent_name || '-' },
               { key: 'leader_name', title: '负责人', render: r => r.leader_name || '-' },
-              { key: 'headcount', title: '编制（用/批）', align: 'right', render: r => `${r.headcount_used ?? r.used_headcount ?? 0}/${r.headcount_approved ?? r.approved_headcount ?? 0}` },
+              { key: 'headcount', title: '用编/批准', align: 'right', render: r => {
+                const approved = Number(r.headcount_approved ?? r.approved_headcount) || 0
+                const used = Number(r.headcount_used ?? r.used_headcount) || 0
+                return <span style={{ color: approved > 0 && used > approved ? 'var(--danger)' : undefined }}>{used}/{approved > 0 ? approved : '—'}</span>
+              } },
               { key: 'positions_count', title: '岗位', align: 'right', render: r => r.positions_count ?? 0 },
               { key: 'status', title: '状态', width: 80, render: r => { const st = STATUS_META[r.status] || { label: r.status, tone: 'neutral' }; return <Badge tone={st.tone}>{st.label}</Badge> } },
-              { key: 'actions', title: '操作', width: 230, render: r => (
+              { key: 'actions', title: '操作', width: 200, render: r => (
                 <div className="fs-row-actions">
                   <button type="button" className="btn btn-secondary btn-sm" onClick={() => setDetailId(r.id)}>详情</button>
                   {canManage ? (
                     <>
                       <button type="button" className="btn btn-secondary btn-sm" onClick={() => openEdit(r)}>编辑</button>
-                      <button type="button" className="btn btn-secondary btn-sm" onClick={() => toggleStatus(r)}>{r.status === 'active' ? '停用' : '启用'}</button>
-                      <button type="button" className="btn btn-danger btn-sm" onClick={() => remove(r)}>删除</button>
+                      <details className="fs-more">
+                        <summary className="btn btn-secondary btn-sm">更多</summary>
+                        <div className="fs-more-menu">
+                          <button type="button" className="btn btn-secondary btn-sm" onClick={() => toggleStatus(r)}>{r.status === 'active' ? '停用' : '启用'}</button>
+                          <button type="button" className="btn btn-danger btn-sm" onClick={() => remove(r)}>删除</button>
+                        </div>
+                      </details>
                     </>
                   ) : null}
                 </div>
@@ -240,7 +257,7 @@ export default function UnitsModule({ unitType = 'admin' }) {
           onClose={() => setDetailId('')}
           footer={<button type="button" className="btn btn-secondary" onClick={() => setDetailId('')}>关闭</button>}
         >
-          {detail.error ? <ErrorBox error={detail.error} onRetry={detail.reload} /> : detail.loading ? (
+          {detail.error ? <ErrorBox error={detail.error} onRetry={detail.reload} updatedAt={detail.updatedAt} /> : detail.loading ? (
             <div className="fs-loading" role="status"><div className="spinner" /><span>加载中...</span></div>
           ) : d ? (
             <div className="fs-detail">

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useQueryState } from '../../hooks/useQueryState'
 import api from '../../utils/api'
 import Modal from '../../components/ui/Modal'
 import { notifyError, notifySuccess } from '../../utils/feedback'
@@ -18,7 +19,9 @@ const ADJ_STATUS = {
 }
 
 export default function InventoryAccountingModule() {
-  const [tab, setTab] = useState('records')
+  const { values, setParams } = useQueryState({ tab: 'records' })
+  const tab = values.tab
+  const setTab = (next) => setParams({ tab: next }, { replace: false })
   const [period, setPeriod] = useState(currentPeriod())
   const [queryPeriod, setQueryPeriod] = useState(currentPeriod())
   const [modal, setModal] = useState(null)
@@ -80,9 +83,16 @@ export default function InventoryAccountingModule() {
         <Field label="核算期间">
           <TextInput  type="month" value={period} onChange={e => setPeriod(e.target.value)} />
         </Field>
-        <button type="button" className="btn btn-primary" onClick={() => setQueryPeriod(period)}><i className="fa-solid fa-magnifying-glass" /> 查询</button>
-        <button type="button" className="btn btn-secondary" onClick={calculate}><i className="fa-solid fa-calculator" /> 计算本期成本</button>
+        <button type="button" className="btn btn-primary" onClick={() => setQueryPeriod(period)} title="按所选期间查询成本记录与估值" aria-label="查询所选期间"><i className="fa-solid fa-magnifying-glass" /> 查询</button>
         <button type="button" className="btn btn-secondary" onClick={() => setModal('adjustment')}><i className="fa-solid fa-plus" /> 新增调整单</button>
+      </div>
+
+      <div className="fs-calc-bar">
+        <div>
+          <strong>本期成本计算</strong>
+          <span>按移动加权平均法重算 {queryPeriod} 期间成本；切换期间只查询，不会自动触发重算。</span>
+        </div>
+        <button type="button" className="btn btn-secondary" onClick={calculate} title="重算当前查询期间的成本记录" aria-label="计算本期成本"><i className="fa-solid fa-calculator" /> 计算本期成本</button>
       </div>
 
       <SubTabs
@@ -97,7 +107,7 @@ export default function InventoryAccountingModule() {
 
       {tab === 'records' ? (
         <Section title="存货成本记录" subtitle="移动加权平均法核算入库、出库与期末成本">
-          {records.error ? <ErrorBox error={records.error} onRetry={records.reload} /> : (
+          {records.error ? <ErrorBox error={records.error} onRetry={records.reload} updatedAt={records.updatedAt} /> : (
             <Table
               loading={records.loading}
               rows={records.data?.data || []}
@@ -120,7 +130,7 @@ export default function InventoryAccountingModule() {
 
       {tab === 'valuation' ? (
         <Section title="存货估值表" subtitle={`期间 ${valuation.data?.period || queryPeriod}`}>
-          {valuation.error ? <ErrorBox error={valuation.error} onRetry={valuation.reload} /> : (
+          {valuation.error ? <ErrorBox error={valuation.error} onRetry={valuation.reload} updatedAt={valuation.updatedAt} /> : (
             <>
               <Table
                 loading={valuation.loading}
@@ -146,7 +156,7 @@ export default function InventoryAccountingModule() {
 
       {tab === 'adjustments' ? (
         <Section title="成本调整单" subtitle="跌价准备与成本差异调整，审批后自动更新期末成本">
-          {adjustments.error ? <ErrorBox error={adjustments.error} onRetry={adjustments.reload} /> : (
+          {adjustments.error ? <ErrorBox error={adjustments.error} onRetry={adjustments.reload} updatedAt={adjustments.updatedAt} /> : (
             <Table
               loading={adjustments.loading}
               rows={adjustments.data?.data || []}

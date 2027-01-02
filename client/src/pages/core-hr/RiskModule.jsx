@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useQueryState } from '../../hooks/useQueryState'
 import api from '../../utils/api'
 import { notifyError, notifySuccess } from '../../utils/feedback'
 import { Kpi, Section, useLoad, ErrorBox, Table, Field, Loading, SubTabs, Badge } from '../finance-suite/shared'
@@ -7,7 +8,9 @@ import { SelectInput, TextInput } from '../../components/ui/FormControls'
 import FieldValue from '../../components/ui/FieldValue'
 
 export default function RiskModule() {
-  const [tab, setTab] = useState('risk')
+  const { values, setParams } = useQueryState({ tab: 'risk' })
+  const tab = values.tab
+  const setTab = (next) => setParams({ tab: next }, { replace: false })
   const risk = useLoad(() => api.get('/core-hr/risk'))
   const [riskOpen, setRiskOpen] = useState(false)
   const [riskForm, setRiskForm] = useState({ risk_type: 'compliance', severity: 'medium', title: '', detail: '' })
@@ -61,10 +64,11 @@ export default function RiskModule() {
   }
 
   if (risk.loading && !risk.data) return <Loading text="加载用工风控..." />
-  if (risk.error) return <ErrorBox error={risk.error} onRetry={risk.reload} />
+  if (risk.error && !risk.data) return <ErrorBox error={risk.error} onRetry={risk.reload} updatedAt={risk.updatedAt} />
 
   return (
     <div className="fs-module">
+      {risk.error ? <ErrorBox error={risk.error} onRetry={risk.reload} updatedAt={risk.updatedAt} /> : null}
       <div className="fs-kpi-grid">
         <Kpi label="风险事件总数" value={summary.total ?? 0} hint={`待处理 ${summary.open ?? 0} 项`} icon="fa-solid fa-shield-halved" />
         <Kpi label="高风险" value={summary.high ?? 0} hint="需优先处理" icon="fa-solid fa-triangle-exclamation" tone="danger" />

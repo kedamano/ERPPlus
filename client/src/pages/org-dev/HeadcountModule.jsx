@@ -1,29 +1,36 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import api from '../../utils/api'
 import Modal from '../../components/ui/Modal'
 import { notifyError, notifySuccess } from '../../utils/feedback'
 import {
   Kpi, Section, Badge, useLoad, ErrorBox, Table, SubTabs, Field,
-  UNIT_TYPES, STATUS_META, RULE_TYPES, useCanManage, listOf,
+  UNIT_TYPES, STATUS_META, RULE_TYPES, useCanManage, listOf, headcountMeta, headcountTotalsMeta,
 } from './shared'
 import { NumberInput, SearchInput, SelectInput, TextArea, TextInput } from '../../components/ui/FormControls'
+import { useQueryState } from '../../hooks/useQueryState'
 
 const currentYear = new Date().getFullYear()
 
 export default function HeadcountModule() {
   const canManage = useCanManage('headcount')
-  const [tab, setTab] = useState('usage')
-  const [year, setYear] = useState(currentYear)
-  const [yearInput, setYearInput] = useState(String(currentYear))
+  const { values, setParams } = useQueryState({ tab: 'usage', year: currentYear })
+  const tab = values.tab
+  const year = Number(values.year) || currentYear
+  const [yearInput, setYearInput] = useState(String(year))
   const [keyword, setKeyword] = useState('')
   const [modal, setModal] = useState(null)
   const [form, setForm] = useState({})
   const [saving, setSaving] = useState(false)
 
-  const overview = useLoad(() => api.get('/org-dev/headcount/overview', { params: { year } }), [year])
-  const plans = useLoad(() => api.get('/org-dev/headcount/plans', { params: { year } }), [year])
-  const rules = useLoad(() => api.get('/org-dev/headcount/rules'))
-  const units = useLoad(() => api.get('/org-dev/units'))
+  useEffect(() => { setYearInput(String(year)) }, [year])
+
+  const overview = useLoad(() => api.get('/org-dev/headcount/overview', { params: { year } }), [year], { cacheKey: `org-dev:headcount:overview:${year}` })
+  const plans = useLoad(() => api.get('/org-dev/headcount/plans', { params: { year } }), [year], { cacheKey: `org-dev:headcount:plans:${year}` })
+  const rules = useLoad(() => api.get('/org-dev/headcount/rules'), [], { cacheKey: 'org-dev:headcount:rules' })
+  const units = useLoad(() => api.get('/org-dev/units'), [], { cacheKey: 'org-dev:units' })
+
+  const setTab = (next) => setParams({ tab: next }, { replace: false })
+  const setYear = (next) => setParams({ year: next }, { replace: false })
 
   const reloadAll = () => { overview.reload(); plans.reload(); rules.reload() }
   const unitList = listOf(units.data)
@@ -35,6 +42,7 @@ export default function HeadcountModule() {
   const planRows = listOf(plans.data)
   const ruleRows = listOf(rules.data)
   const totals = overview.data?.totals || {}
+  const totalMeta = headcountTotalsMeta(totals, overview.data?.rows || [])
 
   const openPlanModal = (row = null) => {
     setForm(row ? {
@@ -137,10 +145,10 @@ export default function HeadcountModule() {
   return (
     <div className="fs-module">
       <div className="fs-kpi-grid">
-        <Kpi label="计划编制" value={totals.planned_headcount ?? 0} hint={`${year} 年度计划`} icon="fa-solid fa-clipboard-list" />
-        <Kpi label="批准编制" value={totals.approved_headcount ?? 0} hint={`可用 ${totals.available_headcount ?? 0}`} icon="fa-solid fa-circle-check" tone="info" />
-        <Kpi label="已用编制" value={totals.used_headcount ?? 0} hint="占编任职人数" icon="fa-solid fa-user-group" tone="success" />
-        <Kpi label="编制利用率" value={`${totals.usage_rate ?? 0}%`} hint={`超编组织 ${totals.over_limit_units ?? 0} 个`} icon="fa-solid fa-gauge-high" tone={totals.over_limit_units ? 'danger' : 'warning'} />
+        <Kpi label="计划编制" value={totalMeta.hasPlan ? (totals.planned_headcount ?? 0) : '—'} hint={totalMeta.hasPlan ? `${year} 年度计划` : '尚未制定年度编制计划'} icon="fa-solid fa-clipboard-list" />
+        <Kpi label="批准编制" value={totalMeta.approvedDisplay} hint={totalMeta.hasPlan ? `可用 ${totalMeta.availableDisplay}` : '尚未制定编制计划'} icon="fa-solid fa-circle-check" tone="info" />
+        <Kpi label="已用编制" value={totals.used_headcount ?? 0} hint="占编任职人数（独立展示）" icon="fa-solid fa-user-group" tone="success" />
+        <Kpi label="编制利用率" value={totalMeta.usageDisplay} hint={totalMeta.hasDenominator ? `超编组织 ${totalMeta.overLimitUnits} 个` : `${totalMeta.usageReason}；超编组织 ${totalMeta.overLimitUnits} 个`} icon="fa-solid fa-gauge-high" tone={totalMeta.overLimitUnits ? 'danger' : 'warning'} />
       </div>
 
       <SubTabs
@@ -159,12 +167,13 @@ export default function HeadcountModule() {
           subtitle={`${year} 年度 · 按组织展示计划、批准、已用与使用率`}
           actions={(
             <div className="fs-row-actions">
-              <SearchInput style={{ width: 180 }} value={keyword} onChange={e => setKeyword(e.target.value)} placeholder="搜索组织" />
-              <button type="button" className="btn btn-secondary btn-sm" onClick={overview.reload}><i className="fa-solid fa-rotate-right" /> 刷新</button>
+              <SearchInput style={{ width: 180 }} value={keyword} onChange={e => setKeyword(e.target.value)} placeholder="筛选当前范围内的组织" aria-label="筛选当前范围内的组织" />
+              <button type="button" className="btn btn-secondary btn-sm" onClick={overview.reload} title="刷新当前表格" aria-label="刷新当前表格"><i className="fa-solid fa-rotate-right" /> 刷新当前表格</button>
             </div>
           )}
         >
-          {overview.error ? <ErrorBox error={overview.error} onRetry={overview.reload} /> : (
+          {overview.error ? <ErrorBox error={overview.error} onRetry={overview.reload} updatedAt={overview.updatedAt} /> : null}
+          {overview.error && !overview.data ? null : (
             <Table
               loading={overview.loading}
               rows={usageRows}
@@ -176,17 +185,21 @@ export default function HeadcountModule() {
                     <div className="fs-muted">{r.code} · {(UNIT_TYPES[r.unit_type] || {}).label || r.unit_type}</div>
                   </div>
                 ) },
-                { key: 'planned_headcount', title: '计划', align: 'right' },
-                { key: 'approved_headcount', title: '批准', align: 'right' },
-                { key: 'used_headcount', title: '已用', align: 'right' },
-                { key: 'available_headcount', title: '可用', align: 'right', render: r => <span style={{ color: r.available_headcount < 0 ? 'var(--danger)' : undefined }}>{r.available_headcount}</span> },
-                { key: 'usage_rate', title: '使用率', width: 170, render: r => (
-                  <div className="od-progress-label">
-                    <div className="od-progress"><div className={`od-progress-bar ${r.over_limit ? 'danger' : r.usage_rate >= 90 ? 'warning' : ''}`.trim()} style={{ width: `${Math.max(0, Math.min(100, Number(r.usage_rate) || 0))}%` }} /></div>
-                    <span>{r.usage_rate ?? 0}%</span>
-                  </div>
-                ) },
-                { key: 'status', title: '状态', width: 90, render: r => r.over_limit ? <Badge tone="danger">超编</Badge> : r.approved_headcount > 0 ? <Badge tone="success">正常</Badge> : <Badge tone="neutral">未编制</Badge> },
+                { key: 'planned_headcount', title: '计划', align: 'right', render: r => headcountMeta(r).plannedDisplay },
+                { key: 'approved_headcount', title: '批准', align: 'right', render: r => headcountMeta(r).approvedDisplay },
+                { key: 'used_headcount', title: '已用', align: 'right', render: r => r.used_headcount ?? 0 },
+                { key: 'available_headcount', title: '可用', align: 'right', render: r => { const meta = headcountMeta(r); return <span style={{ color: meta.hasPlan && meta.available < 0 ? 'var(--danger)' : undefined }}>{meta.availableDisplay}</span> } },
+                { key: 'usage_rate', title: '使用率', width: 190, render: r => {
+                  const meta = headcountMeta(r)
+                  if (!meta.hasDenominator) return <div className="fs-muted" title={meta.usageReason}><span>—</span><div style={{ fontSize: 11 }}>{meta.usageReason}</div></div>
+                  return (
+                    <div className="od-progress-label">
+                      <div className="od-progress"><div className={`od-progress-bar ${r.over_limit ? 'danger' : r.usage_rate >= 90 ? 'warning' : ''}`.trim()} style={{ width: `${Math.max(0, Math.min(100, Number(r.usage_rate) || 0))}%` }} /></div>
+                      <span>{meta.usageDisplay}</span>
+                    </div>
+                  )
+                } },
+                { key: 'status', title: '状态', width: 100, render: r => { const meta = headcountMeta(r); return <Badge tone={meta.tone}>{meta.label}</Badge> } },
                 { key: 'rules', title: '适用规则', render: r => (r.rules || []).length ? (
                   <div className="fs-tag-row">{r.rules.map(rule => <span className="fs-tag" key={rule.id}>{rule.name}</span>)}</div>
                 ) : <span className="fs-muted">-</span> },
@@ -215,7 +228,8 @@ export default function HeadcountModule() {
             </div>
           )}
         >
-          {plans.error ? <ErrorBox error={plans.error} onRetry={plans.reload} /> : (
+          {plans.error ? <ErrorBox error={plans.error} onRetry={plans.reload} updatedAt={plans.updatedAt} /> : null}
+          {plans.error && !plans.data ? null : (
             <Table
               loading={plans.loading}
               rows={planRows}
@@ -246,7 +260,8 @@ export default function HeadcountModule() {
           subtitle="总量控制策略与特殊占编规则"
           actions={canManage ? <button type="button" className="btn btn-primary btn-sm" onClick={() => openRuleModal()}><i className="fa-solid fa-plus" /> 新增规则</button> : null}
         >
-          {rules.error ? <ErrorBox error={rules.error} onRetry={rules.reload} /> : (
+          {rules.error ? <ErrorBox error={rules.error} onRetry={rules.reload} updatedAt={rules.updatedAt} /> : null}
+          {rules.error && !rules.data ? null : (
             <Table
               loading={rules.loading}
               rows={ruleRows}

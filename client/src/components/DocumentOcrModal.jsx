@@ -20,7 +20,7 @@ const ACCEPT = 'image/png,image/jpeg,image/webp'
  * 用户在这里核对、修改后点击「应用到表单」，再在业务表单中确认保存。
  * 识别结果不会自动落库。
  */
-export default function DocumentOcrModal({ open, onClose, defaultDocType = 'invoice', onApply }) {
+export default function DocumentOcrModal({ open, onClose, defaultDocType = 'invoice', onApply, onManual }) {
   const [status, setStatus] = useState(null)
   const [docType, setDocType] = useState(defaultDocType)
   const [file, setFile] = useState(null)
@@ -128,12 +128,18 @@ export default function DocumentOcrModal({ open, onClose, defaultDocType = 'invo
           <i className="fa-solid fa-triangle-exclamation" />
           <span>
             {status.loadError
-              ? '无法获取识别服务状态，请检查网络后重试；你仍可关闭弹窗后手动填写表单。'
-              : '未配置 GLM_API_KEY，单据识别暂不可用；你仍可关闭弹窗后手动填写表单。'}
+              ? '无法获取识别服务状态，请检查网络后重试；你仍可改用手工录入。'
+              : '未配置 GLM_API_KEY，单据识别暂不可用；你仍可改用手工录入。'}
           </span>
+          {onManual ? (
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => { onClose?.(); onManual() }}>
+              <i className="fa-solid fa-pen-to-square" /> 手工录入
+            </button>
+          ) : null}
         </div>
       )}
 
+      <div className="ocr-supported">支持类型：发票、采购订单、销售订单、收据</div>
       <div className="ocr-type-row" role="tablist" aria-label="单据类型">
         {DOC_TYPES.map(t => (
           <button

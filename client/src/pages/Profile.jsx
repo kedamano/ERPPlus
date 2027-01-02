@@ -4,11 +4,14 @@ import api from '../utils/api'
 import { errorMessage, notifyError, notifySuccess } from '../utils/feedback'
 import './SharedPages.css'
 import { TextInput } from '../components/ui/FormControls'
+import { useQueryState } from '../hooks/useQueryState'
 
 export default function Profile() {
   const { user, login } = useContext(AuthContext)
-  const [activeSection, setActiveSection] = useState('profile')
+  const { values, setParams } = useQueryState({ tab: 'profile' })
+  const activeSection = values.tab
   const [userInfo, setUserInfo] = useState(null)
+  const [originalInfo, setOriginalInfo] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
@@ -21,12 +24,32 @@ export default function Profile() {
     setError('')
     api.get('/auth/me').then(data => {
       setUserInfo(data)
+      setOriginalInfo(data)
     }).catch(e => {
       setError(e?.error || e?.message || '加载个人信息失败')
     }).finally(() => setLoading(false))
   }, [])
 
   useEffect(() => { loadProfile() }, [loadProfile])
+
+  const dirty = Boolean(userInfo && originalInfo && (
+    (userInfo.full_name || '') !== (originalInfo.full_name || '')
+    || (userInfo.email || '') !== (originalInfo.email || '')
+    || (userInfo.phone || '') !== (originalInfo.phone || '')
+  ))
+
+  const setActiveSection = (next) => {
+    if (next === activeSection) return
+    if (dirty && activeSection === 'profile' && !window.confirm('个人资料有未保存修改，切换标签不会保存。确定离开吗？')) return
+    setParams({ tab: next }, { replace: false })
+  }
+
+  useEffect(() => {
+    if (!dirty) return undefined
+    const onBeforeUnload = (e) => { e.preventDefault(); e.returnValue = '' }
+    window.addEventListener('beforeunload', onBeforeUnload)
+    return () => window.removeEventListener('beforeunload', onBeforeUnload)
+  }, [dirty])
 
   const handleSaveProfile = async () => {
     if (!userInfo.full_name?.trim()) return notifyError(null, '姓名不能为空')
@@ -41,6 +64,7 @@ export default function Profile() {
       }
       await api.put('/users/' + userInfo.id, payload)
       login({ ...user, ...payload }, localStorage.getItem('erp_token'))
+      setOriginalInfo(prev => ({ ...prev, ...payload }))
       notifySuccess('个人资料更新成功')
     } catch (e) {
       notifyError(e, '更新失败')
@@ -148,6 +172,7 @@ export default function Profile() {
                   )}
                 </div>
               </div>
+              {dirty ? <div className="alert alert-warning" role="status">个人资料有未保存修改，切换标签不会保存。</div> : null}
               <div className="form-row">
                 <div className="form-group">
                   <label className="form-label" htmlFor="profile-name">姓名</label>
@@ -170,9 +195,10 @@ export default function Profile() {
                 </div>
               </div>
               <div style={{ marginTop: 8 }}>
-                <button className="btn btn-primary" onClick={handleSaveProfile} disabled={saving}>
+                <button className="btn btn-primary" onClick={handleSaveProfile} disabled={saving || !dirty}>
                   {saving ? <><i className="fa-solid fa-spinner fa-spin" />保存中...</> : <><i className="fa-solid fa-check" />保存修改</>}
                 </button>
+                {dirty ? <span className="fs-muted" style={{ marginLeft: 10 }}>有未保存修改</span> : null}
               </div>
             </>
           )}
@@ -194,19 +220,19 @@ export default function Profile() {
               <form onSubmit={handleChangePassword} style={{ maxWidth: 360 }}>
                 <div className="form-group">
                   <label className="form-label" htmlFor="pwd-old">原密码</label>
-                  <TextInput id="pwd-old"  type="password" required
+                  <TextInput id="pwd-old" type="password" required autoComplete="current-password"
                     value={pwdForm.oldPassword}
                     onChange={e => setPwdForm(f => ({ ...f, oldPassword: e.target.value }))} />
                 </div>
                 <div className="form-group">
                   <label className="form-label" htmlFor="pwd-new">新密码</label>
-                  <TextInput id="pwd-new"  type="password" required placeholder="至少8位，含字母和数字"
+                  <TextInput id="pwd-new" type="password" required autoComplete="new-password" placeholder="至少8位，含字母和数字"
                     value={pwdForm.newPassword}
                     onChange={e => setPwdForm(f => ({ ...f, newPassword: e.target.value }))} />
                 </div>
                 <div className="form-group">
                   <label className="form-label" htmlFor="pwd-confirm">确认新密码</label>
-                  <TextInput id="pwd-confirm"  type="password" required
+                  <TextInput id="pwd-confirm" type="password" required autoComplete="new-password"
                     value={pwdForm.confirmPassword}
                     onChange={e => setPwdForm(f => ({ ...f, confirmPassword: e.target.value }))} />
                 </div>

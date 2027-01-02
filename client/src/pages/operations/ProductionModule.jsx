@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { useQueryState } from '../../hooks/useQueryState'
 import api from '../../utils/api'
 import { notifyError, notifySuccess } from '../../utils/feedback'
 import Modal from '../../components/ui/Modal'
@@ -21,7 +22,9 @@ const emptyQuality = { inspection_no: '', work_order_id: '', product_id: '', bat
 
 export default function ProductionModule() {
   const canManage = useCanManage('production')
-  const [tab, setTab] = useState('overview')
+  const { values, setParams } = useQueryState({ tab: 'overview' })
+  const tab = values.tab
+  const setTab = (next) => setParams({ tab: next }, { replace: false })
   const [planModal, setPlanModal] = useState(null)
   const [orderModal, setOrderModal] = useState(null)
   const [qualityModal, setQualityModal] = useState(null)
@@ -122,7 +125,7 @@ export default function ProductionModule() {
         <>
           <div className="fs-kpi-grid">
             <Kpi label="生产计划" value={summary.plans?.total || 0} hint={`进行中 ${summary.plans?.in_progress || 0} · 已完成 ${summary.plans?.completed || 0}`} icon="fa-solid fa-calendar-check" />
-            <Kpi label="计划完成量" value={`${Math.round(summary.plans?.completed_qty || 0)} / ${Math.round(summary.plans?.planned_qty || 0)}`} hint="累计完工 / 计划数量" icon="fa-solid fa-boxes-packing" />
+            <Kpi label="计划完成量" value={`${Math.round(summary.plans?.completed_qty || 0)} / ${Math.round(summary.plans?.planned_qty || 0)}`} hint={summary.plans?.planned_qty > 0 ? `计划完成率 ${Math.round((summary.plans.completed_qty / summary.plans.planned_qty) * 100)}% · 累计完工 / 计划数量` : '尚未制定计划数量'} icon="fa-solid fa-boxes-packing" />
             <Kpi label="生产工单" value={summary.orders?.total || 0} hint={`待排产 ${summary.orders?.pending || 0} · 生产中 ${summary.orders?.in_progress || 0}`} icon="fa-solid fa-industry" />
             <Kpi label="质检合格率" value={`${summary.quality?.pass_rate || 0}%`} hint={`抽检 ${Math.round(summary.quality?.sample_qty || 0)} 件 · 不合格 ${summary.quality?.failed || 0} 单`} icon="fa-solid fa-clipboard-check" tone={(summary.quality?.pass_rate || 0) < 95 ? 'danger' : 'primary'} />
           </div>

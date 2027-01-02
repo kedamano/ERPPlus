@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import api from '../utils/api'
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts'
 import DataTable from '../components/ui/DataTable'
@@ -10,6 +10,8 @@ import DocumentOcrModal from '../components/DocumentOcrModal'
 import { matchByName } from '../utils/ocrMatch'
 import { formatMoney, normalizeCurrencyList } from '../utils/currency'
 import { NumberInput, SelectInput, TextInput } from '../components/ui/FormControls'
+import { Link } from 'react-router-dom'
+import { ErrorBox, Loading } from './finance-suite/shared'
 
 const ACCOUNT_TYPE = {
   asset: { label: '资产', cls: 'badge-primary' },
@@ -48,14 +50,18 @@ const TABS = [
 
 export default function FinancePage() {
   // Tab / 页码 / 筛选写入 URL：刷新后保持原位置
-  const { values, setParams } = useQueryState({ tab: 'dashboard', page: 1, vstatus: '', istatus: '' })
-  const { tab, page, vstatus, istatus } = values
+  const { values, setParams } = useQueryState({ tab: 'dashboard', page: 1, vstatus: '', istatus: '', action: '' })
+  const { tab, page, vstatus, istatus, action } = values
   const limit = 20
+  const loadSeq = useRef(0)
 
   const [vouchers, setVouchers] = useState([])
   const [invoices, setInvoices] = useState([])
   const [accounts, setAccounts] = useState([])
   const [stats, setStats] = useState({})
+  const [statsError, setStatsError] = useState(null)
+  const [statsReady, setStatsReady] = useState(false)
+  const [statsUpdatedAt, setStatsUpdatedAt] = useState(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [modal, setModal] = useState(null)
@@ -77,13 +83,24 @@ export default function FinancePage() {
   const [ocrOpen, setOcrOpen] = useState(false)
   const [currencies, setCurrencies] = useState([])
 
-  const refreshStats = () => api.get('/finance/stats').then(setStats).catch(() => {})
+  const refreshStats = () => {
+    setStatsError(null)
+    return api.get('/finance/stats')
+      .then(res => { setStats(res || {}); setStatsReady(true); setStatsUpdatedAt(Date.now()); setStatsError(null) })
+      .catch(err => setStatsError(err))
+  }
 
   useEffect(() => {
     refreshStats()
     api.get('/finance/accounts').then(setAccounts).catch(() => {})
     api.get('/currencies').then(r => setCurrencies(normalizeCurrencyList(r))).catch(() => {})
   }, [])
+
+  useEffect(() => {
+    if (action !== 'ocr') return
+    setOcrOpen(true)
+    setParams({ action: '' }, { replace: true })
+  }, [action, setParams])
 
   // 发票弹窗需要客户/供应商下拉，用于提交真实 ID 而非自由文本
   const loadInvoiceParties = () => Promise.all([
@@ -129,32 +146,58 @@ export default function FinancePage() {
    * vouchers → 凭证；sales → 应收；purchase → 应付。
    * （历史上把 tab 直接当接口键用，导致应收/应付页签始终取不到数据。）
    */
-  const loadTab = useCallback((t, p) => {
+  const loadTab = useCallback(async (t, p) => {
     if (t === 'dashboard' || t === 'accounts') return Promise.resolve()
+    const seq = ++loadSeq.current
     setLoading(true)
     setError('')
-    const params = { page: p, limit }
-    const request = t === 'vouchers'
-      ? api.get('/finance/vouchers', { params: { ...params, ...(vstatus ? { status: vstatus } : {}) } })
-      : api.get('/finance/invoices', { params: { ...params, type: t, ...(istatus ? { status: istatus } : {}) } })
-    return request
-      .then(r => {
-        const rows = r.data || []
-        if (t === 'vouchers') setVouchers(rows)
-        else setInvoices(rows)
+    try {
+      if (t === 'vouchers') {
+        const r = await api.get('/finance/vouchers', { params: { page: p, limit, ...(vstatus ? { status: vstatus } : {}) } })
+        if (seq !== loadSeq.current) return
+        setVouchers(r.data || [])
         setTotal(r.total || 0)
         setTotalPages(r.totalPages || 1)
-      })
-      .catch(e => setError(e.error || e.message || '加载失败'))
-      .finally(() => setLoading(false))
+        return
+      }
+      if (t === 'sales' && istatus === 'overdue') {
+        const fetchAll = async (status) => {
+          const first = await api.get('/finance/invoices', { params: { page: 1, limit: 100, type: 'sales', status } })
+          const pages = first.totalPages || 1
+          if (pages <= 1) return first.data || []
+          const rest = await Promise.all(Array.from({ length: pages - 1 }, (_, i) => api.get('/finance/invoices', { params: { page: i + 2, limit: 100, type: 'sales', status } })))
+          return [...(first.data || []), ...rest.flatMap(r => r.data || [])]
+        }
+        const [unpaid, partial] = await Promise.all([fetchAll('unpaid'), fetchAll('partial')])
+        if (seq !== loadSeq.current) return
+        const today = new Date().toISOString().slice(0, 10)
+        const overdueRows = [...unpaid, ...partial]
+          .filter(inv => inv.due_date && inv.due_date < today)
+          .sort((a, b) => String(a.due_date).localeCompare(String(b.due_date)))
+        const start = (p - 1) * limit
+        setInvoices(overdueRows.slice(start, start + limit))
+        setTotal(overdueRows.length)
+        setTotalPages(Math.max(1, Math.ceil(overdueRows.length / limit)))
+        return
+      }
+      const r = await api.get('/finance/invoices', { params: { page: p, limit, type: t, ...(istatus ? { status: istatus } : {}) } })
+      if (seq !== loadSeq.current) return
+      setInvoices(r.data || [])
+      setTotal(r.total || 0)
+      setTotalPages(r.totalPages || 1)
+    } catch (e) {
+      if (seq === loadSeq.current) setError(e.error || e.message || '加载失败')
+    } finally {
+      if (seq === loadSeq.current) setLoading(false)
+    }
   }, [vstatus, istatus, limit])
 
   useEffect(() => { loadTab(tab, page) }, [tab, page, vstatus, istatus, loadTab])
 
-  const switchTab = (t) => setParams({ tab: t, page: 1, vstatus: '', istatus: '' })
+  const switchTab = (t) => setParams({ tab: t, page: 1, vstatus: '', istatus: '' }, { replace: false })
   const openModal = (type) => { setModal(type); setForm({}); setModalError('') }
   const closeModal = () => { setModal(null); setForm({}); setModalError('') }
-  const handlePageChange = (p) => setParams({ page: p })
+  const handlePageChange = (p) => setParams({ page: p }, { replace: false })
 
   const saveVoucher = async () => {
     if (!voucherItems.length) { setModalError('请添加至少一条凭证明细'); return }
@@ -336,6 +379,9 @@ export default function FinancePage() {
 
       {tab === 'dashboard' && (
         <div>
+          {statsError ? <ErrorBox error={statsError} onRetry={refreshStats} updatedAt={statsUpdatedAt} /> : null}
+          {!statsReady && !statsError ? <Loading text="加载财务概览..." /> : null}
+          {statsReady ? (
           <div className="stats-grid">
             <div className="stat-card">
               <div className="stat-icon" style={{ background: 'var(--primary-light)', color: 'var(--primary)' }}><i className="fa-solid fa-building-columns" /></div>
@@ -348,7 +394,8 @@ export default function FinancePage() {
               <div className="stat-icon" style={{ background: 'var(--primary-light)', color: 'var(--primary)' }}><i className="fa-solid fa-file-invoice-dollar" /></div>
               <div className="stat-content">
                 <div className="stat-value">¥{((stats.receivables || 0) / 10000).toFixed(0)}万</div>
-                <div className="stat-label">应收账款</div>
+                <div className="stat-label">未收发票余额</div>
+                <div className="stat-sub">销售发票未收余额（财务管理口径）</div>
                 {stats.overdueReceivables > 0 && <div className="stat-change down">逾期 {stats.overdueReceivables} 笔</div>}
               </div>
             </div>
@@ -356,7 +403,8 @@ export default function FinancePage() {
               <div className="stat-icon" style={{ background: 'var(--danger-soft)', color: 'var(--danger)' }}><i className="fa-solid fa-arrow-up-from-bracket" /></div>
               <div className="stat-content">
                 <div className="stat-value">¥{((stats.payables || 0) / 10000).toFixed(0)}万</div>
-                <div className="stat-label">应付账款</div>
+                <div className="stat-label">未付发票余额</div>
+                <div className="stat-sub">采购发票未付余额（财务管理口径）</div>
               </div>
             </div>
             <div className="stat-card">
@@ -366,6 +414,10 @@ export default function FinancePage() {
                 <div className="stat-label">总资产</div>
               </div>
             </div>
+          </div>
+          ) : null}
+          <div className="fs-muted" style={{ marginTop: 8 }}>
+            本页「未收发票余额」统计销售发票未收余额；财务云 <Link to="/finance-suite/ar">应收管理</Link> 统计应收单据余额，两者口径不同。概览与简化资产负债表仅汇总银行余额、未收/未付发票与总资产，不含完整科目余额。
           </div>
 
           <div className="grid-2">
@@ -413,7 +465,7 @@ export default function FinancePage() {
                   {[
                     { name: '库存现金', val: stats.cashBalance },
                     { name: '银行存款', val: stats.bankBalance },
-                    { name: '应收账款', val: stats.receivables },
+                    { name: '未收发票余额', val: stats.receivables },
                   ].map(item => (
                     <div key={item.name} style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 0', borderBottom: '1px solid var(--border)', fontSize: 14 }}>
                       <span>{item.name}</span>
@@ -450,7 +502,7 @@ export default function FinancePage() {
       {tab === 'vouchers' && (
         <>
           <div className="search-bar">
-            <SelectInput  style={{ width: 150 }} value={vstatus} onChange={e => setParams({ vstatus: e.target.value, page: 1 })} aria-label="按凭证状态筛选">
+            <SelectInput  style={{ width: 150 }} value={vstatus} onChange={e => setParams({ vstatus: e.target.value, page: 1 }, { replace: false })} aria-label="按凭证状态筛选">
               <option value="">全部状态</option>
               <option value="draft">草稿</option>
               <option value="posted">已过账</option>
@@ -473,11 +525,12 @@ export default function FinancePage() {
       {(tab === 'sales' || tab === 'purchase') && (
         <>
           <div className="search-bar">
-            <SelectInput  style={{ width: 150 }} value={istatus} onChange={e => setParams({ istatus: e.target.value, page: 1 })} aria-label="按发票状态筛选">
+            <SelectInput  style={{ width: 150 }} value={istatus} onChange={e => setParams({ istatus: e.target.value, page: 1 }, { replace: false })} aria-label="按发票状态筛选">
               <option value="">全部状态</option>
               <option value="unpaid">{tab === 'sales' ? '未收款' : '未付款'}</option>
               <option value="partial">{tab === 'sales' ? '部分收款' : '部分付款'}</option>
               <option value="paid">{tab === 'sales' ? '已收清' : '已付清'}</option>
+              <option value="overdue">逾期（未结清）</option>
             </SelectInput>
             <div style={{ flex: 1 }} />
             <button className="btn btn-secondary" onClick={() => setOcrOpen(true)}>
@@ -487,6 +540,9 @@ export default function FinancePage() {
               <i className="fa-solid fa-plus" style={{ marginRight: 6 }} />{`新增${tab === 'sales' ? '应收' : '应付'}发票`}
             </button>
           </div>
+          {tab === 'sales' && istatus === 'overdue' ? (
+            <div className="fs-muted" style={{ marginBottom: 8 }}>逾期筛选：到期日早于今天且未收清的销售发票（跨全部页汇总）。</div>
+          ) : null}
           <DataTable
             columns={invoiceColumns}
             rows={invoices}
@@ -642,6 +698,12 @@ export default function FinancePage() {
         onClose={() => setOcrOpen(false)}
         defaultDocType="invoice"
         onApply={applyOcrInvoice}
+        onManual={() => {
+          setOcrOpen(false)
+          setInvoiceType(tab === 'purchase' ? 'purchase' : 'sales')
+          loadInvoiceParties()
+          openModal('invoice')
+        }}
       />
 
       {/* 付款弹窗 */}

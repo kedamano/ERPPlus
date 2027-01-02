@@ -178,8 +178,8 @@ export default function OrgTreePanel({
         <SearchInput
           value={keyword}
           onChange={e => setKeyword(e.target.value)}
-          placeholder="搜索组织名称 / 编码"
-          aria-label="搜索组织树"
+          placeholder="定位组织名称或编码"
+          aria-label="定位组织名称或编码"
         />
         {searching ? <div className="od-ov-tree-search-hint">匹配 {filtered.count} 个组织</div> : null}
       </div>

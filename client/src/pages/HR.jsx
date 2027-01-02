@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react'
+import { useQueryState } from '../hooks/useQueryState'
 import api from '../utils/api'
 import Pagination from '../components/Pagination'
 import ImportWizard from '../components/ImportWizard'
@@ -11,7 +12,9 @@ const STAGE_COLOR = { applied: 'badge-secondary', screening: 'badge-info', inter
 const CONTRACT_TYPE_LABEL = { fulltime: '全职', parttime: '兼职', contract: '合同制', intern: '实习', probation: '试用期' }
 
 export default function HRPage() {
-  const [tab, setTab] = useState('employees')
+  const { values, setParams } = useQueryState({ tab: 'employees' })
+  const tab = values.tab
+  const setTab = (next) => setParams({ tab: next }, { replace: false })
   const [employees, setEmployees] = useState([])
   const [jobs, setJobs] = useState([])
   const [candidates, setCandidates] = useState([])

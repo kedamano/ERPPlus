@@ -97,7 +97,7 @@ export default function OrgInfoHeader({
           <span>组织编码：<strong>{selectedNode.code || '-'}</strong></span>
           <span>负责人：<strong>{selectedNode.leader_name || '未指定'}</strong></span>
           <span>直属下级：<strong>{childrenCount}</strong></span>
-          <span>实有人数/编制：<strong>{approved > 0 ? `${used}/${approved}` : '未编制'}</strong></span>
+          <span>实有人数/编制：<strong>{approved > 0 ? `${used}/${approved}` : `${used}/—（未编制）`}</strong></span>
         </div>
       </div>
 

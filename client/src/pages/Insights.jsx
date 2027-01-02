@@ -348,12 +348,12 @@ export default function Insights() {
               <span className="insight-kpi-sub">{finance.runwayMonths != null ? `可支撑 ${finance.runwayMonths.toFixed(1)} 个月` : '支出数据不足'}</span>
             </div>
             <div className="insight-kpi">
-              <span className="insight-kpi-label"><i className="fa-solid fa-file-invoice-dollar" /> 应收账款</span>
+              <span className="insight-kpi-label"><i className="fa-solid fa-file-invoice-dollar" /> 未收发票余额</span>
               <strong>{fmtMoney(finance.receivables)}</strong>
               <span className="insight-kpi-sub">{finance.overdueReceivables > 0 ? `其中逾期 ${fmtMoney(finance.overdueReceivables)}` : '无逾期'}</span>
             </div>
             <div className="insight-kpi">
-              <span className="insight-kpi-label"><i className="fa-solid fa-arrow-up-from-bracket" /> 应付账款</span>
+              <span className="insight-kpi-label"><i className="fa-solid fa-arrow-up-from-bracket" /> 未付发票余额</span>
               <strong>{fmtMoney(finance.payables)}</strong>
               <span className="insight-kpi-sub">{finance.payablesCount ?? 0} 张待付发票</span>
             </div>

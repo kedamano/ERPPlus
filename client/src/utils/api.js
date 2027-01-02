@@ -5,6 +5,34 @@ const api = axios.create({
   timeout: 15000,
 });
 
+// 同一权限、组织、参数下的 GET 请求复用进行中的 Promise，避免快速切换页面时重复打满限流。
+const inFlightGet = new Map();
+
+function stableStringify(value) {
+  if (value === null || typeof value !== 'object') return JSON.stringify(value);
+  if (Array.isArray(value)) return `[${value.map(stableStringify).join(',')}]`;
+  return `{${Object.keys(value).sort().map(key => `${JSON.stringify(key)}:${stableStringify(value[key])}`).join(',')}}`;
+}
+
+function getRequestKey(url, config = {}) {
+  const token = localStorage.getItem('erp_token') || '';
+  const orgId = localStorage.getItem('erp_org_id') || '';
+  const params = config.params ? stableStringify(config.params) : '';
+  return `GET:${url}:${params}:${orgId}:${token}`;
+}
+
+const originalGet = api.get.bind(api);
+api.get = (url, config = {}) => {
+  if (config?._noDedupe || config?.signal) return originalGet(url, config);
+  const key = getRequestKey(url, config);
+  if (inFlightGet.has(key)) return inFlightGet.get(key);
+  const promise = originalGet(url, config).finally(() => {
+    if (inFlightGet.get(key) === promise) inFlightGet.delete(key);
+  });
+  inFlightGet.set(key, promise);
+  return promise;
+};
+
 // 是否正在刷新 Token（防止多个并发请求同时触发刷新）
 let isRefreshing = false;
 // 等待刷新完成的请求队列
@@ -101,7 +129,15 @@ api.interceptors.response.use(
       localStorage.removeItem('erp_user');
       window.location.href = '/login';
     }
-    return Promise.reject(err.response?.data || err);
+    const status = err.response?.status;
+    const payload = err.response?.data;
+    const normalized = payload && typeof payload === 'object' && !Array.isArray(payload)
+      ? { ...payload }
+      : { error: typeof payload === 'string' && payload ? payload : (err.message || '请求失败') };
+    normalized.status = status;
+    normalized.isRateLimit = status === 429;
+    normalized.retryAfter = err.response?.headers?.['retry-after'] || null;
+    return Promise.reject(normalized);
   }
 );
 

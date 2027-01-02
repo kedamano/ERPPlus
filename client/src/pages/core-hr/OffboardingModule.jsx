@@ -28,6 +28,11 @@ export default function OffboardingModule() {
       return [r.employee_name, r.employee_no, r.reason].some(v => String(v || '').toLowerCase().includes(q))
     }
     return true
+  }).sort((a, b) => {
+    if (!a.last_working_date && !b.last_working_date) return 0
+    if (!a.last_working_date) return 1
+    if (!b.last_working_date) return -1
+    return a.last_working_date.localeCompare(b.last_working_date)
   }), [all, keyword, statusFilter])
 
   const openCreate = () => { setEditing(null); setForm(EMPTY); setFormOpen(true) }
@@ -90,13 +95,14 @@ export default function OffboardingModule() {
   }
 
   if (list.loading && !list.data) return <Loading text="加载离职管理..." />
-  if (list.error) return <ErrorBox error={list.error} onRetry={list.reload} />
+  if (list.error && !list.data) return <ErrorBox error={list.error} onRetry={list.reload} updatedAt={list.updatedAt} />
 
   const countBy = (status) => all.filter(r => r.status === status).length
   const activeEmployees = employees.filter(e => e.status === 'active')
 
   return (
     <div className="fs-module">
+      {list.error ? <ErrorBox error={list.error} onRetry={list.reload} updatedAt={list.updatedAt} /> : null}
       <div className="fs-kpi-grid">
         <Kpi label="离职记录" value={all.length} hint="离职申请与手续办理" icon="fa-solid fa-user-minus" />
         <Kpi label="待审批" value={countBy('pending')} hint="等待审批" icon="fa-solid fa-clock" tone="warning" />

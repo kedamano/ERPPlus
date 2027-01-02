@@ -19,7 +19,13 @@ export default function ProbationModule() {
 
   const all = list.data?.data || []
   const rows = useMemo(() => all.filter(r => {
-    if (statusFilter && r.status !== statusFilter) return false
+    if (statusFilter === 'due_soon') {
+      if (!['probation', 'extended'].includes(r.status) || r.days_to_end === null || r.days_to_end === undefined) return false
+      if (!(Number(r.days_to_end) >= 0 && Number(r.days_to_end) <= 30)) return false
+    } else if (statusFilter === 'overdue') {
+      if (!['probation', 'extended'].includes(r.status) || r.days_to_end === null || r.days_to_end === undefined) return false
+      if (!(Number(r.days_to_end) < 0)) return false
+    } else if (statusFilter && r.status !== statusFilter) return false
     if (keyword) {
       const q = keyword.toLowerCase()
       return [r.employee_name, r.employee_no, r.position].some(v => String(v || '').toLowerCase().includes(q))
@@ -88,7 +94,7 @@ export default function ProbationModule() {
   }
 
   if (list.loading && !list.data) return <Loading text="加载试用与转正..." />
-  if (list.error) return <ErrorBox error={list.error} onRetry={list.reload} />
+  if (list.error && !list.data) return <ErrorBox error={list.error} onRetry={list.reload} updatedAt={list.updatedAt} />
 
   const countBy = (status) => all.filter(r => r.status === status).length
   const activeProbation = all.filter(r => ['probation', 'extended'].includes(r.status))
@@ -97,6 +103,7 @@ export default function ProbationModule() {
 
   return (
     <div className="fs-module">
+      {list.error ? <ErrorBox error={list.error} onRetry={list.reload} updatedAt={list.updatedAt} /> : null}
       <div className="fs-kpi-grid">
         <Kpi label="试用期记录" value={all.length} hint="试用与转正全流程" icon="fa-solid fa-hourglass-half" />
         <Kpi label="试用中" value={countBy('probation') + countBy('extended')} hint={`30 天内到期 ${dueSoon} 人${overdue ? ` · 已超期 ${overdue} 人` : ''}`} icon="fa-solid fa-user-clock" tone="warning" />
@@ -114,6 +121,8 @@ export default function ProbationModule() {
           <Field label="状态">
             <SelectInput  value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
               <option value="">全部状态</option>
+              <option value="due_soon">临近到期（30 天内）</option>
+              <option value="overdue">已超期</option>
               {Object.entries(PROBATION_STATUS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
             </SelectInput>
           </Field>

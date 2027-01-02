@@ -72,12 +72,13 @@ export default function TransfersModule() {
   }
 
   if (list.loading && !list.data) return <Loading text="加载调配管理..." />
-  if (list.error) return <ErrorBox error={list.error} onRetry={list.reload} />
+  if (list.error && !list.data) return <ErrorBox error={list.error} onRetry={list.reload} updatedAt={list.updatedAt} />
 
   const countBy = (status) => all.filter(r => r.status === status).length
 
   return (
     <div className="fs-module">
+      {list.error ? <ErrorBox error={list.error} onRetry={list.reload} updatedAt={list.updatedAt} /> : null}
       <div className="fs-kpi-grid">
         <Kpi label="调配记录" value={all.length} hint="内部 / 跨公司 / 兼职调配" icon="fa-solid fa-people-arrows" />
         <Kpi label="待审批" value={countBy('pending')} hint="等待 HR 审批" icon="fa-solid fa-clock" tone="warning" />

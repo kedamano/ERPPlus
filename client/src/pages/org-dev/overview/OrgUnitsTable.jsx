@@ -266,9 +266,9 @@ export default function OrgUnitsTable({
           <SearchInput
             value={keyword}
             onChange={e => setKeyword(e.target.value)}
-            placeholder="搜索组织名称 / 编码"
+            placeholder="筛选当前范围内的组织"
             className="od-ov-search"
-            aria-label="搜索下级组织"
+            aria-label="筛选当前范围内的组织"
           />
           <SelectInput
             value={typeFilter}
@@ -309,8 +309,8 @@ export default function OrgUnitsTable({
           </button>
         </div>
         <div className="od-ov-toolbar-right">
-          <button type="button" className="btn btn-secondary od-ov-btn" onClick={onRefresh}>
-            <i className={`fa-solid fa-rotate-right ${loading ? 'fa-spin' : ''}`.trim()} aria-hidden="true" /> 刷新
+          <button type="button" className="btn btn-secondary od-ov-btn" onClick={onRefresh} title="刷新当前表格" aria-label="刷新当前表格">
+            <i className={`fa-solid fa-rotate-right ${loading ? 'fa-spin' : ''}`.trim()} aria-hidden="true" /> 刷新当前表格
           </button>
           <ColumnSettings visibleColumns={visibleColumns} onToggle={toggleColumn} />
           {canAddChild ? (

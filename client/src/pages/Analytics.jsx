@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useContext } from 'react'
+import { useQueryState } from '../hooks/useQueryState'
 import api from '../utils/api'
 import { AuthContext } from '../App'
 import { hasPermission } from '../utils/permissions'
@@ -1065,7 +1066,9 @@ function ForecastTab() {
 
 /* ============ 主页面 ============ */
 export default function Analytics() {
-  const [activeTab, setActiveTab] = useState('overview')
+  const { values, setParams } = useQueryState({ tab: 'overview' })
+  const activeTab = values.tab
+  const setActiveTab = (next) => setParams({ tab: next }, { replace: false })
 
   return (
     <div className="bi-page">

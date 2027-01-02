@@ -1,5 +1,5 @@
-import { useState, useEffect, useContext, useMemo } from 'react'
-import { Link } from 'react-router-dom'
+import { useContext, useMemo } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import api from '../utils/api'
 import {
   LineChart, Line, PieChart, Pie, Cell,
@@ -9,13 +9,15 @@ import InsightsPanel from '../components/InsightsPanel'
 import { CopilotContext } from '../context/CopilotContext'
 import { AuthContext } from '../App'
 import { hasPermission } from '../utils/permissions'
+import { useLoad, ErrorBox } from './finance-suite/shared'
 import './Dashboard.css'
 
 const COLORS = ['#4f46e5', '#6366f1', '#0ea5e9', '#f59e0b', '#ef4444', '#8b5cf6']
 const fmt = n => n >= 10000 ? `${(n / 10000).toFixed(1)}万` : n?.toLocaleString() || '0'
 const PROJECT_STATUS = { planning: ['规划中', 'badge-warning'], in_progress: ['进行中', 'badge-primary'], completed: ['已完成', 'badge-success'], on_hold: ['暂停', 'badge-secondary'], cancelled: ['已取消', 'badge-danger'] }
 
-function KpiCard({ icon, label, value, color, sub, subTone, prefix = '', to }) {
+function KpiCard({ icon, label, value, color, sub, subTone, prefix = '', to, subTo, subTitle }) {
+  const navigate = useNavigate()
   const displayValue = value === null || value === undefined || value === ''
     ? '-'
     : typeof value === 'number'
@@ -29,13 +31,24 @@ function KpiCard({ icon, label, value, color, sub, subTone, prefix = '', to }) {
       <div className="stat-content">
         <div className="stat-value">{displayValue}</div>
         <div className="stat-label">{label}</div>
-        {sub && <div className={`stat-sub ${subTone || ''}`}>{sub}</div>}
+        {sub && (subTo
+          ? <Link to={subTo} className={`stat-sub stat-sub-link ${subTone || ''}`} title={subTitle || undefined} onClick={e => e.stopPropagation()}>{sub}</Link>
+          : <div className={`stat-sub ${subTone || ''}`}>{sub}</div>)}
       </div>
     </>
   )
-  return to
-    ? <Link to={to} className="stat-card stat-card-link">{inner}</Link>
-    : <div className="stat-card">{inner}</div>
+  if (!to) return <div className="stat-card">{inner}</div>
+  return (
+    <div
+      className="stat-card stat-card-link"
+      role="link"
+      tabIndex={0}
+      onClick={() => navigate(to)}
+      onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); navigate(to) } }}
+    >
+      {inner}
+    </div>
+  )
 }
 
 function greeting() {
@@ -72,30 +85,20 @@ export default function Dashboard() {
   const canCrm = can('crm')
   const canProjects = can('projects')
   const canInventory = can('inventory')
-  const [data, setData] = useState(null)
-  const [insights, setInsights] = useState(null)
-  const [insightsLoading, setInsightsLoading] = useState(true)
-  const [loading, setLoading] = useState(true)
-
-  useEffect(() => {
-    let cancelled = false
-    api.get('/dashboard').then(res => {
-      if (!cancelled) { setData(res); setLoading(false) }
-    }).catch(() => { if (!cancelled) setLoading(false) })
-    api.get('/insights').then(res => {
-      if (!cancelled) setInsights(res)
-    }).catch(() => {}).finally(() => { if (!cancelled) setInsightsLoading(false) })
-    return () => { cancelled = true }
-  }, [])
+  const dashboardQuery = useLoad(() => api.get('/dashboard'), [], { cacheKey: 'dashboard:overview' })
+  const insightsQuery = useLoad(() => api.get('/insights'), [], { cacheKey: 'dashboard:insights' })
+  const data = dashboardQuery.data
+  const insights = insightsQuery.data
+  const loading = dashboardQuery.loading && !data
+  const insightsLoading = insightsQuery.loading && !insights
 
   const today = useMemo(() => new Date().toLocaleDateString('zh-CN', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' }), [])
 
   if (loading) return <DashboardSkeleton />
   if (!data) {
     return (
-      <div className="empty-state">
-        <div className="icon"><i className="fa-solid fa-triangle-exclamation" /></div>
-        <p>加载失败，请稍后重试</p>
+      <div className="dashboard-page">
+        <ErrorBox error={dashboardQuery.error} onRetry={dashboardQuery.reload} updatedAt={dashboardQuery.updatedAt} />
       </div>
     )
   }
@@ -111,6 +114,7 @@ export default function Dashboard() {
     recentTasks = [],
   } = data
   const fin = insights?.finance
+  const overdueCount = fin?.overdueCount ?? 0
   const inv = insights?.inventory
   const crm = insights?.crm
   const proj = insights?.projects
@@ -137,16 +141,52 @@ export default function Dashboard() {
         </div>
       </div>
 
+      {dashboardQuery.error ? <ErrorBox error={dashboardQuery.error} onRetry={dashboardQuery.reload} updatedAt={dashboardQuery.updatedAt} /> : null}
+
       {/* 快捷入口 */}
       <div className="quick-actions">
         {canCrm && <Link to="/sales" className="quick-action"><i className="fa-solid fa-file-invoice-dollar" /> 销售订单</Link>}
         {canInventory && <Link to="/inventory?tab=orders" className="quick-action"><i className="fa-solid fa-cart-flatbed" /> 采购订单</Link>}
         {canCrm && <Link to="/crm?tab=customers" className="quick-action"><i className="fa-solid fa-user-plus" /> 客户档案</Link>}
-        {canFinance && <Link to="/finance?tab=sales" className="quick-action"><i className="fa-solid fa-coins" /> 应收账款</Link>}
+        {canFinance && <Link to="/finance?tab=sales" className="quick-action" title="查看销售发票未收余额"><i className="fa-solid fa-coins" /> 未收发票</Link>}
+        {canFinance && <Link to="/finance-suite/ar" className="quick-action" title="查看财务云应收单据余额"><i className="fa-solid fa-hand-holding-dollar" /> 应收单据</Link>}
         {canProjects && <Link to="/projects" className="quick-action"><i className="fa-solid fa-diagram-project" /> 项目看板</Link>}
-        {canFinance && <Link to="/finance?tab=sales" className="quick-action"><i className="fa-solid fa-file-circle-check" /> AI 单据识别</Link>}
+        {canFinance && <Link to="/finance?tab=sales&action=ocr" className="quick-action" title="打开单据识别（支持发票、采购订单、销售订单、收据）"><i className="fa-solid fa-file-circle-check" /> AI 单据识别</Link>}
         <Link to="/ai" className="quick-action"><i className="fa-solid fa-robot" /> AI 助手</Link>
       </div>
+
+      {(canFinance || canInventory || canProjects) && (
+        <div className="today-focus" aria-label="今日异常与待办">
+          {canFinance && (
+            <Link to="/finance?tab=sales&istatus=overdue" className="today-focus-item">
+              <span className="today-focus-label">逾期未收发票</span>
+              <strong className={overdueCount > 0 ? 'danger' : ''}>{overdueCount} 笔</strong>
+              <span className="today-focus-hint">{overdueCount > 0 ? `逾期未收余额 ¥${Number(fin?.overdueReceivables || 0).toLocaleString()} · 查看逾期` : '销售发票未收余额 · 无逾期'}</span>
+            </Link>
+          )}
+          {canInventory && (
+            <Link to="/inventory?tab=products" className="today-focus-item">
+              <span className="today-focus-label">库存预警</span>
+              <strong className={(kpis.lowStockItems ?? 0) > 0 ? 'danger' : ''}>{kpis.lowStockItems ?? 0} 项</strong>
+              <span className="today-focus-hint">低于最低库存的产品</span>
+            </Link>
+          )}
+          {canInventory && (
+            <Link to="/inventory?tab=orders" className="today-focus-item">
+              <span className="today-focus-label">待处理采购订单</span>
+              <strong className={(kpis.pendingOrders ?? 0) > 0 ? 'warning' : ''}>{kpis.pendingOrders ?? 0} 单</strong>
+              <span className="today-focus-hint">草稿 / 待审批采购单</span>
+            </Link>
+          )}
+          {canProjects && (
+            <Link to="/projects" className="today-focus-item">
+              <span className="today-focus-label">风险项目</span>
+              <strong className={(proj?.atRiskCount ?? 0) > 0 ? 'danger' : ''}>{proj?.atRiskCount ?? 0} 个</strong>
+              <span className="today-focus-hint">进度或成本偏离计划</span>
+            </Link>
+          )}
+        </div>
+      )}
 
       {/* KPI */}
       <div className="stats-grid">
@@ -204,10 +244,12 @@ export default function Dashboard() {
         )}
         {canFinance && (
           <KpiCard
-            icon="fa-solid fa-credit-card" label="应收账款" value={kpis.receivables} color="#4f46e5" prefix="¥"
+            icon="fa-solid fa-credit-card" label="未收发票余额" value={kpis.receivables} color="#4f46e5" prefix="¥"
             to="/finance?tab=sales"
-            sub={fin ? (fin.overdueReceivables > 0 ? `其中逾期 ¥${fmt(fin.overdueReceivables)}` : '无逾期应收') : undefined}
-            subTone={fin?.overdueReceivables > 0 ? 'danger' : 'good'}
+            sub={fin ? (overdueCount > 0 ? `销售发票未收余额 · 逾期 ${overdueCount} 笔，点击查看` : '销售发票未收余额 · 无逾期') : '销售发票未收余额'}
+            subTo={overdueCount > 0 ? '/finance?tab=sales&istatus=overdue' : '/finance?tab=sales'}
+            subTitle="财务管理中的销售发票未收余额；财务云应收管理统计的是应收单据余额，口径不同"
+            subTone={overdueCount > 0 ? 'danger' : 'good'}
           />
         )}
       </div>

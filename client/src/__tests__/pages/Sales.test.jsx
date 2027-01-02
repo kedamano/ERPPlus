@@ -81,7 +81,7 @@ describe('Sales page', () => {
     expect(screen.getAllByRole('button', { name: '取消' })).toHaveLength(1)
     // 已发货单：可开票、可关闭，但不再有发货/确认
     expect(screen.getAllByRole('button', { name: '开票' })).toHaveLength(1)
-    expect(screen.getAllByRole('button', { name: '关闭' })).toHaveLength(1)
+    expect(screen.getAllByRole('button', { name: '关闭订单' })).toHaveLength(1)
   })
 
   it(' creates an order through the modal', async () => {

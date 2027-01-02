@@ -1,9 +1,10 @@
 import { useState } from 'react'
+import { useQueryState } from '../../hooks/useQueryState'
 import api from '../../utils/api'
 import Modal from '../../components/ui/Modal'
 import { notifyError, notifySuccess } from '../../utils/feedback'
 import { Kpi, Section, Badge, Money, useLoad, ErrorBox, Table, SubTabs, Field } from './shared'
-import { NumberInput, SelectInput, TextInput } from '../../components/ui/FormControls'
+import { NumberInput, SearchInput, SelectInput, TextInput } from '../../components/ui/FormControls'
 
 const STATUS = {
   in_use: { label: '在用', tone: 'success' },
@@ -15,11 +16,16 @@ const STATUS = {
 const METHOD = { straight_line: '年限平均法', double_declining: '双倍余额递减法' }
 
 export default function AssetsModule() {
-  const [tab, setTab] = useState('assets')
+  const { values, setParams } = useQueryState({ tab: 'assets' })
+  const tab = values.tab
+  const setTab = (next) => setParams({ tab: next }, { replace: false })
   const [modal, setModal] = useState(null)
   const [actionTarget, setActionTarget] = useState(null)
   const [reason, setReason] = useState('')
   const [saving, setSaving] = useState(false)
+  const [keyword, setKeyword] = useState('')
+  const [categoryFilter, setCategoryFilter] = useState('')
+  const [statusFilter, setStatusFilter] = useState('')
   const [form, setForm] = useState({ name: '', category_id: '', original_value: '', useful_life_months: '', residual_rate: '0.05', custodian: '', location: '' })
 
   const summary = useLoad(() => api.get('/finance/assets/summary'))
@@ -33,6 +39,7 @@ export default function AssetsModule() {
   }
 
   const runDepreciation = async () => {
+    if (!window.confirm('将对全部未处置资产批量计提本期折旧，是否继续？')) return
     try {
       const res = await api.post('/finance/assets/depreciate', {})
       notifySuccess(res.message || '折旧计提完成')
@@ -77,8 +84,15 @@ export default function AssetsModule() {
   }
 
   const s = summary.data || {}
-  const assetRows = assets.data?.data || []
   const catRows = categories.data || []
+  const allAssets = assets.data?.data || []
+  const assetRows = allAssets.filter(r => {
+    if (categoryFilter && r.category_id !== categoryFilter) return false
+    if (statusFilter && r.status !== statusFilter) return false
+    if (!keyword) return true
+    const q = keyword.toLowerCase()
+    return [r.asset_no, r.name, r.department_name, r.custodian, r.location].some(v => String(v || '').toLowerCase().includes(q))
+  })
   const depRows = depreciations.data?.data || []
   const changeRows = changes.data?.data || []
 
@@ -93,8 +107,8 @@ export default function AssetsModule() {
 
       <div className="fs-toolbar">
         <button type="button" className="btn btn-primary" onClick={() => setModal('asset')}><i className="fa-solid fa-plus" /> 新增资产</button>
-        <button type="button" className="btn btn-secondary" onClick={runDepreciation}><i className="fa-solid fa-calculator" /> 计提本期折旧</button>
-        <button type="button" className="btn btn-secondary" onClick={reloadAll}><i className="fa-solid fa-rotate-right" /> 刷新</button>
+        <button type="button" className="btn btn-secondary" onClick={runDepreciation} title="批量计提本期折旧（全部未处置资产）" aria-label="批量计提本期折旧"><i className="fa-solid fa-calculator" /> 计提本期折旧</button>
+        <button type="button" className="btn btn-secondary" onClick={reloadAll} title="刷新资产数据" aria-label="刷新资产数据"><i className="fa-solid fa-rotate-right" /> 刷新资产数据</button>
       </div>
 
       <SubTabs
@@ -110,7 +124,29 @@ export default function AssetsModule() {
 
       {tab === 'assets' ? (
         <Section title="固定资产卡片" subtitle="资产入账、调拨、处置与折旧全生命周期管理">
-          {assets.error ? <ErrorBox error={assets.error} onRetry={assets.reload} /> : (
+          <details className="fs-asset-index">
+            <summary>资产分类索引（{catRows.length} 类）</summary>
+            <div className="fs-asset-index-list">
+              <button type="button" className={`fs-asset-index-item ${!categoryFilter ? 'active' : ''}`.trim()} onClick={() => setCategoryFilter('')} aria-pressed={!categoryFilter}>全部分类 <span>{allAssets.length}</span></button>
+              {catRows.map(c => (
+                <button key={c.id} type="button" className={`fs-asset-index-item ${categoryFilter === c.id ? 'active' : ''}`.trim()} onClick={() => setCategoryFilter(categoryFilter === c.id ? '' : c.id)} aria-pressed={categoryFilter === c.id}>
+                  {c.name} <span>{allAssets.filter(a => a.category_id === c.id).length}</span>
+                </button>
+              ))}
+            </div>
+          </details>
+          <div className="fs-toolbar">
+            <SearchInput style={{ width: 220 }} value={keyword} onChange={e => setKeyword(e.target.value)} placeholder="按编号 / 名称 / 部门 / 保管人查找" aria-label="查找资产" />
+            <SelectInput style={{ width: 150 }} value={categoryFilter} onChange={e => setCategoryFilter(e.target.value)} aria-label="按资产分类筛选">
+              <option value="">全部分类</option>
+              {catRows.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </SelectInput>
+            <SelectInput style={{ width: 130 }} value={statusFilter} onChange={e => setStatusFilter(e.target.value)} aria-label="按资产状态筛选">
+              <option value="">全部状态</option>
+              {Object.entries(STATUS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
+            </SelectInput>
+          </div>
+          {assets.error ? <ErrorBox error={assets.error} onRetry={assets.reload} updatedAt={assets.updatedAt} /> : (
             <Table
               loading={assets.loading}
               rows={assetRows}
@@ -138,7 +174,7 @@ export default function AssetsModule() {
 
       {tab === 'categories' ? (
         <Section title="资产分类" subtitle="定义折旧年限、残值率与折旧方法">
-          {categories.error ? <ErrorBox error={categories.error} onRetry={categories.reload} /> : (
+          {categories.error ? <ErrorBox error={categories.error} onRetry={categories.reload} updatedAt={categories.updatedAt} /> : (
             <Table
               loading={categories.loading}
               rows={catRows}
@@ -158,7 +194,7 @@ export default function AssetsModule() {
 
       {tab === 'depreciations' ? (
         <Section title="折旧记录" subtitle="按期间记录每项资产的折旧金额与净值">
-          {depreciations.error ? <ErrorBox error={depreciations.error} onRetry={depreciations.reload} /> : (
+          {depreciations.error ? <ErrorBox error={depreciations.error} onRetry={depreciations.reload} updatedAt={depreciations.updatedAt} /> : (
             <Table
               loading={depreciations.loading}
               rows={depRows}
@@ -178,7 +214,7 @@ export default function AssetsModule() {
 
       {tab === 'changes' ? (
         <Section title="资产变动记录" subtitle="调拨与处置操作留痕">
-          {changes.error ? <ErrorBox error={changes.error} onRetry={changes.reload} /> : (
+          {changes.error ? <ErrorBox error={changes.error} onRetry={changes.reload} updatedAt={changes.updatedAt} /> : (
             <Table
               loading={changes.loading}
               rows={changeRows}

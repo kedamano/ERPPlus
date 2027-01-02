@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useState, useMemo } from 'react'
+import { useQueryState } from '../../hooks/useQueryState'
 import api from '../../utils/api'
 import { notifyError, notifySuccess } from '../../utils/feedback'
 import { Kpi, Section, useLoad, ErrorBox, Table, Field, Loading, SubTabs, Badge } from '../finance-suite/shared'
@@ -12,13 +13,17 @@ const EMPTY_PERSON = {
 }
 
 export default function PeopleModule() {
-  const [tab, setTab] = useState('people')
+  const { values, setParams } = useQueryState({ tab: 'people', dept: '' })
+  const tab = values.tab
+  const deptFilter = values.dept || ''
+  const setTab = (next) => setParams({ tab: next }, { replace: false })
   const departments = useDepartments()
   const [page, setPage] = useState(1)
+  const setDept = (next) => { setParams({ dept: next || '' }, { replace: false }); setPage(1) }
   const [keyword, setKeyword] = useState('')
   const [typeFilter, setTypeFilter] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
-  const list = useLoad(() => api.get('/core-hr/people', { params: { page, limit: 10, keyword, employment_type: typeFilter, employment_status: statusFilter } }), [page, keyword, typeFilter, statusFilter])
+  const list = useLoad(() => api.get('/core-hr/people', { params: { page, limit: 10, keyword, employment_type: typeFilter, employment_status: statusFilter, department_id: deptFilter } }), [page, keyword, typeFilter, statusFilter, deptFilter])
   const roster = useLoad(() => api.get('/core-hr/people/roster'))
   const changes = useLoad(() => api.get('/core-hr/info-changes'))
   const [formOpen, setFormOpen] = useState(false)
@@ -31,6 +36,31 @@ export default function PeopleModule() {
   const [changeForm, setChangeForm] = useState({ employee_id: '', phone: '', email: '', address: '', reason: '' })
   const [saving, setSaving] = useState(false)
 
+  const deptTree = useMemo(() => {
+    const byParent = new Map()
+    departments.forEach(item => {
+      const key = item.parent_id || ''
+      if (!byParent.has(key)) byParent.set(key, [])
+      byParent.get(key).push(item)
+    })
+    return byParent
+  }, [departments])
+  const renderDeptNodes = (parentId, depth = 0) => (deptTree.get(parentId) || []).map(item => (
+    <div key={item.id}>
+      <button
+        type="button"
+        className={`od-filter-item ${deptFilter === item.id ? 'active' : ''}`.trim()}
+        style={{ paddingLeft: 10 + depth * 14 }}
+        onClick={() => setDept(deptFilter === item.id ? '' : item.id)}
+        aria-pressed={deptFilter === item.id}
+      >
+        <i className="fa-solid fa-building" aria-hidden="true" />
+        <span>{item.name}</span>
+      </button>
+      {renderDeptNodes(item.id, depth + 1)}
+    </div>
+  ))
+  const selectedDept = departments.find(item => item.id === deptFilter)
   const rows = list.data?.data || []
   const total = list.data?.total || 0
   const totalPages = list.data?.totalPages || 1
@@ -117,10 +147,11 @@ export default function PeopleModule() {
   }
 
   if (list.loading && !list.data) return <Loading text="加载人员信息..." />
-  if (list.error) return <ErrorBox error={list.error} onRetry={list.reload} />
+  if (list.error && !list.data) return <ErrorBox error={list.error} onRetry={list.reload} updatedAt={list.updatedAt} />
 
   return (
     <div className="fs-module">
+      {list.error ? <ErrorBox error={list.error} onRetry={list.reload} updatedAt={list.updatedAt} /> : null}
       <SubTabs
         active={tab}
         onChange={setTab}
@@ -132,6 +163,16 @@ export default function PeopleModule() {
       />
 
       {tab === 'people' ? (
+        <div className="od-filter-layout">
+          <aside className="card od-filter-tree" aria-label="按部门筛选人员">
+            <div className="od-filter-title">部门范围</div>
+            <button type="button" className={`od-filter-item ${!deptFilter ? 'active' : ''}`.trim()} onClick={() => setDept('')} aria-pressed={!deptFilter}>
+              <i className="fa-solid fa-sitemap" aria-hidden="true" />
+              <span>全部部门</span>
+            </button>
+            {renderDeptNodes('')}
+          </aside>
+          <div className="od-filter-main">
         <>
           <div className="fs-kpi-grid">
             <Kpi label="人员总数" value={summary.total ?? total} hint="全量员工档案" icon="fa-solid fa-users" />
@@ -141,7 +182,7 @@ export default function PeopleModule() {
           </div>
           <Section
             title="人员信息"
-            subtitle="员工档案、多视图花名册、信息采集与信息变更审批"
+            subtitle={selectedDept ? `当前部门：${selectedDept.name} · 共 ${total} 人` : '员工档案、多视图花名册、信息采集与信息变更审批'}
             actions={<button type="button" className="btn btn-primary btn-sm" onClick={openCreate}><i className="fa-solid fa-plus" /> 新增人员</button>}
           >
             <div className="fs-toolbar">
@@ -189,6 +230,8 @@ export default function PeopleModule() {
             </div>
           </Section>
         </>
+          </div>
+        </div>
       ) : null}
 
       {tab === 'roster' ? (
@@ -200,7 +243,7 @@ export default function PeopleModule() {
             <Kpi label="用工类型" value={Object.keys(summary.by_type || {}).length} hint="雇员 / 实习生 / 非雇员" icon="fa-solid fa-user-group" tone="warning" />
           </div>
           <Section title="花名册" subtitle="按部门、用工类型与状态汇总的人员花名册">
-            {roster.error ? <ErrorBox error={roster.error} onRetry={roster.reload} /> : (
+            {roster.error ? <ErrorBox error={roster.error} onRetry={roster.reload} updatedAt={roster.updatedAt} /> : (
               <Table
                 loading={roster.loading}
                 rows={rosterData.data || []}
@@ -231,7 +274,7 @@ export default function PeopleModule() {
           subtitle="员工信息变更申请与审批，审批通过后自动更新员工档案"
           actions={<button type="button" className="btn btn-primary btn-sm" onClick={() => setChangeOpen(true)}><i className="fa-solid fa-plus" /> 发起信息变更</button>}
         >
-          {changes.error ? <ErrorBox error={changes.error} onRetry={changes.reload} /> : (
+          {changes.error ? <ErrorBox error={changes.error} onRetry={changes.reload} updatedAt={changes.updatedAt} /> : (
             <Table
               loading={changes.loading}
               rows={changeRows}

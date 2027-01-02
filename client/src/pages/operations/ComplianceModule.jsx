@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { useQueryState } from '../../hooks/useQueryState'
 import api from '../../utils/api'
 import { notifyError, notifySuccess } from '../../utils/feedback'
 import Modal from '../../components/ui/Modal'
@@ -25,7 +26,9 @@ const CHECK_STATUS = { open: { label: '待整改', tone: 'danger' }, rectifying:
 
 export default function ComplianceModule() {
   const canManage = useCanManage('compliance')
-  const [tab, setTab] = useState('overview')
+  const { values, setParams } = useQueryState({ tab: 'overview' })
+  const tab = values.tab
+  const setTab = (next) => setParams({ tab: next }, { replace: false })
   const [policyModal, setPolicyModal] = useState(null)
   const [riskModal, setRiskModal] = useState(null)
   const [checkModal, setCheckModal] = useState(null)

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { formatMoney } from '../../utils/currency'
 
 export function Kpi({ label, value, hint, icon, tone = 'primary' }) {
@@ -48,25 +48,73 @@ export function Money({ value, currency = 'CNY', className = '' }) {
   return <span className={`fs-money ${className}`.trim()}>{formatMoney(value, currency)}</span>
 }
 
-export function useLoad(loader, deps = []) {
-  const [data, setData] = useState(null)
+const loadCache = new Map()
+const CACHE_LIMIT = 80
+
+function readCache(key) {
+  if (!key) return null
+  return loadCache.get(key) || null
+}
+
+function writeCache(key, data) {
+  if (!key) return
+  if (loadCache.has(key)) loadCache.delete(key)
+  loadCache.set(key, { data, updatedAt: Date.now() })
+  while (loadCache.size > CACHE_LIMIT) {
+    const oldest = loadCache.keys().next().value
+    loadCache.delete(oldest)
+  }
+}
+
+export function clearLoadCache() {
+  loadCache.clear()
+}
+
+export function useLoad(loader, deps = [], options = {}) {
+  const cacheKey = options.cacheKey || ''
+  const initial = readCache(cacheKey)
+  const [data, setData] = useState(initial?.data ?? null)
+  const [updatedAt, setUpdatedAt] = useState(initial?.updatedAt ?? null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
+  const requestSeq = useRef(0)
+  const depsKey = JSON.stringify(deps)
+  const prevDepsKey = useRef(depsKey)
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const run = useCallback(loader, deps)
   const reload = useCallback(() => {
-    let cancelled = false
+    const seq = ++requestSeq.current
     setLoading(true)
     setError(null)
     Promise.resolve()
       .then(run)
-      .then(res => { if (!cancelled) setData(res) })
-      .catch(err => { if (!cancelled) setError(err) })
-      .finally(() => { if (!cancelled) setLoading(false) })
-    return () => { cancelled = true }
-  }, [run])
-  useEffect(() => reload(), [reload])
-  return { data, loading, error, reload, setData }
+      .then(res => {
+        if (seq !== requestSeq.current) return
+        const now = Date.now()
+        setData(res)
+        setUpdatedAt(now)
+        setError(null)
+        setLoading(false)
+        writeCache(cacheKey, res)
+      })
+      .catch(err => {
+        if (seq !== requestSeq.current) return
+        setError(err)
+        setLoading(false)
+      })
+    return () => { requestSeq.current += 1 }
+  }, [run, cacheKey])
+  useEffect(() => {
+    const changed = prevDepsKey.current !== depsKey
+    prevDepsKey.current = depsKey
+    const cached = readCache(cacheKey)
+    if (changed || cached) {
+      setData(cached?.data ?? null)
+      setUpdatedAt(cached?.updatedAt ?? null)
+    }
+    return reload()
+  }, [reload, cacheKey, depsKey])
+  return { data, loading, error, reload, setData, updatedAt, hasCachedData: data !== null }
 }
 
 export function Loading({ text = '加载中...' }) {
@@ -78,11 +126,26 @@ export function Loading({ text = '加载中...' }) {
   )
 }
 
-export function ErrorBox({ error, onRetry }) {
+function formatUpdatedAt(value) {
+  if (!value) return ''
+  const d = new Date(value)
+  if (Number.isNaN(d.getTime())) return ''
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+}
+
+export function ErrorBox({ error, onRetry, updatedAt }) {
+  const isRateLimit = error?.isRateLimit || error?.status === 429
+  const message = isRateLimit
+    ? '请求过于频繁，暂不可用'
+    : (error?.error || error?.message || '暂不可用')
+  const stamp = formatUpdatedAt(updatedAt)
   return (
     <div className="fs-error" role="alert">
       <i className="fa-solid fa-circle-exclamation" aria-hidden="true" />
-      <span>{error?.error || error?.message || '加载失败'}</span>
+      <div className="fs-error-body">
+        <span>{message}</span>
+        {stamp ? <span className="fs-error-meta">当前显示上次成功数据 · 更新于 {stamp}</span> : null}
+      </div>
       {onRetry ? <button type="button" className="btn btn-secondary btn-sm" onClick={onRetry}>重试</button> : null}
     </div>
   )

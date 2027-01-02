@@ -39,7 +39,7 @@ function ChartBranch({ node, selectedId, onSelect, collapsed, onToggle, searchin
           </span>
           <span className="od-chart-node-headcount">
             <span className="od-progress"><span className={`od-progress-bar ${progressTone}`.trim()} style={{ width: `${usagePct}%` }} /></span>
-            <span className="od-chart-node-count">{approved > 0 ? `${used}/${approved} 编` : '未编制'}</span>
+            <span className="od-chart-node-count">{approved > 0 ? `${used}/${approved} 编` : `${used}/— 未编制`}</span>
           </span>
           {positions.length > 0 ? (
             <span className="od-chart-node-positions">
@@ -121,12 +121,13 @@ export default function OrgChartTab({
         <SearchInput
           value={chartKeyword}
           onChange={e => onChartKeywordChange(e.target.value)}
-          placeholder="搜索组织名称 / 编码"
+          placeholder="定位架构图节点名称或编码"
           className="od-chart-search"
-          aria-label="搜索组织架构图"
+          aria-label="定位架构图节点"
         />
         <div className="od-chart-actions">
-          <span className="od-chart-count">显示 {visibleCount} 个组织</span>
+          <span className="od-chart-count">全集团 · 显示 {visibleCount} 个组织</span>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => document.querySelector('.od-chart-node.selected')?.scrollIntoView({ block: 'center', inline: 'center', behavior: 'smooth' })}>定位当前节点</button>
           <button
             type="button"
             className="btn btn-secondary btn-sm"

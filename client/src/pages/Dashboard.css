@@ -91,6 +91,8 @@
 /* KPI 卡片补充 */
 .stat-card-link { text-decoration: none; color: inherit; }
 .stat-sub { font-size: 11.5px; color: var(--text-muted); margin-top: 4px; }
+.stat-sub-link { display: inline-block; text-decoration: underline; text-underline-offset: 2px; }
+.stat-sub-link:hover { color: var(--primary); }
 .stat-sub.good { color: #059669; }
 .stat-sub.warn { color: #d97706; }
 .stat-sub.danger { color: #dc2626; }
@@ -187,3 +189,12 @@
   .dashboard-hero { padding: 18px; }
   .dashboard-hero h1 { font-size: 19px; }
 }
+
+.today-focus { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; margin-bottom: 16px; }
+.today-focus-item { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--card); color: var(--text); text-decoration: none; transition: border-color .15s, box-shadow .15s; }
+.today-focus-item:hover { border-color: var(--primary); box-shadow: var(--shadow-sm); }
+.today-focus-label { font-size: 12px; color: var(--text-muted); }
+.today-focus-item strong { font-size: 18px; font-variant-numeric: tabular-nums; }
+.today-focus-item strong.danger { color: var(--danger); }
+.today-focus-item strong.warning { color: var(--warning); }
+.today-focus-hint { font-size: 11.5px; color: var(--text-muted); }

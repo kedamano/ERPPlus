@@ -75,6 +75,81 @@ export function useCanManage(moduleKey) {
   return hasPermission(user?.permissions, `org_dev.${moduleKey}`)
 }
 
+export function headcountMeta(row = {}) {
+  const planStatus = row.plan_status || (row.plan_id ? 'draft' : 'none')
+  const approved = Number(row.approved_headcount) || 0
+  const used = Number(row.used_headcount) || 0
+  const available = row.available_headcount !== undefined && row.available_headcount !== null
+    ? Number(row.available_headcount)
+    : approved - used
+  const hasPlan = planStatus !== 'none'
+  const isApproved = planStatus === 'approved'
+  const hasApproved = approved > 0
+  const hasDenominator = hasApproved
+  let state = 'approved'
+  let label = '正常'
+  let tone = 'success'
+  let reason = ''
+  if (!hasPlan) {
+    state = 'none'; label = '未制定'; tone = 'neutral'; reason = '未制定编制计划'
+  } else if (!isApproved) {
+    state = 'draft'; label = '未批准'; tone = 'warning'; reason = '编制计划待审批'
+  } else if (!hasApproved) {
+    state = 'zero'; label = '批准为零'; tone = 'warning'; reason = '批准编制为 0，无法计算使用率'
+  }
+  if (row.over_limit) {
+    label = '超编'; tone = 'danger'
+  }
+  return {
+    planStatus,
+    hasPlan,
+    isApproved,
+    hasApproved,
+    hasDenominator,
+    approved,
+    used,
+    available,
+    state,
+    label,
+    tone,
+    reason,
+    plannedDisplay: hasPlan ? (Number(row.planned_headcount) || 0) : '—',
+    approvedDisplay: hasPlan ? approved : '—',
+    availableDisplay: hasPlan ? available : '—',
+    usageDisplay: hasDenominator ? `${row.usage_rate ?? 0}%` : '—',
+    usageReason: hasDenominator ? '' : reason,
+    overLimit: Boolean(row.over_limit),
+  }
+}
+
+export function headcountTotalsMeta(totals = {}, rows = []) {
+  const approved = Number(totals.approved_headcount) || 0
+  const used = Number(totals.used_headcount) || 0
+  const available = totals.available_headcount !== undefined && totals.available_headcount !== null
+    ? Number(totals.available_headcount)
+    : approved - used
+  const hasPlan = rows.some(r => (r.plan_status || (r.plan_id ? 'draft' : 'none')) !== 'none')
+  const hasApprovedPlan = rows.some(r => r.plan_status === 'approved')
+  const hasDenominator = approved > 0
+  let reason = ''
+  if (!hasPlan) reason = '尚未制定编制计划'
+  else if (!hasApprovedPlan) reason = '编制计划尚未审批'
+  else if (!hasDenominator) reason = '批准编制为 0，无法计算使用率'
+  return {
+    hasPlan,
+    hasApprovedPlan,
+    hasDenominator,
+    approved,
+    used,
+    available,
+    overLimitUnits: Number(totals.over_limit_units) || 0,
+    usageDisplay: hasDenominator ? `${totals.usage_rate ?? 0}%` : '—',
+    usageReason: hasDenominator ? '' : reason,
+    approvedDisplay: hasPlan ? approved : '—',
+    availableDisplay: hasPlan ? available : '—',
+  }
+}
+
 export function listOf(res) {
   if (Array.isArray(res)) return res
   return res?.data || []

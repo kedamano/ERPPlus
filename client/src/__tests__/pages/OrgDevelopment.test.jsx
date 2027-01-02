@@ -161,7 +161,7 @@ describe('OrgDevelopment page', () => {
     renderPage()
     fireEvent.click(screen.getAllByRole('button', { name: /组织架构/ })[0])
     expect(await screen.findByText('集团组织架构', {}, { timeout: 5000 })).toBeInTheDocument()
-    const treeSearch = await screen.findByLabelText('搜索组织树', {}, { timeout: 5000 })
+    const treeSearch = await screen.findByLabelText('定位组织名称或编码', {}, { timeout: 5000 })
     fireEvent.change(treeSearch, { target: { value: '财务' } })
     expect(await screen.findByText('匹配 1 个组织', {}, { timeout: 5000 })).toBeInTheDocument()
     fireEvent.change(treeSearch, { target: { value: '' } })

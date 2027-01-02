@@ -6,6 +6,7 @@ import { ErrorState } from '../components/ui/StateView'
 import { notifyError, notifySuccess } from '../utils/feedback'
 import './SharedPages.css'
 import { SelectInput, TextArea, TextInput } from '../components/ui/FormControls'
+import { useQueryState } from '../hooks/useQueryState'
 
 const TYPE_LABELS = { notice: '通知', news: '新闻', alert: '紧急', maintenance: '维护' }
 const PRIORITY_LABELS = { low: '低', normal: '普通', high: '高', urgent: '紧急' }
@@ -14,6 +15,7 @@ const EMPTY_FORM = { title: '', content: '', type: 'notice', priority: 'normal',
 export default function Announcements() {
   const authCtx = useContext(AuthContext) || {}
   const { user } = authCtx
+  const { values, setParams } = useQueryState({ id: '' })
   const [list, setList] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -159,36 +161,69 @@ export default function Announcements() {
           <i className="fa-solid fa-inbox" />
           暂无公告
         </div>
-      ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          {list.map(item => (
-            <article key={item.id} className="card announcement-card">
-              <div className="announcement-main">
-                <div className="announcement-meta">
-                  <span className={`badge ${item.priority === 'urgent' || item.priority === 'high' ? 'badge-danger' : item.type === 'alert' ? 'badge-warning' : 'badge-primary'}`}>
-                    {TYPE_LABELS[item.type] || item.type || '-'} · {PRIORITY_LABELS[item.priority] || item.priority || '-'}
-                  </span>
-                  {item.status === 'draft' && <span className="badge badge-secondary">草稿</span>}
-                  <span className="cell-muted">{item.creator_name || '系统'}</span>
-                  <span className="cell-muted">{item.created_at?.slice(0, 16) || '-'}</span>
-                </div>
-                <h4 className="announcement-title">{item.title || '-'}</h4>
-                <p className="announcement-content">{item.content || '-'}</p>
-              </div>
-              {isAdmin && (
-                <div className="table-actions">
-                  <button className="btn btn-sm btn-secondary" onClick={() => handleEdit(item)} aria-label="编辑公告">
-                    <i className="fa-solid fa-pen" />
+      ) : (() => {
+        const selected = list.find(item => item.id === values.id) || list[0]
+        return (
+          <div className="announcements-layout">
+            <div className="announcement-list" role="listbox" aria-label="通知公告列表">
+              {list.map(item => {
+                const active = selected?.id === item.id
+                const preview = String(item.content || '').replace(/\s+/g, ' ').slice(0, 60)
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    role="option"
+                    aria-selected={active}
+                    className={`announcement-item ${active ? 'active' : ''}`.trim()}
+                    onClick={() => setParams({ id: item.id }, { replace: false })}
+                  >
+                    <span className="announcement-item-title">{item.title || '-'}</span>
+                    <span className="announcement-item-meta">
+                      <span className={`badge ${item.priority === 'urgent' || item.priority === 'high' ? 'badge-danger' : item.type === 'alert' ? 'badge-warning' : 'badge-primary'}`}>
+                        {TYPE_LABELS[item.type] || item.type || '-'} · {PRIORITY_LABELS[item.priority] || item.priority || '-'}
+                      </span>
+                      {item.status === 'draft' && <span className="badge badge-secondary">草稿</span>}
+                    </span>
+                    <span className="announcement-item-preview">{preview || '暂无正文'}</span>
+                    <span className="announcement-item-foot">{item.creator_name || '系统'} · {item.created_at?.slice(0, 16) || '-'}</span>
                   </button>
-                  <button className="btn btn-sm btn-danger-ghost" onClick={() => handleDelete(item.id)} aria-label="删除公告">
-                    <i className="fa-solid fa-trash" />
-                  </button>
-                </div>
-              )}
+                )
+              })}
+            </div>
+            <article className="card announcement-reader" aria-label="公告正文">
+              {selected ? (
+                <>
+                  <div className="announcement-reader-head">
+                    <div>
+                      <div className="announcement-meta">
+                        <span className={`badge ${selected.priority === 'urgent' || selected.priority === 'high' ? 'badge-danger' : selected.type === 'alert' ? 'badge-warning' : 'badge-primary'}`}>
+                          {TYPE_LABELS[selected.type] || selected.type || '-'} · {PRIORITY_LABELS[selected.priority] || selected.priority || '-'}
+                        </span>
+                        {selected.status === 'draft' && <span className="badge badge-secondary">草稿</span>}
+                        <span className="cell-muted">{selected.creator_name || '系统'}</span>
+                        <span className="cell-muted">{selected.created_at?.slice(0, 16) || '-'}</span>
+                      </div>
+                      <h3 className="announcement-reader-title">{selected.title || '-'}</h3>
+                    </div>
+                    {isAdmin && (
+                      <div className="table-actions">
+                        <button className="btn btn-sm btn-secondary" onClick={() => handleEdit(selected)} aria-label="编辑公告">
+                          <i className="fa-solid fa-pen" />编辑
+                        </button>
+                        <button className="btn btn-sm btn-danger-ghost" onClick={() => handleDelete(selected.id)} aria-label="删除公告">
+                          <i className="fa-solid fa-trash" />删除
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                  <div className="announcement-content-full">{selected.content || '暂无正文'}</div>
+                </>
+              ) : <div className="empty-cell">请选择公告查看正文</div>}
             </article>
-          ))}
-        </div>
-      )}
+          </div>
+        )
+      })()}
     </div>
   )
 }

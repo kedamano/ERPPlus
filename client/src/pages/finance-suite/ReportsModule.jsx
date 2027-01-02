@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { useQueryState } from '../../hooks/useQueryState'
 import api from '../../utils/api'
 import { Kpi, Section, Badge, Money, useLoad, ErrorBox, Table, SubTabs, Field } from './shared'
 import { SelectInput, TextInput } from '../../components/ui/FormControls'
@@ -11,7 +12,9 @@ const currentPeriod = () => {
 export default function ReportsModule() {
   const [period, setPeriod] = useState(currentPeriod())
   const [queryPeriod, setQueryPeriod] = useState(currentPeriod())
-  const [tab, setTab] = useState('balance')
+  const { values, setParams } = useQueryState({ tab: 'balance' })
+  const tab = values.tab
+  const setTab = (next) => setParams({ tab: next }, { replace: false })
   const [customCode, setCustomCode] = useState('')
 
   const summary = useLoad(() => api.get('/finance/reports/summary', { params: { period: queryPeriod } }), [queryPeriod])
@@ -44,11 +47,25 @@ export default function ReportsModule() {
       </div>
 
       <div className="fs-toolbar">
+        <Field label="组织">
+          <span className="fs-toolbar-context">当前账套（顶栏切换）</span>
+        </Field>
         <Field label="报表期间">
-          <TextInput  type="month" value={period} onChange={e => setPeriod(e.target.value)} />
+          <TextInput type="month" value={period} onChange={e => setPeriod(e.target.value)} aria-label="报表期间" />
+        </Field>
+        <Field label="币种">
+          <span className="fs-toolbar-context">CNY 本位币</span>
+        </Field>
+        <Field label="报表类型">
+          <SelectInput value={tab} onChange={e => setTab(e.target.value)} aria-label="报表类型">
+            <option value="balance">资产负债表</option>
+            <option value="income">利润表</option>
+            <option value="cash">现金流量表</option>
+            <option value="custom">自定义报表</option>
+          </SelectInput>
         </Field>
         <button type="button" className="btn btn-primary" onClick={applyPeriod}><i className="fa-solid fa-magnifying-glass-chart" /> 查询报表</button>
-        <button type="button" className="btn btn-secondary" onClick={() => { summary.reload(); balance.reload(); income.reload(); cash.reload(); custom.reload() }}><i className="fa-solid fa-rotate-right" /> 刷新</button>
+        <button type="button" className="btn btn-secondary" onClick={() => { summary.reload(); balance.reload(); income.reload(); cash.reload(); custom.reload() }} title="刷新报表数据" aria-label="刷新报表数据"><i className="fa-solid fa-rotate-right" /> 刷新报表数据</button>
       </div>
 
       <SubTabs
@@ -64,7 +81,7 @@ export default function ReportsModule() {
 
       {tab === 'balance' ? (
         <Section title="资产负债表" subtitle={`期间 ${bs?.period || queryPeriod}`} actions={<Badge tone={bs?.balanced ? 'success' : 'danger'}>{bs?.balanced ? '借贷平衡' : '不平衡'}</Badge>}>
-          {balance.error ? <ErrorBox error={balance.error} onRetry={balance.reload} /> : (
+          {balance.error ? <ErrorBox error={balance.error} onRetry={balance.reload} updatedAt={balance.updatedAt} /> : (
             <div className="fs-report-grid">
               <div>
                 <h4 className="fs-report-title">资产</h4>
@@ -100,7 +117,7 @@ export default function ReportsModule() {
 
       {tab === 'income' ? (
         <Section title="利润表" subtitle={`期间 ${is?.period || queryPeriod}`}>
-          {income.error ? <ErrorBox error={income.error} onRetry={income.reload} /> : (
+          {income.error ? <ErrorBox error={income.error} onRetry={income.reload} updatedAt={income.updatedAt} /> : (
             <div className="fs-report-grid">
               <div>
                 <h4 className="fs-report-title">营业收入</h4>
@@ -137,7 +154,7 @@ export default function ReportsModule() {
 
       {tab === 'cash' ? (
         <Section title="现金流量表" subtitle={`期间 ${cf?.period || queryPeriod}`}>
-          {cash.error ? <ErrorBox error={cash.error} onRetry={cash.reload} /> : (
+          {cash.error ? <ErrorBox error={cash.error} onRetry={cash.reload} updatedAt={cash.updatedAt} /> : (
             <>
               <div className="fs-kpi-grid fs-kpi-grid-3">
                 <Kpi label="现金流入" value={<Money value={cf?.receipts || 0} />} icon="fa-solid fa-arrow-down" tone="success" />
@@ -171,7 +188,7 @@ export default function ReportsModule() {
             </SelectInput>
           )}
         >
-          {custom.error ? <ErrorBox error={custom.error} onRetry={custom.reload} /> : custom.data ? (
+          {custom.error ? <ErrorBox error={custom.error} onRetry={custom.reload} updatedAt={custom.updatedAt} /> : custom.data ? (
             <>
               <Table
                 loading={custom.loading}

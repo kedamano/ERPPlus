@@ -5,6 +5,8 @@ import { notifyError, notifySuccess } from '../../utils/feedback'
 import { normalizeCurrencyList } from '../../utils/currency'
 import { Kpi, Section, Badge, Money, useLoad, ErrorBox, Table, SubTabs, Field } from './shared'
 import { MasterDataSelect, NumberInput, SelectInput, TextInput } from '../../components/ui/FormControls'
+import { Link } from 'react-router-dom'
+import { useQueryState } from '../../hooks/useQueryState'
 
 const STATUS = {
   open: { label: '未收款', tone: 'warning' },
@@ -19,7 +21,9 @@ const currentPeriod = () => {
 }
 
 export default function ArModule() {
-  const [tab, setTab] = useState('documents')
+  const { values, setParams } = useQueryState({ tab: 'documents' })
+  const tab = values.tab
+  const setTab = (next) => setParams({ tab: next }, { replace: false })
   const [modal, setModal] = useState(null)
   const [saving, setSaving] = useState(false)
   const [docForm, setDocForm] = useState({ customer_id: '', amount: '', tax_rate: '0.13', currency: 'CNY', invoice_no: '', issue_date: new Date().toISOString().slice(0, 10), due_date: '', notes: '' })
@@ -27,14 +31,17 @@ export default function ArModule() {
   const [collectionForm, setCollectionForm] = useState({ document_id: '', action_type: 'call', result: '', promised_date: '', promised_amount: '', notes: '' })
   const [recForm, setRecForm] = useState({ customer_id: '', period: currentPeriod(), statement_amount: '', notes: '' })
   const [writeOffForm, setWriteOffForm] = useState({ document_id: '', amount: '', reason: '' })
+  const [docKeyword, setDocKeyword] = useState('')
+  const [docAging, setDocAging] = useState('')
+  const [docMinRemaining, setDocMinRemaining] = useState('')
 
-  const summary = useLoad(() => api.get('/finance/ar/summary'))
-  const documents = useLoad(() => api.get('/finance/ar/documents', { params: { limit: 50 } }))
-  const receipts = useLoad(() => api.get('/finance/ar/receipts', { params: { limit: 50 } }))
-  const collections = useLoad(() => api.get('/finance/ar/collections', { params: { limit: 50 } }))
-  const reconciliations = useLoad(() => api.get('/finance/ar/reconciliations', { params: { limit: 50 } }))
-  const writeOffs = useLoad(() => api.get('/finance/ar/write-offs', { params: { limit: 50 } }))
-  const aging = useLoad(() => api.get('/finance/ar/aging'))
+  const summary = useLoad(() => api.get('/finance/ar/summary'), [], { cacheKey: 'finance:ar:summary' })
+  const documents = useLoad(() => api.get('/finance/ar/documents', { params: { limit: 50 } }), [], { cacheKey: 'finance:ar:documents' })
+  const receipts = useLoad(() => api.get('/finance/ar/receipts', { params: { limit: 50 } }), [], { cacheKey: 'finance:ar:receipts' })
+  const collections = useLoad(() => api.get('/finance/ar/collections', { params: { limit: 50 } }), [], { cacheKey: 'finance:ar:collections' })
+  const reconciliations = useLoad(() => api.get('/finance/ar/reconciliations', { params: { limit: 50 } }), [], { cacheKey: 'finance:ar:reconciliations' })
+  const writeOffs = useLoad(() => api.get('/finance/ar/write-offs', { params: { limit: 50 } }), [], { cacheKey: 'finance:ar:writeoffs' })
+  const aging = useLoad(() => api.get('/finance/ar/aging'), [], { cacheKey: 'finance:ar:aging' })
   const customers = useLoad(() => api.get('/crm/customers', { params: { limit: 100 } }).then(r => r.data || r || []).catch(() => []))
   const currencies = useLoad(() => api.get('/currencies').then(r => normalizeCurrencyList(r)).catch(() => []))
 
@@ -132,29 +139,59 @@ export default function ArModule() {
   }
 
   const s = summary.data || {}
+  const summaryUnavailable = summary.error && !summary.data
+  const summaryLoading = summary.loading && !summary.data
   const customerList = Array.isArray(customers.data) ? customers.data : []
   const currencyList = Array.isArray(currencies.data) ? currencies.data : []
   const docRows = documents.data?.data || []
   const agingBuckets = aging.data?.buckets || s.aging || {}
+  const agingUnavailable = aging.error && !aging.data
+  const todayStr = new Date().toISOString().slice(0, 10)
+  const agingKeyOf = (dueDate) => {
+    if (!dueDate) return 'current'
+    if (dueDate >= todayStr) return 'current'
+    const days = Math.floor((new Date(todayStr) - new Date(dueDate)) / 86400000)
+    if (days <= 30) return 'd1_30'
+    if (days <= 60) return 'd31_60'
+    if (days <= 90) return 'd61_90'
+    return 'd90_plus'
+  }
+  const filteredDocs = docRows.filter(row => {
+    if (docKeyword) {
+      const q = docKeyword.toLowerCase()
+      if (![row.doc_no, row.customer_name, row.invoice_no].some(v => String(v || '').toLowerCase().includes(q))) return false
+    }
+    if (docAging && agingKeyOf(row.due_date) !== docAging) return false
+    if (docMinRemaining && !(Number(row.remaining) >= Number(docMinRemaining))) return false
+    return true
+  })
+  const docFilterActive = Boolean(docKeyword || docAging || docMinRemaining)
 
   return (
     <div className="fs-module">
+      {summary.error ? <ErrorBox error={summary.error} onRetry={summary.reload} updatedAt={summary.updatedAt} /> : null}
       <div className="fs-kpi-grid">
-        <Kpi label="应收余额" value={<Money value={s.receivable_amount || 0} />} hint={`${s.receivable_count ?? 0} 张未收清单据`} icon="fa-solid fa-file-invoice-dollar" />
-        <Kpi label="逾期应收" value={<Money value={s.overdue_amount || 0} />} hint={`${s.overdue_count ?? 0} 张已逾期`} icon="fa-solid fa-triangle-exclamation" tone={(s.overdue_count || 0) > 0 ? 'danger' : 'success'} />
-        <Kpi label="本月回款" value={<Money value={s.received_this_month || 0} />} hint={`累计回款 ${(s.received_base || 0).toLocaleString()}`} icon="fa-solid fa-hand-holding-dollar" tone="success" />
-        <Kpi label="核销金额" value={<Money value={s.write_offs_amount || 0} />} hint={`催收跟进 ${s.collection_actions_count ?? 0} 次`} icon="fa-solid fa-file-circle-xmark" tone="warning" />
+        <Kpi label="应收单据余额" value={summaryUnavailable ? '—' : summaryLoading ? '…' : <Money value={s.receivable_amount || 0} />} hint={summaryUnavailable ? '数据暂不可用' : summaryLoading ? '加载中' : `${s.receivable_count ?? 0} 张未收清单据（ar_documents）`} icon="fa-solid fa-file-invoice-dollar" />
+        <Kpi label="逾期应收" value={summaryUnavailable ? '—' : summaryLoading ? '…' : <Money value={s.overdue_amount || 0} />} hint={summaryUnavailable ? '数据暂不可用' : summaryLoading ? '加载中' : `${s.overdue_count ?? 0} 张已逾期`} icon="fa-solid fa-triangle-exclamation" tone={(s.overdue_count || 0) > 0 ? 'danger' : 'success'} />
+        <Kpi label="本月回款" value={summaryUnavailable ? '—' : summaryLoading ? '…' : <Money value={s.received_this_month || 0} />} hint={summaryUnavailable ? '数据暂不可用' : summaryLoading ? '加载中' : `累计回款 ${(s.received_base || 0).toLocaleString()}`} icon="fa-solid fa-hand-holding-dollar" tone="success" />
+        <Kpi label="核销金额" value={summaryUnavailable ? '—' : summaryLoading ? '…' : <Money value={s.write_offs_amount || 0} />} hint={summaryUnavailable ? '数据暂不可用' : summaryLoading ? '加载中' : `催收跟进 ${s.collection_actions_count ?? 0} 次`} icon="fa-solid fa-file-circle-xmark" tone="warning" />
+      </div>
+      <div className="fs-muted">
+        本页统计应收单据余额（ar_documents）；财务管理 <Link to="/finance?tab=sales">未收发票余额</Link> 统计销售发票未收余额（invoices），两者口径不同。
       </div>
 
-      <Section title="应收账龄分析" subtitle="按到期日划分未收清应收余额">
-        <div className="fs-aging-grid">
-          <div className="fs-aging-item"><span>未到期</span><strong><Money value={agingBuckets.current || 0} /></strong></div>
-          <div className="fs-aging-item"><span>逾期 1-30 天</span><strong><Money value={agingBuckets.d1_30 || 0} /></strong></div>
-          <div className="fs-aging-item"><span>逾期 31-60 天</span><strong><Money value={agingBuckets.d31_60 || 0} /></strong></div>
-          <div className="fs-aging-item"><span>逾期 61-90 天</span><strong><Money value={agingBuckets.d61_90 || 0} /></strong></div>
-          <div className="fs-aging-item fs-aging-danger"><span>逾期 90 天以上</span><strong><Money value={agingBuckets.d90_plus || 0} /></strong></div>
-        </div>
-      </Section>
+      {aging.error ? <ErrorBox error={aging.error} onRetry={aging.reload} updatedAt={aging.updatedAt} /> : null}
+      {agingUnavailable ? null : (
+        <Section title="应收账龄分析" subtitle="按到期日划分未收清应收余额">
+          <div className="fs-aging-grid">
+            <div className="fs-aging-item"><span>未到期</span><strong><Money value={agingBuckets.current || 0} /></strong></div>
+            <div className="fs-aging-item"><span>逾期 1-30 天</span><strong><Money value={agingBuckets.d1_30 || 0} /></strong></div>
+            <div className="fs-aging-item"><span>逾期 31-60 天</span><strong><Money value={agingBuckets.d31_60 || 0} /></strong></div>
+            <div className="fs-aging-item"><span>逾期 61-90 天</span><strong><Money value={agingBuckets.d61_90 || 0} /></strong></div>
+            <div className="fs-aging-item fs-aging-danger"><span>逾期 90 天以上</span><strong><Money value={agingBuckets.d90_plus || 0} /></strong></div>
+          </div>
+        </Section>
+      )}
 
       <div className="fs-toolbar">
         <button type="button" className="btn btn-primary" onClick={() => setModal('doc')}><i className="fa-solid fa-plus" /> 新增应收单据</button>
@@ -162,7 +199,7 @@ export default function ArModule() {
         <button type="button" className="btn btn-secondary" onClick={() => setModal('collection')}><i className="fa-solid fa-phone" /> 新增催收</button>
         <button type="button" className="btn btn-secondary" onClick={() => setModal('rec')}><i className="fa-solid fa-handshake" /> 新增对账</button>
         <button type="button" className="btn btn-secondary" onClick={() => setModal('writeoff')}><i className="fa-solid fa-file-circle-xmark" /> 应收核销</button>
-        <button type="button" className="btn btn-secondary" onClick={reloadAll}><i className="fa-solid fa-rotate-right" /> 刷新</button>
+        <button type="button" className="btn btn-secondary" onClick={reloadAll} title="刷新应收数据" aria-label="刷新应收数据"><i className="fa-solid fa-rotate-right" /> 刷新应收数据</button>
       </div>
 
       <SubTabs
@@ -178,12 +215,31 @@ export default function ArModule() {
       />
 
       {tab === 'documents' ? (
-        <Section title="应收单据" subtitle="销售发票与应收单据管理，支持多币种折算">
-          {documents.error ? <ErrorBox error={documents.error} onRetry={documents.reload} /> : (
+        <Section title="应收单据" subtitle={docFilterActive ? `筛选当前已加载单据：${filteredDocs.length} / ${docRows.length} 张` : '销售发票与应收单据管理，支持多币种折算'}>
+          <div className="fs-toolbar">
+            <Field label="客户 / 单据号">
+              <TextInput value={docKeyword} onChange={e => setDocKeyword(e.target.value)} placeholder="客户、单据号或发票号" aria-label="按客户或单据号筛选" />
+            </Field>
+            <Field label="账龄">
+              <SelectInput value={docAging} onChange={e => setDocAging(e.target.value)} aria-label="按账龄筛选">
+                <option value="">全部账龄</option>
+                <option value="current">未到期</option>
+                <option value="d1_30">逾期 1-30 天</option>
+                <option value="d31_60">逾期 31-60 天</option>
+                <option value="d61_90">逾期 61-90 天</option>
+                <option value="d90_plus">逾期 90 天以上</option>
+              </SelectInput>
+            </Field>
+            <Field label="未收金额不低于">
+              <NumberInput value={docMinRemaining} onChange={e => setDocMinRemaining(e.target.value)} placeholder="0" aria-label="按未收金额筛选" />
+            </Field>
+            {docFilterActive ? <button type="button" className="btn btn-secondary btn-sm" onClick={() => { setDocKeyword(''); setDocAging(''); setDocMinRemaining('') }}>清空筛选</button> : null}
+          </div>
+          {documents.error ? <ErrorBox error={documents.error} onRetry={documents.reload} updatedAt={documents.updatedAt} /> : (
             <Table
               loading={documents.loading}
-              rows={docRows}
-              empty="暂无应收单据"
+              rows={filteredDocs}
+              empty={docFilterActive ? '当前筛选条件下暂无应收单据' : '暂无应收单据'}
               columns={[
                 { key: 'doc_no', title: '单据编号', width: 150 },
                 { key: 'customer_name', title: '客户' },
@@ -202,7 +258,7 @@ export default function ArModule() {
 
       {tab === 'receipts' ? (
         <Section title="收款记录" subtitle="收款单与应收单据核销记录">
-          {receipts.error ? <ErrorBox error={receipts.error} onRetry={receipts.reload} /> : (
+          {receipts.error ? <ErrorBox error={receipts.error} onRetry={receipts.reload} updatedAt={receipts.updatedAt} /> : (
             <Table
               loading={receipts.loading}
               rows={receipts.data?.data || []}
@@ -223,7 +279,7 @@ export default function ArModule() {
 
       {tab === 'collections' ? (
         <Section title="催收跟进" subtitle="记录催收动作、客户承诺与回款计划">
-          {collections.error ? <ErrorBox error={collections.error} onRetry={collections.reload} /> : (
+          {collections.error ? <ErrorBox error={collections.error} onRetry={collections.reload} updatedAt={collections.updatedAt} /> : (
             <Table
               loading={collections.loading}
               rows={collections.data?.data || []}
@@ -244,7 +300,7 @@ export default function ArModule() {
 
       {tab === 'reconciliations' ? (
         <Section title="客户对账" subtitle="核对客户对账单与账面应收金额">
-          {reconciliations.error ? <ErrorBox error={reconciliations.error} onRetry={reconciliations.reload} /> : (
+          {reconciliations.error ? <ErrorBox error={reconciliations.error} onRetry={reconciliations.reload} updatedAt={reconciliations.updatedAt} /> : (
             <Table
               loading={reconciliations.loading}
               rows={reconciliations.data?.data || []}
@@ -265,7 +321,7 @@ export default function ArModule() {
 
       {tab === 'writeoffs' ? (
         <Section title="核销记录" subtitle="坏账核销与尾差核销记录">
-          {writeOffs.error ? <ErrorBox error={writeOffs.error} onRetry={writeOffs.reload} /> : (
+          {writeOffs.error ? <ErrorBox error={writeOffs.error} onRetry={writeOffs.reload} updatedAt={writeOffs.updatedAt} /> : (
             <Table
               loading={writeOffs.loading}
               rows={writeOffs.data?.data || []}

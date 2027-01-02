@@ -10,7 +10,7 @@ html { scroll-behavior: smooth; }
 
 body { text-rendering: optimizeLegibility; }
 
-.page-content { padding: 22px 26px 36px; }
+.page-content { padding: 20px 20px 32px; }
 
 .page-header {
   display: flex;
@@ -26,9 +26,9 @@ body { text-rendering: optimizeLegibility; }
   flex-wrap: wrap;
 }
 .page-header h1, .page-header h2 {
-  font-size: 21px;
-  font-weight: 650;
-  letter-spacing: -.02em;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -.01em;
 }
 .page-header p, .page-subtitle {
   font-size: 12.5px;
@@ -93,11 +93,11 @@ body { text-rendering: optimizeLegibility; }
 .stat-card > * { position: relative; z-index: 1; }
 
 .modal {
-  border-radius: 16px;
+  border-radius: 12px;
   box-shadow: 0 24px 64px -16px rgba(9, 9, 11, .32), 0 8px 20px -8px rgba(9, 9, 11, .16);
 }
 .modal-header h2 { letter-spacing: -.01em; }
-.modal-footer { border-radius: 0 0 16px 16px; }
+.modal-footer { border-radius: 0 0 12px 12px; }
 
 .empty-state, .state-block {
   display: flex;
@@ -121,11 +121,11 @@ body { text-rendering: optimizeLegibility; }
 }
 
 @media (max-width: 1024px) {
-  .page-content { padding: 18px 18px 30px; }
+  .page-content { padding: 16px 16px 28px; }
 }
 
 @media (max-width: 768px) {
-  .page-content { padding: 14px 12px 26px; }
+  .page-content { padding: 16px 16px 26px; }
   .page-header h1, .page-header h2 { font-size: 18px; }
   .page-header-row { align-items: stretch; }
   .page-header-row > div:last-child { width: 100%; }

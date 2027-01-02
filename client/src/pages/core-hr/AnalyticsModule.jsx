@@ -1,6 +1,7 @@
-import { useState } from 'react'
+
+import { useQueryState } from '../../hooks/useQueryState'
 import api from '../../utils/api'
-import { Kpi, Section, useLoad, ErrorBox, Table, Loading, SubTabs, Badge } from '../finance-suite/shared'
+import { Kpi, Section, useLoad, ErrorBox, Table, Loading, SubTabs, Badge, Field } from '../finance-suite/shared'
 import { BarList, toBarItems, ProgressBar, EMPLOYMENT_TYPES, EMPLOYMENT_STATUS } from './shared'
 
 const RISK_TYPE_LABELS = { contract_due: '合同到期', probation_due: '试用期到期', offboarding_pending: '离职待审批' }
@@ -17,7 +18,9 @@ const FLOW_TYPES = [
 ]
 
 export default function AnalyticsModule() {
-  const [tab, setTab] = useState('structure')
+  const { values, setParams } = useQueryState({ tab: 'structure' })
+  const tab = values.tab
+  const setTab = (next) => setParams({ tab: next }, { replace: false })
   const structure = useLoad(() => api.get('/core-hr/analytics/structure'))
   const flow = useLoad(() => api.get('/core-hr/analytics/flow'))
   const attrition = useLoad(() => api.get('/core-hr/analytics/attrition'))
@@ -28,6 +31,11 @@ export default function AnalyticsModule() {
 
   return (
     <div className="fs-module">
+      <div className="fs-toolbar">
+        <Field label="统计范围"><span className="fs-toolbar-context">当前组织 · 全部人员档案</span></Field>
+        <Field label="流动期间"><span className="fs-toolbar-context">近 6 个月</span></Field>
+        <Field label="流失期间"><span className="fs-toolbar-context">近 12 个月</span></Field>
+      </div>
       <SubTabs
         active={tab}
         onChange={setTab}
@@ -46,7 +54,7 @@ export default function AnalyticsModule() {
             <Kpi label="部门数" value={Object.keys(st.by_dept || {}).length} hint="在职人员部门分布" icon="fa-solid fa-building" tone="info" />
             <Kpi label="员工组" value={Object.keys(st.by_employee_group || {}).length} hint="管理 / 专业 / 操作等" icon="fa-solid fa-layer-group" tone="warning" />
           </div>
-          {structure.error ? <ErrorBox error={structure.error} onRetry={structure.reload} /> : structure.loading ? <Loading text="加载人员结构..." /> : (
+          {structure.error ? <ErrorBox error={structure.error} onRetry={structure.reload} updatedAt={structure.updatedAt} /> : structure.loading ? <Loading text="加载人员结构..." /> : (
             <div className="fs-two-col">
               <Section title="部门分布" subtitle="在职人员按部门统计"><BarList items={toBarItems(st.by_dept)} /></Section>
               <Section title="用工类型分布" subtitle="雇员 / 实习生 / 非雇员"><BarList items={toBarItems(st.by_employment_type).map(item => ({ ...item, label: EMPLOYMENT_TYPES[item.label] || item.label }))} /></Section>
@@ -66,7 +74,7 @@ export default function AnalyticsModule() {
             {(FLOW_TYPES.slice(0, 3)).map(t => <Kpi key={t.key} label={`${t.label}次数`} value={fl.totals?.[t.key] ?? 0} hint="累计变动" icon="fa-solid fa-chart-line" tone="info" />)}
           </div>
           <Section title="人员流动趋势" subtitle="近 6 个月各类型人事变动统计">
-            {flow.error ? <ErrorBox error={flow.error} onRetry={flow.reload} /> : flow.loading ? <Loading text="加载人员流动..." /> : (
+            {flow.error ? <ErrorBox error={flow.error} onRetry={flow.reload} updatedAt={flow.updatedAt} /> : flow.loading ? <Loading text="加载人员流动..." /> : (
               <Table
                 rows={fl.series || []}
                 empty="暂无流动数据"
@@ -91,7 +99,7 @@ export default function AnalyticsModule() {
             <Kpi label="离职率" value={`${at.turnover_rate ?? 0}%`} hint="近一年离职人数 / 员工总数" icon="fa-solid fa-percent" tone={Number(at.turnover_rate) > 10 ? 'danger' : 'success'} />
             <Kpi label="待关注事项" value={(at.risk_list || []).length} hint="试用期 / 合同到期 / 离职待审批" icon="fa-solid fa-triangle-exclamation" tone="danger" />
           </div>
-          {attrition.error ? <ErrorBox error={attrition.error} onRetry={attrition.reload} /> : attrition.loading ? <Loading text="加载人员流失..." /> : (
+          {attrition.error ? <ErrorBox error={attrition.error} onRetry={attrition.reload} updatedAt={attrition.updatedAt} /> : attrition.loading ? <Loading text="加载人员流失..." /> : (
             <>
               <div className="fs-two-col">
                 <Section title="部门离职率" subtitle="按部门统计近一年离职率">

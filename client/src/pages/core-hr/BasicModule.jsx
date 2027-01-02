@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { useQueryState } from '../../hooks/useQueryState'
 import api from '../../utils/api'
 import { notifyError, notifySuccess } from '../../utils/feedback'
 import { Kpi, Section, useLoad, ErrorBox, Table, Field, Loading, SubTabs, Badge } from '../finance-suite/shared'
@@ -8,10 +9,13 @@ import { NumberInput, SelectInput, TextInput } from '../../components/ui/FormCon
 const EMPTY = { config_type: 'employment_type', code: '', name: '', description: '', enabled: true, sort_order: 0 }
 
 export default function BasicModule({ onNavigate }) {
-  const [tab, setTab] = useState('configs')
+  const { values, setParams } = useQueryState({ tab: 'configs', type: '' })
+  const tab = values.tab
+  const typeFilter = values.type || ''
+  const setTab = (next) => setParams({ tab: next }, { replace: false })
+  const setType = (next) => setParams({ type: next || '' }, { replace: false })
   const configs = useLoad(() => api.get('/core-hr/basic/configs'))
   const outputs = useLoad(() => api.get('/core-hr/basic/outputs'))
-  const [typeFilter, setTypeFilter] = useState('')
   const [formOpen, setFormOpen] = useState(false)
   const [editing, setEditing] = useState(null)
   const [form, setForm] = useState(EMPTY)
@@ -56,10 +60,11 @@ export default function BasicModule({ onNavigate }) {
   }
 
   if (configs.loading && !configs.data) return <Loading text="加载人事基础服务..." />
-  if (configs.error) return <ErrorBox error={configs.error} onRetry={configs.reload} />
+  if (configs.error && !configs.data) return <ErrorBox error={configs.error} onRetry={configs.reload} updatedAt={configs.updatedAt} />
 
   return (
     <div className="fs-module">
+      {configs.error ? <ErrorBox error={configs.error} onRetry={configs.reload} updatedAt={configs.updatedAt} /> : null}
       <SubTabs
         active={tab}
         onChange={setTab}
@@ -70,6 +75,29 @@ export default function BasicModule({ onNavigate }) {
       />
 
       {tab === 'configs' ? (
+        <div className="od-filter-layout">
+          <aside className="card od-filter-tree" aria-label="按配置类型筛选">
+            <div className="od-filter-title">配置类型</div>
+            <button type="button" className={`od-filter-item ${!typeFilter ? 'active' : ''}`.trim()} onClick={() => setType('')} aria-pressed={!typeFilter}>
+              <i className="fa-solid fa-sliders" aria-hidden="true" />
+              <span>全部类型</span>
+              <span className="od-filter-count">{all.length}</span>
+            </button>
+            {Object.entries(types).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                className={`od-filter-item ${typeFilter === key ? 'active' : ''}`.trim()}
+                onClick={() => setType(typeFilter === key ? '' : key)}
+                aria-pressed={typeFilter === key}
+              >
+                <i className="fa-solid fa-sliders" aria-hidden="true" />
+                <span>{label}</span>
+                <span className="od-filter-count">{all.filter(c => c.config_type === key).length}</span>
+              </button>
+            ))}
+          </aside>
+          <div className="od-filter-main">
         <>
           <div className="fs-kpi-grid">
             <Kpi label="配置项总数" value={all.length} hint="人事业务基础配置" icon="fa-solid fa-sliders" />
@@ -79,17 +107,9 @@ export default function BasicModule({ onNavigate }) {
           </div>
           <Section
             title="人事业务基础服务"
-            subtitle="人事管理组织、法律实体、用人单位、用工关系、任职状态、国家地区、员工组、多视图与电子签署配置"
+            subtitle={typeFilter ? `当前类型：${types[typeFilter] || typeFilter} · 共 ${rows.length} 项` : '人事管理组织、法律实体、用人单位、用工关系、任职状态、国家地区、员工组、多视图与电子签署配置'}
             actions={<button type="button" className="btn btn-primary btn-sm" onClick={openCreate}><i className="fa-solid fa-plus" /> 新增配置</button>}
           >
-            <div className="fs-toolbar">
-              <Field label="配置类型">
-                <SelectInput  value={typeFilter} onChange={e => setTypeFilter(e.target.value)}>
-                  <option value="">全部类型</option>
-                  {Object.entries(types).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-                </SelectInput>
-              </Field>
-            </div>
             <Table
               rows={rows}
               empty="暂无基础配置"
@@ -112,6 +132,8 @@ export default function BasicModule({ onNavigate }) {
             />
           </Section>
         </>
+          </div>
+        </div>
       ) : null}
 
       {tab === 'outputs' ? (
@@ -123,7 +145,7 @@ export default function BasicModule({ onNavigate }) {
             <Kpi label="协同模块" value={(out.modules || []).length} hint="工时假勤 / 薪资 / 人才 / 绩效 / 培训 / 内部应聘" icon="fa-solid fa-handshake-angle" tone="warning" />
           </div>
           <Section title="业务输出" subtitle="核心人力云向工时假勤、薪资发放、人才发展、绩效、培训与内部应聘输出基础数据">
-            {outputs.error ? <ErrorBox error={outputs.error} onRetry={outputs.reload} /> : outputs.loading ? <Loading text="加载业务输出..." /> : (
+            {outputs.error ? <ErrorBox error={outputs.error} onRetry={outputs.reload} updatedAt={outputs.updatedAt} /> : outputs.loading ? <Loading text="加载业务输出..." /> : (
               <div className="chr-output-grid">
                 {(out.modules || []).map(m => (
                   <div className="chr-output-card" key={m.key}>

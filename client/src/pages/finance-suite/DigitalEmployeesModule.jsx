@@ -39,11 +39,12 @@ export default function DigitalEmployeesModule() {
   const [saving, setSaving] = useState(false)
   const [form, setForm] = useState({ name: '', type: 'ai_agent', role: '', skills: '', schedule: '7×24', description: '' })
   const [runForm, setRunForm] = useState({ title: '', type: 'manual', count: '1' })
+  const [selectedId, setSelectedId] = useState('')
 
   const stats = useLoad(() => api.get('/finance/digital-employees/stats'))
   const employees = useLoad(() => api.get('/finance/digital-employees'))
-  const tasks = useLoad(() => api.get('/finance/digital-employees/tasks', { params: { limit: 20 } }))
-  const logs = useLoad(() => api.get('/finance/digital-employees/logs', { params: { limit: 20 } }))
+  const tasks = useLoad(() => api.get('/finance/digital-employees/tasks', { params: { limit: 20, ...(selectedId ? { employee_id: selectedId } : {}) } }), [selectedId])
+  const logs = useLoad(() => api.get('/finance/digital-employees/logs', { params: { limit: 20, ...(selectedId ? { employee_id: selectedId } : {}) } }), [selectedId])
 
   const reloadAll = () => { stats.reload(); employees.reload(); tasks.reload(); logs.reload() }
 
@@ -98,28 +99,29 @@ export default function DigitalEmployeesModule() {
 
   const s = stats.data || {}
   const list = employees.data || []
+  const selected = list.find(emp => emp.id === selectedId) || null
 
   return (
     <div className="fs-module">
       <div className="fs-kpi-grid">
         <Kpi label="数字员工总数" value={s.total ?? 0} hint={`在线 ${s.online ?? 0} · 忙碌 ${s.busy ?? 0} · 离线 ${s.offline ?? 0}`} icon="fa-solid fa-robot" />
-        <Kpi label="累计完成任务" value={s.tasks_completed ?? 0} hint={`任务执行 ${s.task_total ?? 0} 次`} icon="fa-solid fa-list-check" tone="info" />
-        <Kpi label="平均成功率" value={`${s.avg_success_rate ?? 0}%`} hint={`失败 ${s.task_failed ?? 0} 次`} icon="fa-solid fa-bullseye" tone="success" />
-        <Kpi label="平均执行耗时" value={`${s.avg_duration_ms ?? 0} ms`} hint="单任务平均耗时" icon="fa-solid fa-bolt" tone="warning" />
+        <Kpi label="累计完成任务" value={s.tasks_completed ?? 0} hint={`全部历史累计 · 任务记录 ${s.task_total ?? 0} 条`} icon="fa-solid fa-list-check" tone="info" />
+        <Kpi label="平均成功率" value={`${s.avg_success_rate ?? 0}%`} hint={`全部执行记录 · 失败 ${s.task_failed ?? 0} 次`} icon="fa-solid fa-bullseye" tone="success" />
+        <Kpi label="平均执行耗时" value={`${s.avg_duration_ms ?? 0} ms`} hint="全部执行记录 · 单任务平均耗时" icon="fa-solid fa-bolt" tone="warning" />
       </div>
 
       <div className="fs-toolbar">
         <button type="button" className="btn btn-primary" onClick={() => setModal('create')}><i className="fa-solid fa-plus" /> 新增数字员工</button>
-        <button type="button" className="btn btn-secondary" onClick={reloadAll}><i className="fa-solid fa-rotate-right" /> 刷新</button>
+        <button type="button" className="btn btn-secondary" onClick={reloadAll} title="刷新数字员工数据" aria-label="刷新数字员工数据"><i className="fa-solid fa-rotate-right" /> 刷新数字员工数据</button>
       </div>
 
       <Section title="数字员工团队" subtitle="7×24 小时处理发票审核、费用稽核、应收催收与报表生成">
-        {employees.error ? <ErrorBox error={employees.error} onRetry={employees.reload} /> : (
+        {employees.error ? <ErrorBox error={employees.error} onRetry={employees.reload} updatedAt={employees.updatedAt} /> : (
           <div className="fs-emp-grid">
             {list.map(emp => {
               const st = STATUS[emp.status] || { label: emp.status, tone: 'neutral' }
               return (
-                <article className="fs-emp-card" key={emp.id}>
+                <article className={`fs-emp-card${selectedId === emp.id ? ' selected' : ''}`} key={emp.id}>
                   <div className="fs-emp-head">
                     <div className="fs-emp-avatar"><i className="fa-solid fa-robot" aria-hidden="true" /></div>
                     <div className="fs-emp-title">
@@ -141,6 +143,7 @@ export default function DigitalEmployeesModule() {
                     </button>
                     <button type="button" className="btn btn-secondary btn-sm" onClick={() => toggleStatus(emp)}>{emp.status === 'offline' ? '上线' : '离线'}</button>
                     <button type="button" className="btn btn-secondary btn-sm" onClick={() => openDetail(emp.id)}>详情</button>
+                    <button type="button" className="btn btn-secondary btn-sm" onClick={() => setSelectedId(selectedId === emp.id ? '' : emp.id)} title="按当前员工筛选下方任务与日志" aria-pressed={selectedId === emp.id}>{selectedId === emp.id ? '查看全部任务' : '筛选任务与日志'}</button>
                   </div>
                 </article>
               )
@@ -151,8 +154,8 @@ export default function DigitalEmployeesModule() {
       </Section>
 
       <div className="fs-two-col">
-        <Section title="最近执行任务" subtitle="数字员工任务执行记录">
-          {tasks.error ? <ErrorBox error={tasks.error} onRetry={tasks.reload} /> : (
+        <Section title="最近执行任务" subtitle={selected ? `当前员工：${selected.name} · 最近 20 条` : '全部数字员工 · 最近 20 条'} actions={selected ? <button type="button" className="btn btn-secondary btn-sm" onClick={() => setSelectedId('')}>查看全部员工</button> : null}>
+          {tasks.error ? <ErrorBox error={tasks.error} onRetry={tasks.reload} updatedAt={tasks.updatedAt} /> : (
             <Table
               loading={tasks.loading}
               rows={tasks.data?.data || []}
@@ -166,8 +169,8 @@ export default function DigitalEmployeesModule() {
             />
           )}
         </Section>
-        <Section title="运行日志" subtitle="数字员工心跳与执行日志">
-          {logs.error ? <ErrorBox error={logs.error} onRetry={logs.reload} /> : (
+        <Section title="运行日志" subtitle={selected ? `当前员工：${selected.name} · 最近 20 条` : '全部数字员工 · 最近 20 条'}>
+          {logs.error ? <ErrorBox error={logs.error} onRetry={logs.reload} updatedAt={logs.updatedAt} /> : (
             <Table
               loading={logs.loading}
               rows={logs.data?.data || []}

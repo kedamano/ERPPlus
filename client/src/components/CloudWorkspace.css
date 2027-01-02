@@ -1,26 +1,21 @@
 .cloud-page { display: flex; flex-direction: column; gap: 16px; }
 .cloud-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 0; }
-.cloud-header-main { display: flex; align-items: center; gap: 12px; min-width: 0; }
-.cloud-header-icon { width: 42px; height: 42px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; background: var(--gradient-brand); color: #fff; font-size: 18px; flex-shrink: 0; box-shadow: 0 6px 16px rgba(79, 70, 229, .22); }
-.cloud-header h1 { display: flex; align-items: center; gap: 8px; margin: 0; }
-.cloud-header p { margin: 4px 0 0; color: var(--text-muted); font-size: 12.5px; }
-.cloud-header-side { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
-.cloud-back-link { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); color: var(--text-secondary); font-size: 12.5px; font-weight: 600; text-decoration: none; transition: border-color .15s, color .15s, background .15s; }
+.cloud-header-main { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.cloud-header-breadcrumb { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12.5px; color: var(--text-muted); }
+.cloud-header-sep { opacity: .5; }
+.cloud-header-cloud { font-weight: 600; }
+.cloud-header-title-row { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; min-width: 0; }
+.cloud-header h1 { font-size: 20px; font-weight: 600; margin: 0; line-height: 1.35; }
+.cloud-header p { margin: 0; color: var(--text-muted); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: min(72vw, 860px); }
+.cloud-back-link { display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--card); color: var(--text-secondary); font-size: 12.5px; font-weight: 600; text-decoration: none; transition: border-color .15s, color .15s, background .15s; }
 .cloud-back-link:hover { border-color: var(--primary); color: var(--primary); background: var(--primary-soft); }
 .cloud-main { min-width: 0; display: flex; flex-direction: column; gap: 14px; }
-.cloud-active-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--card); }
-.cloud-active-title { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.cloud-active-no { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 9px; background: var(--gradient-brand); color: #fff; font-size: 12px; font-weight: 700; flex-shrink: 0; }
-.cloud-active-head h2 { font-size: 17px; margin: 0; }
-.cloud-active-head p { font-size: 12.5px; color: var(--text-muted); margin: 3px 0 0; }
-.cloud-active-caps { display: flex; flex-wrap: wrap; gap: 6px; }
 .cloud-content { min-width: 0; }
 
-.cloud-page .cloud-header { flex-direction: row; align-items: flex-start; justify-content: space-between; }
-@media (max-width: 760px) { .cloud-page .cloud-header { flex-direction: column; } }
+@media (max-width: 760px) {
+  .cloud-header p { white-space: normal; max-width: none; }
+}
 @media (max-width: 640px) {
-  .cloud-header-icon { width: 36px; height: 36px; font-size: 15px; }
-  .cloud-header-side { align-items: flex-start; }
-  .cloud-active-head { padding: 12px; }
-  .cloud-active-caps { display: none; }
+  .cloud-page { gap: 12px; }
+  .cloud-header h1 { font-size: 18px; }
 }

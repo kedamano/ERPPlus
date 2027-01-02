@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useQueryState } from '../../hooks/useQueryState'
 import api from '../../utils/api'
 import Modal from '../../components/ui/Modal'
 import { notifyError, notifySuccess } from '../../utils/feedback'
@@ -15,13 +16,18 @@ const DEFAULT_PAYLOAD = JSON.stringify({
 
 export default function TemplatesModule() {
   const canManage = useCanManage('templates')
-  const [tab, setTab] = useState('library')
+  const { values, setParams } = useQueryState({ tab: 'library', type: '' })
+  const tab = values.tab
+  const typeFilter = values.type || ''
+  const setTab = (next) => setParams({ tab: next }, { replace: false })
+  const setType = (next) => setParams({ type: next || '' }, { replace: false })
   const [modal, setModal] = useState(null)
   const [form, setForm] = useState({})
   const [applyTarget, setApplyTarget] = useState(null)
   const [applyForm, setApplyForm] = useState({})
   const [saving, setSaving] = useState(false)
   const [historyId, setHistoryId] = useState('')
+  const [previewTemplate, setPreviewTemplate] = useState(null)
 
   const templates = useLoad(() => api.get('/org-dev/templates'))
   const usage = useLoad(() => api.get('/org-dev/templates/usage'))
@@ -36,6 +42,7 @@ export default function TemplatesModule() {
   const orgCount = rows.filter(r => r.type === 'org').length
   const posCount = rows.filter(r => r.type === 'position').length
   const totalUsage = rows.reduce((s, r) => s + (Number(r.usage_count) || 0), 0)
+  const filteredRows = typeFilter ? rows.filter(row => row.type === typeFilter) : rows
 
   const openCreate = () => {
     setForm({ code: '', name: '', type: 'org', description: '', payloadText: DEFAULT_PAYLOAD })
@@ -137,14 +144,19 @@ export default function TemplatesModule() {
           subtitle="沉淀标准组织架构与岗位配置，快速复制到新组织"
           actions={canManage ? <button type="button" className="btn btn-primary btn-sm" onClick={openCreate}><i className="fa-solid fa-plus" /> 新增模板</button> : null}
         >
-          {templates.error ? <ErrorBox error={templates.error} onRetry={templates.reload} /> : (
+          <div className="fs-toolbar" role="group" aria-label="按模板类型分组">
+            <button type="button" className={`btn btn-sm ${!typeFilter ? 'btn-primary' : 'btn-secondary'}`} onClick={() => setType('')} aria-pressed={!typeFilter}>全部模板 {rows.length}</button>
+            <button type="button" className={`btn btn-sm ${typeFilter === 'org' ? 'btn-primary' : 'btn-secondary'}`} onClick={() => setType('org')} aria-pressed={typeFilter === 'org'}>组织模板 {orgCount}</button>
+            <button type="button" className={`btn btn-sm ${typeFilter === 'position' ? 'btn-primary' : 'btn-secondary'}`} onClick={() => setType('position')} aria-pressed={typeFilter === 'position'}>岗位模板 {posCount}</button>
+          </div>
+          {templates.error ? <ErrorBox error={templates.error} onRetry={templates.reload} updatedAt={templates.updatedAt} /> : (
             <Table
               loading={templates.loading}
-              rows={rows}
+              rows={filteredRows}
               empty="暂无模板"
               columns={[
                 { key: 'code', title: '模板编码', width: 140 },
-                { key: 'name', title: '模板名称', render: r => <div><div style={{ fontWeight: 600 }}>{r.name}</div><div className="fs-muted">{r.description || '-'}</div></div> },
+                { key: 'name', title: '模板名称', render: r => <div><button type="button" onClick={() => setPreviewTemplate(r)} style={{ border: 'none', background: 'none', padding: 0, color: 'var(--primary)', fontWeight: 600, cursor: 'pointer', textAlign: 'left' }} title="查看模板结构与历史">{r.name}</button><div className="fs-muted">{r.description || '-'}</div></div> },
                 { key: 'type', title: '类型', width: 100, render: r => <Badge tone={r.type === 'org' ? 'primary' : 'info'}>{r.type === 'org' ? '组织模板' : '岗位模板'}</Badge> },
                 { key: 'payload', title: '内容', render: r => (
                   <div className="fs-tag-row">
@@ -175,7 +187,7 @@ export default function TemplatesModule() {
       {tab === 'usage' ? (
         <div className="fs-module">
           <Section title="模板使用统计" subtitle="按模板汇总应用次数与创建的组织/岗位数量">
-            {usage.error ? <ErrorBox error={usage.error} onRetry={usage.reload} /> : (
+            {usage.error ? <ErrorBox error={usage.error} onRetry={usage.reload} updatedAt={usage.updatedAt} /> : (
               <Table
                 loading={usage.loading}
                 rows={usageTemplates}
@@ -193,7 +205,7 @@ export default function TemplatesModule() {
             )}
           </Section>
           <Section title="应用记录" subtitle="最近 50 次模板应用明细">
-            {usage.error ? <ErrorBox error={usage.error} onRetry={usage.reload} /> : (
+            {usage.error ? <ErrorBox error={usage.error} onRetry={usage.reload} updatedAt={usage.updatedAt} /> : (
               <Table
                 loading={usage.loading}
                 rows={usages}
@@ -289,6 +301,31 @@ export default function TemplatesModule() {
         </Modal>
       ) : null}
 
+      {previewTemplate ? (
+        <Modal
+          title={`模板预览 · ${previewTemplate.name}`}
+          size={680}
+          onClose={() => setPreviewTemplate(null)}
+          footer={(
+            <>
+              <button type="button" className="btn btn-secondary" onClick={() => { setHistoryId(previewTemplate.id); setPreviewTemplate(null) }}>查看变更历史</button>
+              <button type="button" className="btn btn-secondary" onClick={() => setPreviewTemplate(null)}>关闭</button>
+            </>
+          )}
+        >
+          <div className="od-detail-grid">
+            <div><span>模板编码</span><strong>{previewTemplate.code}</strong></div>
+            <div><span>模板类型</span><strong>{previewTemplate.type === 'org' ? '组织模板' : '岗位模板'}</strong></div>
+            <div><span>应用次数</span><strong>{previewTemplate.usage_count ?? 0} 次</strong></div>
+            <div><span>状态</span><strong>{(STATUS_META[previewTemplate.status] || {}).label || previewTemplate.status || '-'}</strong></div>
+          </div>
+          <p className="fs-muted" style={{ marginTop: 10 }}>{previewTemplate.description || '暂无说明'}</p>
+          <h4 className="fs-detail-subtitle">模板结构</h4>
+          <pre className="od-json-preview">{JSON.stringify(previewTemplate.payload || {}, null, 2)}</pre>
+          <p className="fs-muted">预览不会创建组织或岗位；如需应用，请关闭后在模板行点击“应用”。</p>
+        </Modal>
+      ) : null}
+
       {historyId ? (
         <Modal
           title="模板变更历史"
@@ -296,7 +333,7 @@ export default function TemplatesModule() {
           onClose={() => setHistoryId('')}
           footer={<button type="button" className="btn btn-secondary" onClick={() => setHistoryId('')}>关闭</button>}
         >
-          {history.error ? <ErrorBox error={history.error} onRetry={history.reload} /> : history.loading ? (
+          {history.error ? <ErrorBox error={history.error} onRetry={history.reload} updatedAt={history.updatedAt} /> : history.loading ? (
             <div className="fs-loading" role="status"><div className="spinner" /><span>加载历史...</span></div>
           ) : (
             <HistoryList rows={historyRows} canManage={canManage} onRestore={restore} />

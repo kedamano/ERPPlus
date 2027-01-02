@@ -1,10 +1,12 @@
 import { useState } from 'react'
+import { useQueryState } from '../../hooks/useQueryState'
 import api from '../../utils/api'
 import Modal from '../../components/ui/Modal'
 import { notifyError, notifySuccess } from '../../utils/feedback'
 import { normalizeCurrencyList } from '../../utils/currency'
 import { Kpi, Section, Badge, Money, useLoad, ErrorBox, Table, SubTabs, Field } from './shared'
 import { NumberInput, SelectInput, TextInput } from '../../components/ui/FormControls'
+import FieldValue from '../../components/ui/FieldValue'
 
 const currentPeriod = () => {
   const d = new Date()
@@ -21,13 +23,16 @@ const NOTE_STATUS = {
 }
 
 export default function CashModule() {
-  const [tab, setTab] = useState('accounts')
+  const { values, setParams } = useQueryState({ tab: 'accounts' })
+  const tab = values.tab
+  const setTab = (next) => setParams({ tab: next }, { replace: false })
   const [modal, setModal] = useState(null)
   const [saving, setSaving] = useState(false)
   const [accountForm, setAccountForm] = useState({ name: '', type: 'bank', bank_name: '', account_no: '', currency: 'CNY', balance: '' })
   const [txnForm, setTxnForm] = useState({ account_id: '', type: 'receipt', amount: '', currency: 'CNY', txn_date: new Date().toISOString().slice(0, 10), counterparty: '', method: 'bank', notes: '' })
   const [recForm, setRecForm] = useState({ account_id: '', period: currentPeriod(), bank_statement_balance: '', notes: '' })
   const [noteForm, setNoteForm] = useState({ type: 'receipt', account_id: '', amount: '', issue_date: new Date().toISOString().slice(0, 10), due_date: '', drawer: '', payee: '', notes: '' })
+  const [accountFilter, setAccountFilter] = useState('')
 
   const summary = useLoad(() => api.get('/finance/cash/summary'))
   const accounts = useLoad(() => api.get('/finance/cash/accounts'))
@@ -119,6 +124,8 @@ export default function CashModule() {
   const s = summary.data || {}
   const accountList = Array.isArray(accounts.data) ? accounts.data : []
   const currencyList = Array.isArray(currencies.data) ? currencies.data : []
+  const txnRows = (transactions.data?.data || []).filter(row => !accountFilter || row.account_id === accountFilter)
+  const noteRows = (notes.data?.data || []).filter(row => !accountFilter || row.account_id === accountFilter)
 
   return (
     <div className="fs-module">
@@ -134,7 +141,7 @@ export default function CashModule() {
         <button type="button" className="btn btn-secondary" onClick={() => setModal('account')}><i className="fa-solid fa-building-columns" /> 新增账户</button>
         <button type="button" className="btn btn-secondary" onClick={() => setModal('rec')}><i className="fa-solid fa-scale-balanced" /> 银行对账</button>
         <button type="button" className="btn btn-secondary" onClick={() => setModal('note')}><i className="fa-solid fa-file-invoice" /> 票据登记</button>
-        <button type="button" className="btn btn-secondary" onClick={reloadAll}><i className="fa-solid fa-rotate-right" /> 刷新</button>
+        <button type="button" className="btn btn-secondary" onClick={reloadAll} title="刷新出纳数据" aria-label="刷新出纳数据"><i className="fa-solid fa-rotate-right" /> 刷新出纳数据</button>
       </div>
 
       <SubTabs
@@ -150,7 +157,7 @@ export default function CashModule() {
 
       {tab === 'accounts' ? (
         <Section title="资金账户" subtitle="库存现金与银行账户余额实时汇总">
-          {accounts.error ? <ErrorBox error={accounts.error} onRetry={accounts.reload} /> : (
+          {accounts.error ? <ErrorBox error={accounts.error} onRetry={accounts.reload} updatedAt={accounts.updatedAt} /> : (
             <div className="fs-account-grid">
               {accountList.map(acc => (
                 <article className="fs-account-card" key={acc.id}>
@@ -158,12 +165,16 @@ export default function CashModule() {
                     <div className="fs-account-icon"><i className={acc.type === 'cash' ? 'fa-solid fa-money-bill-wave' : 'fa-solid fa-building-columns'} aria-hidden="true" /></div>
                     <div>
                       <h4>{acc.name}</h4>
-                      <span>{acc.bank_name || (acc.type === 'cash' ? '现金账户' : '银行账户')}{acc.account_no ? ` · ${acc.account_no}` : ''}</span>
+                      <span>{acc.bank_name || (acc.type === 'cash' ? '现金账户' : '银行账户')}{acc.account_no ? <> · <FieldValue value={acc.account_no} type="bank" /></> : ''}</span>
                     </div>
                     <Badge tone={acc.status === 'active' ? 'success' : 'neutral'}>{acc.status === 'active' ? '正常' : '停用'}</Badge>
                   </div>
                   <div className="fs-account-balance"><Money value={acc.balance} currency={acc.currency} /></div>
-                  <div className="fs-account-meta">{acc.type === 'cash' ? '库存现金' : '银行存款'} · {acc.currency}</div>
+                  <div className="fs-account-meta">{acc.type === 'cash' ? '库存现金' : '银行存款'} · {acc.currency}{acc.updated_at ? ` · 更新于 ${String(acc.updated_at).slice(0, 16)}` : ''}</div>
+                  <div className="fs-row-actions">
+                    <button type="button" className="btn btn-secondary btn-sm" onClick={() => { setAccountFilter(acc.id); setTab('transactions') }}>查看流水</button>
+                    <button type="button" className="btn btn-secondary btn-sm" onClick={() => { setAccountFilter(acc.id); setTab('notes') }}>查看票据</button>
+                  </div>
                 </article>
               ))}
               {accountList.length === 0 ? <div className="fs-empty"><i className="fa-solid fa-vault" /><span>暂无资金账户</span></div> : null}
@@ -173,12 +184,20 @@ export default function CashModule() {
       ) : null}
 
       {tab === 'transactions' ? (
-        <Section title="现金银行流水" subtitle="登记收款、付款并自动更新账户余额">
-          {transactions.error ? <ErrorBox error={transactions.error} onRetry={transactions.reload} /> : (
+        <Section title="现金银行流水" subtitle={accountFilter ? `当前账户：${accountList.find(a => a.id === accountFilter)?.name || '-'} · 共 ${txnRows.length} 条` : '登记收款、付款并自动更新账户余额'}>
+          <div className="fs-toolbar">
+            <Field label="账户">
+              <SelectInput value={accountFilter} onChange={e => setAccountFilter(e.target.value)} aria-label="按账户筛选流水">
+                <option value="">全部账户</option>
+                {accountList.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
+              </SelectInput>
+            </Field>
+          </div>
+          {transactions.error ? <ErrorBox error={transactions.error} onRetry={transactions.reload} updatedAt={transactions.updatedAt} /> : (
             <Table
               loading={transactions.loading}
-              rows={transactions.data?.data || []}
-              empty="暂无收支流水"
+              rows={txnRows}
+              empty={accountFilter ? '当前账户暂无收支流水' : '暂无收支流水'}
               columns={[
                 { key: 'txn_no', title: '流水号', width: 150 },
                 { key: 'txn_date', title: '日期', width: 110 },
@@ -197,7 +216,7 @@ export default function CashModule() {
 
       {tab === 'reconciliations' ? (
         <Section title="银行对账" subtitle="核对银行对账单余额与账面余额">
-          {reconciliations.error ? <ErrorBox error={reconciliations.error} onRetry={reconciliations.reload} /> : (
+          {reconciliations.error ? <ErrorBox error={reconciliations.error} onRetry={reconciliations.reload} updatedAt={reconciliations.updatedAt} /> : (
             <Table
               loading={reconciliations.loading}
               rows={reconciliations.data?.data || []}
@@ -217,12 +236,20 @@ export default function CashModule() {
       ) : null}
 
       {tab === 'notes' ? (
-        <Section title="票据管理" subtitle="银行承兑汇票、商业承兑汇票的收票、开票与背书">
-          {notes.error ? <ErrorBox error={notes.error} onRetry={notes.reload} /> : (
+        <Section title="票据管理" subtitle={accountFilter ? `当前账户：${accountList.find(a => a.id === accountFilter)?.name || '-'} · 共 ${noteRows.length} 张` : '银行承兑汇票、商业承兑汇票的收票、开票与背书'}>
+          <div className="fs-toolbar">
+            <Field label="账户">
+              <SelectInput value={accountFilter} onChange={e => setAccountFilter(e.target.value)} aria-label="按账户筛选票据">
+                <option value="">全部账户</option>
+                {accountList.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
+              </SelectInput>
+            </Field>
+          </div>
+          {notes.error ? <ErrorBox error={notes.error} onRetry={notes.reload} updatedAt={notes.updatedAt} /> : (
             <Table
               loading={notes.loading}
-              rows={notes.data?.data || []}
-              empty="暂无票据"
+              rows={noteRows}
+              empty={accountFilter ? '当前账户暂无票据' : '暂无票据'}
               columns={[
                 { key: 'note_no', title: '票据编号', width: 150 },
                 { key: 'type', title: '类型', width: 80, render: r => r.type === 'receipt' ? <Badge tone="info">收票</Badge> : <Badge tone="warning">开票</Badge> },

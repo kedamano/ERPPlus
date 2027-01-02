@@ -104,10 +104,11 @@ export default function OnboardingModule() {
   }
 
   if (list.loading && !list.data) return <Loading text="加载入职管理..." />
-  if (list.error) return <ErrorBox error={list.error} onRetry={list.reload} />
+  if (list.error && !list.data) return <ErrorBox error={list.error} onRetry={list.reload} updatedAt={list.updatedAt} />
 
   return (
     <div className="fs-module">
+      {list.error ? <ErrorBox error={list.error} onRetry={list.reload} updatedAt={list.updatedAt} /> : null}
       <div className="fs-kpi-grid">
         <Kpi label="入职记录" value={all.length} hint="全流程入职管理" icon="fa-solid fa-user-plus" />
         <Kpi label="待预约" value={countBy('pending_appointment')} hint="等待预约入职时间" icon="fa-solid fa-calendar-plus" tone="warning" />

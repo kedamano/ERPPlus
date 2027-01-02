@@ -49,10 +49,10 @@ export const TextArea = forwardRef(function TextArea({ className = '', rows = 3,
   return <textarea ref={ref} rows={rows} className={cx('ui-control ui-textarea', className)} {...props} />
 })
 
-export const SelectInput = forwardRef(function SelectInput({ className = '', options, placeholder, children, ...props }, ref) {
+export const SelectInput = forwardRef(function SelectInput({ className = '', options, placeholder, children, style, selectStyle, ...props }, ref) {
   return (
-    <span className="ui-select-wrap">
-      <select ref={ref} className={cx('ui-control ui-select', className)} {...props}>
+    <span className="ui-select-wrap" style={style}>
+      <select ref={ref} className={cx('ui-control ui-select', className)} style={selectStyle} {...props}>
         {placeholder ? <option value="">{placeholder}</option> : null}
         {options
           ? options.map(opt => {

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useQueryState } from '../../hooks/useQueryState'
 import api from '../../utils/api'
 import Modal from '../../components/ui/Modal'
 import { notifyError, notifySuccess } from '../../utils/feedback'
@@ -92,7 +93,9 @@ function MatrixGraph({ graph }) {
 
 export default function MatrixModule() {
   const canManage = useCanManage('matrix')
-  const [tab, setTab] = useState('assignments')
+  const { values, setParams } = useQueryState({ tab: 'assignments' })
+  const tab = values.tab
+  const setTab = (next) => setParams({ tab: next }, { replace: false })
   const [modal, setModal] = useState(null)
   const [form, setForm] = useState({})
   const [saving, setSaving] = useState(false)
@@ -282,9 +285,9 @@ export default function MatrixModule() {
                 <option value="ended">已结束</option>
               </SelectInput>
             </Field>
-            <button type="button" className="btn btn-secondary btn-sm" onClick={assignments.reload}><i className="fa-solid fa-rotate-right" /> 刷新</button>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={assignments.reload} title="刷新任职数据" aria-label="刷新任职数据"><i className="fa-solid fa-rotate-right" /> 刷新任职数据</button>
           </div>
-          {assignments.error ? <ErrorBox error={assignments.error} onRetry={assignments.reload} /> : (
+          {assignments.error ? <ErrorBox error={assignments.error} onRetry={assignments.reload} updatedAt={assignments.updatedAt} /> : (
             <Table
               loading={assignments.loading}
               rows={filteredAssignments}
@@ -332,9 +335,9 @@ export default function MatrixModule() {
                 <option value="ended">已结束</option>
               </SelectInput>
             </Field>
-            <button type="button" className="btn btn-secondary btn-sm" onClick={relations.reload}><i className="fa-solid fa-rotate-right" /> 刷新</button>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={relations.reload} title="刷新汇报关系" aria-label="刷新汇报关系"><i className="fa-solid fa-rotate-right" /> 刷新汇报关系</button>
           </div>
-          {relations.error ? <ErrorBox error={relations.error} onRetry={relations.reload} /> : (
+          {relations.error ? <ErrorBox error={relations.error} onRetry={relations.reload} updatedAt={relations.updatedAt} /> : (
             <Table
               loading={relations.loading}
               rows={filteredRelations}
@@ -360,7 +363,7 @@ export default function MatrixModule() {
 
       {tab === 'overview' ? (
         <Section title="矩阵总览" subtitle="按人员汇总主岗、兼任组织、分配比例与汇报线">
-          {overview.error ? <ErrorBox error={overview.error} onRetry={overview.reload} /> : overview.loading ? (
+          {overview.error ? <ErrorBox error={overview.error} onRetry={overview.reload} updatedAt={overview.updatedAt} /> : overview.loading ? (
             <div className="fs-loading" role="status"><div className="spinner" /><span>加载矩阵总览...</span></div>
           ) : overviewRows.length === 0 ? <div className="fs-empty" role="status"><i className="fa-solid fa-inbox" /><span>暂无矩阵任职</span></div> : (
             <div className="od-chart-grid">
@@ -398,7 +401,7 @@ export default function MatrixModule() {
           subtitle="自动检测多主岗、分配超 100%、缺主岗、自汇报、循环汇报与编制超编"
           actions={<button type="button" className="btn btn-secondary btn-sm" onClick={conflicts.reload}><i className="fa-solid fa-rotate-right" /> 重新检测</button>}
         >
-          {conflicts.error ? <ErrorBox error={conflicts.error} onRetry={conflicts.reload} /> : conflicts.loading ? (
+          {conflicts.error ? <ErrorBox error={conflicts.error} onRetry={conflicts.reload} updatedAt={conflicts.updatedAt} /> : conflicts.loading ? (
             <div className="fs-loading" role="status"><div className="spinner" /><span>检测中...</span></div>
           ) : (
             <>
@@ -438,7 +441,7 @@ export default function MatrixModule() {
 
       {tab === 'graph' ? (
         <Section title="矩阵关系图谱" subtitle="左侧为组织单元，右侧为人员；连线展示任职与汇报关系">
-          {graph.error ? <ErrorBox error={graph.error} onRetry={graph.reload} /> : graph.loading ? (
+          {graph.error ? <ErrorBox error={graph.error} onRetry={graph.reload} updatedAt={graph.updatedAt} /> : graph.loading ? (
             <div className="fs-loading" role="status"><div className="spinner" /><span>加载图谱...</span></div>
           ) : (
             <MatrixGraph graph={graphData} />

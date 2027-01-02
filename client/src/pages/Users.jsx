@@ -1,9 +1,11 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useMemo } from 'react'
+import { useQueryState } from '../hooks/useQueryState'
 import api from '../utils/api'
 import Pagination from '../components/Pagination'
 import { SearchInput, SelectInput, TextInput } from '../components/ui/FormControls'
 import { ErrorState, LoadingState } from '../components/ui/StateView'
 import { notifyError, notifySuccess } from '../utils/feedback'
+import './SharedPages.css'
 
 function safeParse(value, fallback) {
   if (value === null || value === undefined || value === '') return fallback
@@ -45,8 +47,26 @@ const SCOPE_OPTIONS = [
 const MODULE_LABEL = Object.fromEntries(MODULE_OPTIONS.map(m => [m.key, m.label]))
 const MENU_LABEL = Object.fromEntries(MENU_OPTIONS.map(m => [m.key, m.label]))
 
+async function fetchAllUsers(search) {
+  const first = await api.get('/users', { params: { page: 1, limit: 100, search } })
+  let rows = first.data || []
+  const total = first.total || rows.length
+  const pages = Math.ceil(total / 100)
+  for (let p = 2; p <= pages; p += 1) {
+    const res = await api.get('/users', { params: { page: p, limit: 100, search } })
+    rows = rows.concat(res.data || [])
+  }
+  return { rows, total }
+}
+
 export default function UsersPage() {
-  const [tab, setTab] = useState('users')
+  const { values, setParams } = useQueryState({ tab: 'users', page: 1, role: '', dept: '' })
+  const tab = values.tab
+  const page = Number(values.page) || 1
+  const deptFilter = values.dept || ''
+  const setPage = (next) => setParams({ page: next }, { replace: false })
+  const setTab = (next) => setParams({ tab: next }, { replace: false })
+  const setDept = (next) => setParams({ dept: next || '', page: 1 }, { replace: false })
   const [users, setUsers] = useState([])
   const [roles, setRoles] = useState([])
   const [depts, setDepts] = useState([])
@@ -58,8 +78,8 @@ export default function UsersPage() {
   const [modal, setModal] = useState(null)
   const [form, setForm] = useState({})
   const [roleForm, setRoleForm] = useState(null)
-  const [page, setPage] = useState(1)
   const [total, setTotal] = useState(0)
+  const [allUserTotal, setAllUserTotal] = useState(0)
   const [totalPages, setTotalPages] = useState(1)
   const [limit] = useState(20)
 
@@ -67,20 +87,62 @@ export default function UsersPage() {
     api.get('/users/authz/fields').then(setFieldRegistry).catch(() => {})
   }, [])
 
-  const loadAll = useCallback((p = page, s = search) => {
+  const loadAll = useCallback((p = page, s = search, dept = deptFilter) => {
     setLoading(true)
     setError('')
     Promise.all([
-      api.get('/users', { params: { page: p, limit, search: s } }),
+      dept ? fetchAllUsers(s) : api.get('/users', { params: { page: p, limit, search: s } }),
       api.get('/users/roles/list'),
       api.get('/users/departments/list'),
     ]).then(([u, r, d]) => {
-      setUsers(u.data || []); setRoles(Array.isArray(r) ? r : []); setDepts(Array.isArray(d) ? d : [])
-      setTotal(u.total || 0); setTotalPages(u.totalPages || Math.ceil((u.total || 0) / limit))
+      const deptList = Array.isArray(d) ? d : []
+      setRoles(Array.isArray(r) ? r : []); setDepts(deptList)
+      if (dept) {
+        const ids = new Set([dept])
+        let changed = true
+        while (changed) {
+          changed = false
+          deptList.forEach(item => {
+            if (item.parent_id && ids.has(item.parent_id) && !ids.has(item.id)) { ids.add(item.id); changed = true }
+          })
+        }
+        const rows = u.rows || []
+        const filtered = rows.filter(item => item.department_id && ids.has(item.department_id))
+        setUsers(filtered); setTotal(filtered.length); setTotalPages(1); setAllUserTotal(u.total ?? rows.length)
+      } else {
+        setUsers(u.data || []); setTotal(u.total || 0); setTotalPages(u.totalPages || Math.ceil((u.total || 0) / limit)); setAllUserTotal(u.total || 0)
+      }
     }).catch(e => setError(e?.error || e?.message || '加载用户数据失败')).finally(() => setLoading(false))
-  }, [page, search, limit])
+  }, [page, search, limit, deptFilter])
 
-  useEffect(() => { loadAll(page, search) }, [page, search, loadAll])
+  useEffect(() => { loadAll(page, search, deptFilter) }, [page, search, deptFilter, loadAll])
+
+  const deptTree = useMemo(() => {
+    const byParent = new Map()
+    depts.forEach(item => {
+      const key = item.parent_id || ''
+      if (!byParent.has(key)) byParent.set(key, [])
+      byParent.get(key).push(item)
+    })
+    return byParent
+  }, [depts])
+
+  const renderDeptNodes = (parentId, depth = 0) => (deptTree.get(parentId) || []).map(item => (
+    <div key={item.id}>
+      <button
+        type="button"
+        className={`users-dept-item ${deptFilter === item.id ? 'active' : ''}`.trim()}
+        style={{ paddingLeft: 10 + depth * 14 }}
+        onClick={() => setDept(deptFilter === item.id ? '' : item.id)}
+        aria-pressed={deptFilter === item.id}
+      >
+        <i className="fa-solid fa-building" aria-hidden="true" />
+        <span>{item.name}</span>
+        <span className="users-dept-count">{item.member_count ?? 0}</span>
+      </button>
+      {renderDeptNodes(item.id, depth + 1)}
+    </div>
+  ))
 
   const handleSearch = (e) => { setSearch(e.target.value); setPage(1) }
   const handlePageChange = (p) => setPage(p)
@@ -119,7 +181,7 @@ export default function UsersPage() {
     } : {
       name: '', description: '', permissions: [], menus: [], data_scope: 'self', fields: {},
     }
-    setRoleForm(base)
+    setRoleForm({ ...base, _original: base })
   }
 
   const toggleRoleArray = (key, value) => {
@@ -186,6 +248,40 @@ export default function UsersPage() {
     { id: 'departments', label: '部门管理', icon: 'fa-solid fa-building' },
   ]
 
+  const selectedRole = roles.find(r => r.id === values.role) || roles[0] || null
+  const selectRole = (role) => setParams({ role: role?.id || '' }, { replace: false })
+
+  const roleDiff = (() => {
+    if (!roleForm) return null
+    const original = roleForm._original || { permissions: [], menus: [], fields: {}, data_scope: 'self' }
+    const labelOf = (key, map) => map[key] || key
+    const diffList = (before = [], after = [], map = {}) => ({
+      added: after.filter(x => !before.includes(x)).map(x => labelOf(x, map)),
+      removed: before.filter(x => !after.includes(x)).map(x => labelOf(x, map)),
+    })
+    const permDiff = diffList(original.permissions || [], roleForm.permissions || [], MODULE_LABEL)
+    const menuDiff = diffList(original.menus || [], roleForm.menus || [], MENU_LABEL)
+    const fieldAdded = []
+    const fieldRemoved = []
+    for (const ent of fieldRegistry.entities || []) {
+      const before = original.fields?.[ent.entity] || []
+      const after = roleForm.fields?.[ent.entity] || []
+      const label = { employees: '员工档案', users: '用户账号' }[ent.entity] || ent.entity
+      for (const f of after.filter(x => !before.includes(x))) fieldAdded.push(`${label}.${f}`)
+      for (const f of before.filter(x => !after.includes(x))) fieldRemoved.push(`${label}.${f}`)
+    }
+    return {
+      permDiff,
+      menuDiff,
+      fieldAdded,
+      fieldRemoved,
+      scopeChanged: (original.data_scope || 'self') !== roleForm.data_scope,
+      scopeBefore: (SCOPE_OPTIONS.find(s => s.key === (original.data_scope || 'self')) || {}).label || original.data_scope || '仅本人',
+      scopeAfter: (SCOPE_OPTIONS.find(s => s.key === roleForm.data_scope) || {}).label || roleForm.data_scope || '仅本人',
+      hasChanges: permDiff.added.length || permDiff.removed.length || menuDiff.added.length || menuDiff.removed.length || fieldAdded.length || fieldRemoved.length || (original.data_scope || 'self') !== roleForm.data_scope || (original.name || '') !== roleForm.name || (original.description || '') !== roleForm.description,
+    }
+  })()
+
   return (
     <div>
       <div className="page-header">
@@ -194,7 +290,7 @@ export default function UsersPage() {
       </div>
 
       <div className="stats-grid">
-        <div className="stat-card"><div className="stat-icon" style={{ background: 'var(--primary-light)', color: 'var(--primary)' }}><i className="fa-solid fa-user"/></div><div className="stat-content"><div className="stat-value">{users.length}</div><div className="stat-label">系统用户</div></div></div>
+        <div className="stat-card"><div className="stat-icon" style={{ background: 'var(--primary-light)', color: 'var(--primary)' }}><i className="fa-solid fa-user"/></div><div className="stat-content"><div className="stat-value">{allUserTotal}</div><div className="stat-label">系统用户</div></div></div>
         <div className="stat-card"><div className="stat-icon" style={{ background: 'var(--primary-light)', color: 'var(--primary)' }}><i className="fa-solid fa-lock"/></div><div className="stat-content"><div className="stat-value">{roles.length}</div><div className="stat-label">角色数量</div></div></div>
         <div className="stat-card"><div className="stat-icon" style={{ background: 'var(--warning-soft)', color: 'var(--warning)' }}><i className="fa-solid fa-building"/></div><div className="stat-content"><div className="stat-value">{depts.length}</div><div className="stat-label">部门数量</div></div></div>
       </div>
@@ -209,65 +305,80 @@ export default function UsersPage() {
       </div>
 
       {tab === 'users' && (
-        <>
-          <div className="search-bar">
-            <SearchInput className="search-input" placeholder="搜索姓名 / 用户名 / 邮箱" value={search} onChange={handleSearch} aria-label="搜索用户" />
-            <button className="btn btn-primary" onClick={() => openModal('user')}><i className="fa-solid fa-user-plus"/>新增用户</button>
-          </div>
-          {loading ? <div className="loading"><div className="spinner" /></div> : error ? (
-            <ErrorState message={error} onRetry={() => loadAll(page, search)} />
-          ) : (
-            <>
-            <div className="card">
-              <div className="card-body" style={{ padding: 0 }}>
-                <div className="table-wrap">
-                  <table>
-                    <thead><tr><th>用户</th><th>用户名</th><th>部门</th><th>角色</th><th>最后登录</th><th>状态</th><th>操作</th></tr></thead>
-                    <tbody>
-                      {users.length === 0 ? (<tr><td colSpan={7} className="empty-cell">暂无用户</td></tr>) : users.map(u => (
-                        <tr key={u.id}>
-                          <td>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                              <div style={{ width: 36, height: 36, borderRadius: '50%', background: 'var(--primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', fontWeight: 700, flexShrink: 0 }}>{u.full_name?.[0] || 'U'}</div>
-                              <div>
-                                <div style={{ fontWeight: 500 }}>{u.full_name || '-'}</div>
-                                <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{u.email || '-'}</div>
+        <div className="users-dept-layout">
+          <aside className="card users-dept-tree" aria-label="按部门筛选用户">
+            <div className="users-dept-title">部门范围</div>
+            <button type="button" className={`users-dept-item ${!deptFilter ? 'active' : ''}`.trim()} onClick={() => setDept('')} aria-pressed={!deptFilter}>
+              <i className="fa-solid fa-sitemap" aria-hidden="true" />
+              <span>全部部门</span>
+              <span className="users-dept-count">{allUserTotal}</span>
+            </button>
+            {renderDeptNodes('')}
+          </aside>
+          <div className="users-dept-main">
+            <div className="search-bar">
+              <SearchInput className="search-input" placeholder="搜索姓名 / 用户名 / 邮箱" value={search} onChange={handleSearch} aria-label="搜索用户" />
+              <button className="btn btn-primary" onClick={() => openModal('user')}><i className="fa-solid fa-user-plus"/>新增用户</button>
+            </div>
+            {loading ? <div className="loading"><div className="spinner" /></div> : error ? (
+              <ErrorState message={error} onRetry={() => loadAll(page, search, deptFilter)} />
+            ) : (
+              <>
+              <div className="card">
+                <div className="card-body" style={{ padding: 0 }}>
+                  <div className="table-wrap">
+                    <table>
+                      <thead><tr><th>用户</th><th>用户名</th><th>部门</th><th>角色</th><th>最后登录</th><th>状态</th><th>操作</th></tr></thead>
+                      <tbody>
+                        {users.length === 0 ? (<tr><td colSpan={7} className="empty-cell">暂无用户</td></tr>) : users.map(u => (
+                          <tr key={u.id}>
+                            <td>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                                <div style={{ width: 36, height: 36, borderRadius: '50%', background: 'var(--primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', fontWeight: 700, flexShrink: 0 }}>{u.full_name?.[0] || 'U'}</div>
+                                <div>
+                                  <div style={{ fontWeight: 500 }}>{u.full_name || '-'}</div>
+                                  <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{u.email || '-'}</div>
+                                </div>
                               </div>
-                            </div>
-                          </td>
-                          <td style={{ fontFamily: 'monospace', fontSize: 13 }}>{u.username || '-'}</td>
-                          <td>{u.dept_name || '-'}</td>
-                          <td>
-                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
-                              {(u.role_names && u.role_names.length ? u.role_names : [u.role_name]).filter(Boolean).map(name => (
-                                <span key={name} className="badge badge-info">{name}</span>
-                              ))}
-                              {!(u.role_names && u.role_names.length) && !u.role_name && (
-                                <span className="badge badge-secondary">未分配</span>
-                              )}
-                            </div>
-                          </td>
-                          <td style={{ fontSize: 13, color: 'var(--text-muted)' }}>{u.last_login?.slice(0, 16) || '从未登录'}</td>
-                          <td><span className={`badge ${u.status === 'active' ? 'badge-success' : 'badge-secondary'}`}>{u.status === 'active' ? '启用' : '禁用'}</span></td>
-                          <td>
-                            <div style={{ display: 'flex', gap: 6 }}>
-                              <button className="btn btn-secondary btn-sm" onClick={() => openModal('user', u)}>编辑</button>
-                              <button className="btn btn-secondary btn-sm" onClick={() => openUserRoles(u)} title="分配角色">
-                                <i className="fa-solid fa-user-tag" />角色
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                            </td>
+                            <td style={{ fontFamily: 'monospace', fontSize: 13 }}>{u.username || '-'}</td>
+                            <td>{u.dept_name || '-'}</td>
+                            <td>
+                              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+                                {(u.role_names && u.role_names.length ? u.role_names : [u.role_name]).filter(Boolean).map(name => (
+                                  <span key={name} className="badge badge-info">{name}</span>
+                                ))}
+                                {!(u.role_names && u.role_names.length) && !u.role_name && (
+                                  <span className="badge badge-secondary">未分配</span>
+                                )}
+                              </div>
+                            </td>
+                            <td style={{ fontSize: 13, color: 'var(--text-muted)' }}>{u.last_login?.slice(0, 16) || '从未登录'}</td>
+                            <td><span className={`badge ${u.status === 'active' ? 'badge-success' : 'badge-secondary'}`}>{u.status === 'active' ? '启用' : '禁用'}</span></td>
+                            <td>
+                              <div style={{ display: 'flex', gap: 6 }}>
+                                <button className="btn btn-secondary btn-sm" onClick={() => openModal('user', u)}>编辑</button>
+                                <button className="btn btn-secondary btn-sm" onClick={() => openUserRoles(u)} title="分配角色">
+                                  <i className="fa-solid fa-user-tag" />角色
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
               </div>
-            </div>
-            <div style={{ padding: '12px 0' }}><Pagination total={total} page={page} limit={limit} totalPages={totalPages} onChange={handlePageChange} /></div>
-            </>
-          )}
-        </>
+              {deptFilter ? (
+                <div className="users-dept-summary">当前部门范围（含下级）：共 {total} 位用户 · 已跨页汇总全部匹配用户</div>
+              ) : (
+                <div style={{ padding: '12px 0' }}><Pagination total={total} page={page} limit={limit} totalPages={totalPages} onChange={handlePageChange} /></div>
+              )}
+              </>
+            )}
+          </div>
+        </div>
       )}
 
       {tab === 'roles' && (
@@ -280,50 +391,90 @@ export default function UsersPage() {
           {loading ? <LoadingState text="加载角色..." /> : error ? (
             <ErrorState message={error} onRetry={() => loadAll(page, search)} />
           ) : (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 16 }}>
-            {roles.length === 0 ? <div className="card empty-cell">暂无角色</div> : roles.map(r => {
-              const perms = safeParse(r.permissions, [])
-              const menus = safeParse(r.menus, [])
-              const permList = Array.isArray(perms) ? perms : []
-              const menuList = Array.isArray(menus) ? menus : []
-              const scopeLabel = (SCOPE_OPTIONS.find(s => s.key === r.data_scope) || {}).label || r.data_scope || '-'
-              return (
-                <div key={r.id} className="card">
-                  <div className="card-header">
-                    <h3 style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <i className="fa-solid fa-user-shield" style={{ fontSize: 18, color: 'var(--primary)' }} /> {r.name || '-'}
-                    </h3>
-                    <span className="badge badge-primary">{r.user_count ?? 0} 人</span>
-                  </div>
-                  <div className="card-body">
-                    <p style={{ fontSize: 14, color: 'var(--text-muted)', marginBottom: 12 }}>{r.description || '-'}</p>
-                    <div style={{ marginBottom: 8, fontSize: 13 }}>
-                      <span style={{ color: 'var(--text-muted)' }}>数据范围：</span>
+          <div className="users-role-layout">
+            <div className="users-role-list" role="listbox" aria-label="角色列表">
+              {roles.length === 0 ? <div className="card empty-cell">暂无角色</div> : roles.map(r => {
+                const scopeLabel = (SCOPE_OPTIONS.find(s => s.key === r.data_scope) || {}).label || r.data_scope || '-'
+                const active = selectedRole?.id === r.id
+                return (
+                  <button
+                    key={r.id}
+                    type="button"
+                    role="option"
+                    aria-selected={active}
+                    className={`users-role-item ${active ? 'active' : ''}`.trim()}
+                    onClick={() => selectRole(r)}
+                  >
+                    <span className="users-role-item-main">
+                      <strong>{r.name || '-'}</strong>
+                      <span>{r.description || '暂无描述'}</span>
+                    </span>
+                    <span className="users-role-item-meta">
                       <span className="badge badge-info">{scopeLabel}</span>
+                      <span className="badge badge-secondary">{r.user_count ?? 0} 人</span>
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
+            <div className="card users-role-detail">
+              {selectedRole ? (() => {
+                const perms = safeParse(selectedRole.permissions, [])
+                const menus = safeParse(selectedRole.menus, [])
+                const fields = safeParse(selectedRole.fields, {})
+                const permList = Array.isArray(perms) ? perms : []
+                const menuList = Array.isArray(menus) ? menus : []
+                const scopeLabel = (SCOPE_OPTIONS.find(s => s.key === selectedRole.data_scope) || {}).label || selectedRole.data_scope || '-'
+                return (
+                  <>
+                    <div className="card-header">
+                      <h3><i className="fa-solid fa-user-shield" /> {selectedRole.name || '-'} · 权限明细</h3>
+                      <span className="badge badge-primary">{selectedRole.user_count ?? 0} 人</span>
                     </div>
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
-                      {permList.map(p => (
-                        <span key={p} className="badge badge-secondary" style={{ fontSize: 11 }}>{p === '*' ? '全部权限' : (MODULE_LABEL[p] || p)}</span>
-                      ))}
+                    <div className="card-body">
+                      <p className="fs-muted" style={{ marginBottom: 12 }}>{selectedRole.description || '暂无描述'}</p>
+                      <div className="users-role-section">
+                        <span className="users-role-label">数据范围</span>
+                        <span className="badge badge-info">数据范围：{scopeLabel}</span>
+                      </div>
+                      <div className="users-role-section">
+                        <span className="users-role-label">功能权限</span>
+                        <div className="users-role-tags">
+                          {permList.length === 0 ? <span className="fs-muted">未配置</span> : permList.map(p => (
+                            <span key={p} className="badge badge-secondary">{p === '*' ? '全部权限' : (MODULE_LABEL[p] || p)}</span>
+                          ))}
+                        </div>
+                      </div>
+                      <div className="users-role-section">
+                        <span className="users-role-label">菜单权限</span>
+                        <div className="users-role-tags">
+                          {menuList.length === 0 ? <span className="fs-muted">未配置</span> : menuList.map(m => (
+                            <span key={m} className="badge" style={{ background: 'var(--primary-light)', color: 'var(--primary)' }}>{MENU_LABEL[m] || m}</span>
+                          ))}
+                        </div>
+                      </div>
+                      <div className="users-role-section">
+                        <span className="users-role-label">字段权限</span>
+                        <div className="users-role-tags">
+                          {Object.entries(fields || {}).flatMap(([entity, list]) => (list || []).map(f => (
+                            <span key={`${entity}.${f}`} className="badge badge-warning">{entity}.{f}</span>
+                          )))}
+                          {Object.values(fields || {}).every(list => !list || list.length === 0) ? <span className="fs-muted">未配置敏感字段</span> : null}
+                        </div>
+                      </div>
+                      <div className="users-role-actions">
+                        <button className="btn btn-primary btn-sm" onClick={() => openRoleEditor(selectedRole)}>
+                          <i className="fa-solid fa-sliders" />配置授权
+                        </button>
+                        <button className="btn btn-sm" style={{ background: 'var(--danger-soft)', color: 'var(--danger)', border: 'none' }} onClick={() => deleteRole(selectedRole)} title="删除角色" aria-label={`删除角色 ${selectedRole.name || ''}`}>
+                          <i className="fa-solid fa-trash-can" />删除角色
+                        </button>
+                      </div>
                     </div>
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 12 }}>
-                      {menuList.slice(0, 6).map(m => (
-                        <span key={m} className="badge" style={{ fontSize: 11, background: 'var(--primary-light)', color: 'var(--primary)' }}>{MENU_LABEL[m] || m}</span>
-                      ))}
-                      {menuList.length > 6 && <span className="badge badge-secondary" style={{ fontSize: 11 }}>+{menuList.length - 6}</span>}
-                    </div>
-                    <div style={{ display: 'flex', gap: 6 }}>
-                      <button className="btn btn-secondary btn-sm" onClick={() => openRoleEditor(r)}>
-                        <i className="fa-solid fa-sliders" />配置授权
-                      </button>
-                      <button className="btn btn-sm" style={{ background: 'var(--danger-soft)', color: 'var(--danger)', border: 'none' }} onClick={() => deleteRole(r)} title="删除角色" aria-label={`删除角色 ${r.name || ''}`}>
-                        <i className="fa-solid fa-trash-can" />
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              )
-            })}
+                  </>
+                )
+              })() : <div className="empty-cell">请选择角色查看权限明细</div>}
+            </div>
           </div>
           )}
         </>
@@ -508,6 +659,22 @@ export default function UsersPage() {
                   </div>
                 ))}
               </div>
+              {roleDiff ? (
+                <div className="users-role-diff" aria-label="授权变更预览">
+                  <div className="users-role-diff-title">授权变更预览</div>
+                  {!roleDiff.hasChanges ? <div className="fs-muted">未修改授权配置</div> : (
+                    <ul>
+                      {roleDiff.scopeChanged ? <li>数据范围：{roleDiff.scopeBefore} → {roleDiff.scopeAfter}</li> : null}
+                      {roleDiff.permDiff.added.length ? <li>新增功能权限：{roleDiff.permDiff.added.join('、')}</li> : null}
+                      {roleDiff.permDiff.removed.length ? <li>移除功能权限：{roleDiff.permDiff.removed.join('、')}</li> : null}
+                      {roleDiff.menuDiff.added.length ? <li>新增菜单权限：{roleDiff.menuDiff.added.join('、')}</li> : null}
+                      {roleDiff.menuDiff.removed.length ? <li>移除菜单权限：{roleDiff.menuDiff.removed.join('、')}</li> : null}
+                      {roleDiff.fieldAdded.length ? <li>新增字段权限：{roleDiff.fieldAdded.join('、')}</li> : null}
+                      {roleDiff.fieldRemoved.length ? <li>移除字段权限：{roleDiff.fieldRemoved.join('、')}</li> : null}
+                    </ul>
+                  )}
+                </div>
+              ) : null}
             </div>
             <div className="modal-footer">
               <button className="btn btn-secondary" onClick={() => setRoleForm(null)} disabled={saving}>取消</button>

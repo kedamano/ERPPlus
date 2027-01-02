@@ -97,15 +97,16 @@ describe('FinanceSuite page', () => {
     expect(screen.getByText('计提本期折旧')).toBeInTheDocument()
   })
 
-  it('shows 22 shared service capabilities and claims a task', async () => {
+  it('shows task pool first, then 22 shared service capabilities, and claims a task', async () => {
     renderPage()
     fireEvent.click(screen.getByRole('button', { name: /共享任务中心/ }))
     await waitFor(() => expect(api.get).toHaveBeenCalledWith('/finance/shared-center/capabilities'), { timeout: 5000 })
-    expect(await screen.findByText('共享运营 22 项能力', {}, { timeout: 5000 })).toBeInTheDocument()
-    expect(await screen.findByText('能力22', {}, { timeout: 5000 })).toBeInTheDocument()
     expect(await screen.findByText('格力发票复核', {}, { timeout: 5000 })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '认领' }))
     await waitFor(() => expect(api.post).toHaveBeenCalledWith('/finance/shared-center/tasks/task1/claim', {}))
+    fireEvent.click(screen.getByRole('tab', { name: /能力目录/ }))
+    expect(await screen.findByText('共享运营 22 项能力', {}, { timeout: 5000 })).toBeInTheDocument()
+    expect(await screen.findByText('能力22', {}, { timeout: 5000 })).toBeInTheDocument()
   })
 
   it('creates an expense claim from the expenses module', async () => {

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { useQueryState } from '../../hooks/useQueryState'
 import api from '../../utils/api'
 import { notifyError, notifySuccess } from '../../utils/feedback'
 import { Kpi, Section, useLoad, ErrorBox, Table, Field, Loading, SubTabs, Badge } from '../finance-suite/shared'
@@ -10,7 +11,9 @@ const EMPTY_CONTRACT = { employee_id: '', contract_type: 'employee_labor', templ
 const EMPTY_TEMPLATE = { code: '', name: '', contract_type: 'employee_labor', content: '', status: 'active' }
 
 export default function ContractsModule() {
-  const [tab, setTab] = useState('contracts')
+  const { values, setParams } = useQueryState({ tab: 'contracts' })
+  const tab = values.tab
+  const setTab = (next) => setParams({ tab: next }, { replace: false })
   const list = useLoad(() => api.get('/core-hr/contracts'))
   const templates = useLoad(() => api.get('/core-hr/contract-templates'))
   const { employees } = useEmployees()
@@ -134,12 +137,13 @@ export default function ContractsModule() {
   }
 
   if (list.loading && !list.data) return <Loading text="加载劳动合同..." />
-  if (list.error) return <ErrorBox error={list.error} onRetry={list.reload} />
+  if (list.error && !list.data) return <ErrorBox error={list.error} onRetry={list.reload} updatedAt={list.updatedAt} />
 
   const countBy = (status) => all.filter(r => r.status === status).length
 
   return (
     <div className="fs-module">
+      {list.error ? <ErrorBox error={list.error} onRetry={list.reload} updatedAt={list.updatedAt} /> : null}
       <SubTabs
         active={tab}
         onChange={setTab}
@@ -211,7 +215,7 @@ export default function ContractsModule() {
           subtitle="维护标准劳动合同、非雇员协议、实习协议与保密协议模板"
           actions={<button type="button" className="btn btn-primary btn-sm" onClick={openTplCreate}><i className="fa-solid fa-plus" /> 新增模板</button>}
         >
-          {templates.error ? <ErrorBox error={templates.error} onRetry={templates.reload} /> : (
+          {templates.error ? <ErrorBox error={templates.error} onRetry={templates.reload} updatedAt={templates.updatedAt} /> : (
             <Table
               loading={templates.loading}
               rows={tplList}

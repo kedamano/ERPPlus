@@ -63,22 +63,15 @@ export default function CloudHub({
                 type="button"
                 className="cloud-hub-card"
                 aria-label={`${mod.name}：${mod.desc}`}
+                title={mod.desc}
                 onClick={() => navigate(`${basePath}/${mod.id}`)}
               >
                 <span className="cloud-hub-card-top">
-                  <span className="cloud-hub-no">{mod.no}</span>
                   <span className="cloud-hub-icon"><i className={mod.icon} aria-hidden="true" /></span>
+                  <span className="cloud-hub-name">{mod.name}</span>
                   <i className="fa-solid fa-arrow-right cloud-hub-arrow" aria-hidden="true" />
                 </span>
-                <span className="cloud-hub-name">{mod.name}</span>
                 <span className="cloud-hub-desc">{mod.desc}</span>
-                {(mod.capabilities || []).length > 0 ? (
-                  <span className="cloud-hub-caps">
-                    {(mod.capabilities || []).slice(0, 4).map(cap => (
-                      <span key={cap}>{cap}</span>
-                    ))}
-                  </span>
-                ) : null}
               </button>
             ))}
           </div>

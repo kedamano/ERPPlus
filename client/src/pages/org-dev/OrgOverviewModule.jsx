@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import api from '../../utils/api'
 import { notifyError, notifySuccess } from '../../utils/feedback'
 import { listOf, useCanManage, useLoad } from './shared'
+import { useQueryState } from '../../hooks/useQueryState'
 import {
   buildTreeIndex, collectDescendants, collectExpandableIds, collectIdsAtDepth,
   filterTree, getPath, getUnitModuleKey,
@@ -46,7 +47,17 @@ export default function OrgOverviewModule() {
   const chart = useLoad(() => api.get('/org-dev/org-chart'))
   const history = useLoad(() => api.get('/org-dev/history', { params: { limit: 50 } }))
   const users = useLoad(() => api.get('/users', { params: { limit: 100 } }).then(listOf).catch(() => []))
-  const [selectedId, setSelectedId] = useState('')
+  const { values, setParams } = useQueryState({ tab: 'children', unit: '', desc: false })
+  const [selectedId, setSelectedIdState] = useState(() => values.unit || '')
+  useEffect(() => {
+    const next = values.unit || ''
+    setSelectedIdState(prev => (prev === next ? prev : next))
+  }, [values.unit])
+  const setSelectedId = useCallback((id, options = {}) => {
+    const next = id || ''
+    setSelectedIdState(next)
+    setParams({ unit: next }, { replace: options.replace === true })
+  }, [setParams])
   const detail = useLoad(() => (selectedId ? api.get(`/org-dev/units/${selectedId}`) : Promise.resolve(null)), [selectedId])
 
   const [expandedIds, setExpandedIds] = useState(() => new Set())
@@ -56,8 +67,10 @@ export default function OrgOverviewModule() {
   const [treeCollapsed, setTreeCollapsed] = useState(() => typeof window !== 'undefined' && window.innerWidth < 900)
   const [resizing, setResizing] = useState(false)
   const [scrollTargetId, setScrollTargetId] = useState('')
-  const [activeTab, setActiveTab] = useState('children')
-  const [includeDescendants, setIncludeDescendants] = useState(false)
+  const activeTab = values.tab || 'children'
+  const setActiveTab = useCallback((next) => setParams({ tab: next }, { replace: false }), [setParams])
+  const includeDescendants = Boolean(values.desc)
+  const setIncludeDescendants = useCallback((next) => setParams({ desc: Boolean(next) }, { replace: false }), [setParams])
   const [historyScope, setHistoryScope] = useState('selected')
   const [detailOpen, setDetailOpen] = useState(false)
   const [healthOpen, setHealthOpen] = useState(false)
@@ -95,14 +108,14 @@ export default function OrgOverviewModule() {
     if (pendingId) {
       if (treeIndex.byId.has(pendingId)) {
         pendingSelectIdRef.current = ''
-        setSelectedId(pendingId)
+        setSelectedId(pendingId, { replace: true })
         const parentId = treeIndex.parentById.get(pendingId)
         if (parentId) setExpandedIds(prev => new Set([...prev, parentId]))
       } else if (!chart.loading) {
         pendingSelectIdRef.current = ''
         if (!selectedId || !treeIndex.byId.has(selectedId)) {
           const root = chartRoots[0]
-          setSelectedId(root.id)
+          setSelectedId(root.id, { replace: true })
           setExpandedIds(prev => new Set([...prev, root.id]))
         }
       }
@@ -110,7 +123,7 @@ export default function OrgOverviewModule() {
     }
     if (!selectedId || !treeIndex.byId.has(selectedId)) {
       const root = chartRoots[0]
-      setSelectedId(root.id)
+      setSelectedId(root.id, { replace: true })
       if (!initializedRef.current) {
         initializedRef.current = true
         setExpandedIds(collectIdsAtDepth(chartRoots, 2))
@@ -118,7 +131,7 @@ export default function OrgOverviewModule() {
         setExpandedIds(prev => new Set([...prev, root.id]))
       }
     }
-  }, [chartRoots, selectedId, treeIndex, chart.loading])
+  }, [chartRoots, selectedId, treeIndex, chart.loading, setSelectedId])
 
   useEffect(() => {
     if (!resizing) return undefined
@@ -338,8 +351,8 @@ export default function OrgOverviewModule() {
             <i className="fa-solid fa-triangle-exclamation" aria-hidden="true" /> 健康预警
             {alerts.length > 0 ? <span className="od-ov-badge-count">{alerts.length}</span> : null}
           </button>
-          <button type="button" className="btn btn-secondary od-ov-btn" onClick={refreshAll}>
-            <i className={`fa-solid fa-rotate-right ${refreshing ? 'fa-spin' : ''}`.trim()} aria-hidden="true" /> 刷新
+          <button type="button" className="btn btn-secondary od-ov-btn" onClick={refreshAll} title="刷新整页" aria-label="刷新整页">
+            <i className={`fa-solid fa-rotate-right ${refreshing ? 'fa-spin' : ''}`.trim()} aria-hidden="true" /> 刷新整页
           </button>
           {canAddChild ? (
             <button type="button" className="btn btn-primary od-ov-btn" onClick={openCreate}>

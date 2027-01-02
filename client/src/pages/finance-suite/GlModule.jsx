@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useQueryState } from '../../hooks/useQueryState'
 import api from '../../utils/api'
 import Modal from '../../components/ui/Modal'
 import { notifyError, notifySuccess } from '../../utils/feedback'
@@ -15,7 +16,9 @@ const STATUS = {
 }
 
 export default function GlModule() {
-  const [tab, setTab] = useState('trial')
+  const { values, setParams } = useQueryState({ tab: 'trial' })
+  const tab = values.tab
+  const setTab = (next) => setParams({ tab: next }, { replace: false })
   const [modal, setModal] = useState(null)
   const [form, setForm] = useState({ name: '', type: 'general', description: '' })
   const [saving, setSaving] = useState(false)
@@ -87,6 +90,12 @@ export default function GlModule() {
         <Kpi label="凭证模板" value={s.templates_count ?? 0} hint="常用业务一键生成" icon="fa-solid fa-layer-group" tone="warning" />
       </div>
 
+      <div className="fs-toolbar">
+        <Field label="当前账套"><span className="fs-toolbar-context">当前账套（顶栏切换）</span></Field>
+        <Field label="会计期间"><span className="fs-toolbar-context">{s.current_period || '-'}</span></Field>
+        <Field label="结账状态"><span className="fs-toolbar-context">{s.current_period_status === 'closed' ? '已结账' : '未结账'}</span></Field>
+      </div>
+
       <SubTabs
         active={tab}
         onChange={setTab}
@@ -102,9 +111,9 @@ export default function GlModule() {
         <Section
           title="试算平衡表"
           subtitle={`期间 ${trial.data?.period || s.current_period || '-'} · 借贷合计 ${trial.data?.balanced ? '平衡' : '不平衡'}`}
-          actions={<button type="button" className="btn btn-secondary btn-sm" onClick={trial.reload}><i className="fa-solid fa-rotate-right" /> 刷新</button>}
+          actions={<button type="button" className="btn btn-secondary btn-sm" onClick={trial.reload} title="刷新试算平衡" aria-label="刷新试算平衡"><i className="fa-solid fa-rotate-right" /> 刷新试算平衡</button>}
         >
-          {trial.error ? <ErrorBox error={trial.error} onRetry={trial.reload} /> : (
+          {trial.error ? <ErrorBox error={trial.error} onRetry={trial.reload} updatedAt={trial.updatedAt} /> : (
             <Table
               loading={trial.loading}
               rows={trialRows}
@@ -121,14 +130,14 @@ export default function GlModule() {
           <div className="fs-total-row">
             <span>借方合计 <Money value={trial.data?.total_debit || 0} /></span>
             <span>贷方合计 <Money value={trial.data?.total_credit || 0} /></span>
-            <Badge tone={trial.data?.balanced ? 'success' : 'danger'}>{trial.data?.balanced ? '借贷平衡' : '借贷不平衡'}</Badge>
+            <Badge tone={trial.data?.balanced ? 'success' : 'danger'}>{trial.data?.balanced ? '借贷平衡' : <>借贷不平衡 · 差额 <Money value={Math.abs(Number(trial.data?.total_debit || 0) - Number(trial.data?.total_credit || 0))} /></>}</Badge>
           </div>
         </Section>
       ) : null}
 
       {tab === 'vouchers' ? (
         <Section title="记账凭证" subtitle="查看凭证分录并执行过账">
-          {vouchers.error ? <ErrorBox error={vouchers.error} onRetry={vouchers.reload} /> : (
+          {vouchers.error ? <ErrorBox error={vouchers.error} onRetry={vouchers.reload} updatedAt={vouchers.updatedAt} /> : (
             <Table
               loading={vouchers.loading}
               rows={voucherRows}
@@ -150,7 +159,7 @@ export default function GlModule() {
 
       {tab === 'periods' ? (
         <Section title="会计期间" subtitle="按月结账与反结账，控制凭证记账期间">
-          {periods.error ? <ErrorBox error={periods.error} onRetry={periods.reload} /> : (
+          {periods.error ? <ErrorBox error={periods.error} onRetry={periods.reload} updatedAt={periods.updatedAt} /> : (
             <Table
               loading={periods.loading}
               rows={periodList}
@@ -174,7 +183,7 @@ export default function GlModule() {
           subtitle="沉淀高频业务分录，快速生成凭证"
           actions={<button type="button" className="btn btn-primary btn-sm" onClick={() => setModal('template')}><i className="fa-solid fa-plus" /> 新增模板</button>}
         >
-          {templates.error ? <ErrorBox error={templates.error} onRetry={templates.reload} /> : (
+          {templates.error ? <ErrorBox error={templates.error} onRetry={templates.reload} updatedAt={templates.updatedAt} /> : (
             <Table
               loading={templates.loading}
               rows={templateRows}

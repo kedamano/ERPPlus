@@ -107,10 +107,11 @@ export default function SelfServiceModule({ canManage = false }) {
   }
 
   if (summary.loading && !summary.data) return <Loading text="加载自助服务中心..." />
-  if (summary.error) return <ErrorBox error={summary.error} onRetry={summary.reload} />
+  if (summary.error && !summary.data) return <ErrorBox error={summary.error} onRetry={summary.reload} updatedAt={summary.updatedAt} />
 
   return (
     <div className="fs-module">
+      {summary.error ? <ErrorBox error={summary.error} onRetry={summary.reload} updatedAt={summary.updatedAt} /> : null}
       <div className="chr-profile-card">
         <span className="chr-profile-avatar"><i className="fa-solid fa-user" aria-hidden="true" /></span>
         <div style={{ flex: 1, minWidth: 180 }}>
@@ -143,7 +144,7 @@ export default function SelfServiceModule({ canManage = false }) {
       </Section>
 
       <Section title={canManage ? '全部自助申请' : '我的申请'} subtitle={canManage ? 'HR 可查看并审批全部员工申请' : '查看申请进度，待审批申请可撤回'}>
-        {requests.error ? <ErrorBox error={requests.error} onRetry={requests.reload} /> : (
+        {requests.error ? <ErrorBox error={requests.error} onRetry={requests.reload} updatedAt={requests.updatedAt} /> : (
           <Table
             loading={requests.loading}
             rows={rows}

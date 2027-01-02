@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import api from '../utils/api'
 import DataTable from '../components/ui/DataTable'
 import Modal from '../components/ui/Modal'
@@ -44,19 +44,22 @@ export default function SalesPage() {
   const [modalError, setModalError] = useState('')  // 弹窗内错误，与列表错误分开
   const [ocrOpen, setOcrOpen] = useState(false)
   const [currencies, setCurrencies] = useState([])
+  const loadSeq = useRef(0)
 
   // 列表加载只依赖生效中的筛选条件；page 变化由下面的 effect 触发
   const load = useCallback((p) => {
+    const seq = ++loadSeq.current
     setLoading(true)
     api.get('/sales/sales-orders', { params: { page: p, limit, status, search: query } })
       .then(r => {
+        if (seq !== loadSeq.current) return
         setOrders(r.data || [])
         setTotal(r.total || 0)
         setTotalPages(r.totalPages || 1)
         setError('')
       })
-      .catch(e => setError(e?.error || e?.message || '加载销售订单失败'))
-      .finally(() => setLoading(false))
+      .catch(e => { if (seq === loadSeq.current) setError(e?.error || e?.message || '加载销售订单失败') })
+      .finally(() => { if (seq === loadSeq.current) setLoading(false) })
   }, [limit, status, query])
 
   useEffect(() => { load(page) }, [page, load])
@@ -68,7 +71,7 @@ export default function SalesPage() {
     const next = { ...patch, page: 1 }
     if (patch.query !== undefined) next.q = patch.query
     delete next.query
-    setParams(next)
+    setParams(next, { replace: false })
   }
 
   // 下拉数据：客户与产品（不分页）
@@ -165,6 +168,7 @@ export default function SalesPage() {
     // 发货与取消都有不可逆的副作用，二次确认后再提交
     if (next === 'shipped' && !confirm('确认发货？将从库存扣减对应数量，且发货后不可撤销。')) return
     if (next === 'cancelled' && !confirm('确认取消该销售订单？')) return
+    if (next === 'closed' && !confirm('确认关闭该销售订单？关闭后不可继续发货或开票。')) return
     try {
       await api.put(`/sales/sales-orders/${id}/status`, { status: next })
       notifySuccess('订单状态已更新')
@@ -239,7 +243,7 @@ export default function SalesPage() {
           {['shipped', 'closed'].includes(o.status) && (
             <button className="btn btn-primary btn-sm" onClick={() => createInvoice(o.id)}>开票</button>
           )}
-          {o.status === 'shipped' && <button className="btn btn-secondary btn-sm" onClick={() => changeStatus(o.id, 'closed')}>关闭</button>}
+          {o.status === 'shipped' && <button className="btn btn-secondary btn-sm" onClick={() => changeStatus(o.id, 'closed')}>关闭订单</button>}
           {['draft', 'pending', 'confirmed'].includes(o.status) && (
             <button className="btn btn-sm" style={{ background: 'var(--danger-soft)', color: 'var(--danger)', border: 'none' }} onClick={() => changeStatus(o.id, 'cancelled')}>取消</button>
           )}
@@ -291,7 +295,7 @@ export default function SalesPage() {
             title: '暂无销售订单',
             hint: '点击右上角「新建订单」录入第一张订单',
           }}
-          pagination={{ page, limit, total, totalPages, onChange: p => setParams({ page: p }) }}
+          pagination={{ page, limit, total, totalPages, onChange: p => setParams({ page: p }, { replace: false }) }}
         />
       </div>
 
@@ -417,7 +421,7 @@ export default function SalesPage() {
         title={`订单详情 · ${detail?.order_no || (detailLoading ? '加载中…' : '')}`}
         size={720}
         onClose={() => { if (!detailLoading) setDetail(null) }}
-        footer={<button className="btn btn-secondary" onClick={() => setDetail(null)} disabled={detailLoading}>关闭</button>}
+        footer={<button className="btn btn-secondary" onClick={() => setDetail(null)} disabled={detailLoading}>关闭详情</button>}
       >
         {detailLoading && <LoadingState text="正在加载订单详情…" />}
         {detail && (

@@ -918,7 +918,7 @@ export default function AIAssistant() {
               <textarea ref={textareaRef} className="ai-input-textarea"
                 placeholder="问我任何企业数据问题，如「本月利润是多少」「生成财务报表」..."
                 value={input} onChange={e => setInput(e.target.value)}
-                onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage() } }}
+                onKeyDown={e => { if (e.nativeEvent?.isComposing || e.keyCode === 229) return; if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage() } }}
                 rows={1} />
               <button
                 className={`ai-send-btn ${loading || (!input.trim() && pendingFiles.length === 0) ? 'disabled' : ''}`}

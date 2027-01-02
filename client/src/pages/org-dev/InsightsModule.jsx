@@ -38,7 +38,7 @@ export default function InsightsModule() {
         <Kpi label="编制利用率" value={`${m.headcount?.utilization ?? 0}%`} hint={`已用 ${m.headcount?.used ?? 0} / 批准 ${m.headcount?.approved ?? 0}`} icon="fa-solid fa-gauge-high" tone={m.headcount?.over_limit_units ? 'danger' : 'warning'} />
       </div>
 
-      {insights.error ? <ErrorBox error={insights.error} onRetry={insights.reload} /> : null}
+      {insights.error ? <ErrorBox error={insights.error} onRetry={insights.reload} updatedAt={insights.updatedAt} /> : null}
 
       <div className="fs-two-col">
         <Section title="组织类型分布" subtitle={`共 ${m.total_units ?? 0} 个组织单元 · 层级 ${m.org_depth ?? 0} 层`}>
@@ -90,13 +90,13 @@ export default function InsightsModule() {
 
       <Section
         title="行业对标"
-        subtitle={`行业：${INDUSTRY_LABELS[b.industry] || b.industry || '制造业'} · 优于基准 ${b.summary?.above ?? 0}/${b.summary?.total ?? 0} 项 · 对标得分 ${b.summary?.score ?? 0}`}
+        subtitle={`行业：${INDUSTRY_LABELS[b.industry] || b.industry || '制造业'} · 基准来源：系统内置行业基准 · 范围：当前组织 · 优于基准 ${b.summary?.above ?? 0}/${b.summary?.total ?? 0} 项 · 对标得分 ${b.summary?.score ?? 0}`}
       >
-        {benchmarks.error ? <ErrorBox error={benchmarks.error} onRetry={benchmarks.reload} /> : (
+        {benchmarks.error ? <ErrorBox error={benchmarks.error} onRetry={benchmarks.reload} updatedAt={benchmarks.updatedAt} /> : (
           <Table
             loading={benchmarks.loading}
             rows={benchmarkRows}
-            empty="暂无对标数据"
+            empty="暂无行业基准数据，当前不可比较"
             columns={[
               { key: 'label', title: '指标', render: r => <div><div style={{ fontWeight: 600 }}>{r.label}</div><div className="fs-muted">{r.suggestion}</div></div> },
               { key: 'value', title: '本组织', align: 'right', render: r => `${r.value ?? 0}${r.unit || ''}` },
@@ -113,7 +113,7 @@ export default function InsightsModule() {
         subtitle={`健康度得分 ${d.score ?? '-'} · 等级 ${d.grade || '-'} · 共 ${d.total ?? 0} 项发现`}
         actions={<button type="button" className="btn btn-secondary btn-sm" onClick={diagnostics.reload}><i className="fa-solid fa-rotate-right" /> 重新诊断</button>}
       >
-        {diagnostics.error ? <ErrorBox error={diagnostics.error} onRetry={diagnostics.reload} /> : diagnostics.loading ? (
+        {diagnostics.error ? <ErrorBox error={diagnostics.error} onRetry={diagnostics.reload} updatedAt={diagnostics.updatedAt} /> : diagnostics.loading ? (
           <div className="fs-loading" role="status"><div className="spinner" /><span>诊断中...</span></div>
         ) : findings.length === 0 ? <div className="fs-empty" role="status"><i className="fa-solid fa-circle-check" /><span>未发现组织问题</span></div> : (
           <div className="od-alert-list">

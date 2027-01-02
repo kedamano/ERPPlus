@@ -1,10 +1,12 @@
 import { useState } from 'react'
+import { useQueryState } from '../../hooks/useQueryState'
 import api from '../../utils/api'
 import Modal from '../../components/ui/Modal'
 import { notifyError, notifySuccess } from '../../utils/feedback'
 import { normalizeCurrencyList } from '../../utils/currency'
 import { Kpi, Section, Badge, Money, useLoad, ErrorBox, Table, SubTabs, Field } from './shared'
 import { MasterDataSelect, NumberInput, SelectInput, TextInput } from '../../components/ui/FormControls'
+import { Link } from 'react-router-dom'
 
 const STATUS = {
   open: { label: '未付款', tone: 'warning' },
@@ -18,17 +20,20 @@ const currentPeriod = () => {
 }
 
 export default function ApModule() {
-  const [tab, setTab] = useState('documents')
+  const { values, setParams } = useQueryState({ tab: 'documents' })
+  const tab = values.tab
+  const setTab = (next) => setParams({ tab: next }, { replace: false })
   const [modal, setModal] = useState(null)
   const [saving, setSaving] = useState(false)
   const [docForm, setDocForm] = useState({ supplier_id: '', amount: '', tax_rate: '0.13', currency: 'CNY', invoice_no: '', issue_date: new Date().toISOString().slice(0, 10), due_date: '', notes: '' })
   const [payForm, setPayForm] = useState({ supplier_id: '', amount: '', currency: 'CNY', payment_date: new Date().toISOString().slice(0, 10), method: 'bank', notes: '' })
   const [recForm, setRecForm] = useState({ supplier_id: '', period: currentPeriod(), statement_amount: '', notes: '' })
+  const [agingOpen, setAgingOpen] = useState(true)
 
-  const summary = useLoad(() => api.get('/finance/ap/summary'))
-  const documents = useLoad(() => api.get('/finance/ap/documents', { params: { limit: 50 } }))
-  const payments = useLoad(() => api.get('/finance/ap/payments', { params: { limit: 50 } }))
-  const reconciliations = useLoad(() => api.get('/finance/ap/reconciliations', { params: { limit: 50 } }))
+  const summary = useLoad(() => api.get('/finance/ap/summary'), [], { cacheKey: 'finance:ap:summary' })
+  const documents = useLoad(() => api.get('/finance/ap/documents', { params: { limit: 50 } }), [], { cacheKey: 'finance:ap:documents' })
+  const payments = useLoad(() => api.get('/finance/ap/payments', { params: { limit: 50 } }), [], { cacheKey: 'finance:ap:payments' })
+  const reconciliations = useLoad(() => api.get('/finance/ap/reconciliations', { params: { limit: 50 } }), [], { cacheKey: 'finance:ap:reconciliations' })
   const suppliers = useLoad(() => api.get('/inventory/suppliers', { params: { limit: 100 } }).then(r => r.data || r || []).catch(() => []))
   const currencies = useLoad(() => api.get('/currencies').then(r => normalizeCurrencyList(r)).catch(() => []))
 
@@ -92,34 +97,46 @@ export default function ApModule() {
   }
 
   const s = summary.data || {}
+  const summaryUnavailable = summary.error && !summary.data
+  const summaryLoading = summary.loading && !summary.data
   const supplierList = Array.isArray(suppliers.data) ? suppliers.data : []
   const currencyList = Array.isArray(currencies.data) ? currencies.data : []
   const aging = s.aging || {}
 
   return (
     <div className="fs-module">
+      {summary.error ? <ErrorBox error={summary.error} onRetry={summary.reload} updatedAt={summary.updatedAt} /> : null}
       <div className="fs-kpi-grid">
-        <Kpi label="应付余额" value={<Money value={s.payable_amount || 0} />} hint={`${s.payable_count ?? 0} 张未付清单据`} icon="fa-solid fa-file-invoice-dollar" />
-        <Kpi label="逾期应付" value={<Money value={s.overdue_amount || 0} />} hint={`${s.overdue_count ?? 0} 张已逾期`} icon="fa-solid fa-triangle-exclamation" tone={(s.overdue_count || 0) > 0 ? 'danger' : 'success'} />
-        <Kpi label="本月付款" value={<Money value={s.paid_this_month || 0} />} hint={`累计付款 ${(s.paid_base || 0).toLocaleString()}`} icon="fa-solid fa-money-check-dollar" tone="success" />
-        <Kpi label="供应商数量" value={s.suppliers_count ?? 0} hint={`应付单据 ${s.documents_count ?? 0} 张`} icon="fa-solid fa-truck-field" tone="info" />
+        <Kpi label="应付单据余额" value={summaryUnavailable ? '—' : summaryLoading ? '…' : <Money value={s.payable_amount || 0} />} hint={summaryUnavailable ? '数据暂不可用' : summaryLoading ? '加载中' : `${s.payable_count ?? 0} 张未付清单据（ap_documents）`} icon="fa-solid fa-file-invoice-dollar" />
+        <Kpi label="逾期应付" value={summaryUnavailable ? '—' : summaryLoading ? '…' : <Money value={s.overdue_amount || 0} />} hint={summaryUnavailable ? '数据暂不可用' : summaryLoading ? '加载中' : `${s.overdue_count ?? 0} 张已逾期`} icon="fa-solid fa-triangle-exclamation" tone={(s.overdue_count || 0) > 0 ? 'danger' : 'success'} />
+        <Kpi label="本月付款" value={summaryUnavailable ? '—' : summaryLoading ? '…' : <Money value={s.paid_this_month || 0} />} hint={summaryUnavailable ? '数据暂不可用' : summaryLoading ? '加载中' : `累计付款 ${(s.paid_base || 0).toLocaleString()}`} icon="fa-solid fa-money-check-dollar" tone="success" />
+        <Kpi label="供应商数量" value={summaryUnavailable ? '—' : summaryLoading ? '…' : (s.suppliers_count ?? 0)} hint={summaryUnavailable ? '数据暂不可用' : summaryLoading ? '加载中' : `应付单据 ${s.documents_count ?? 0} 张`} icon="fa-solid fa-truck-field" tone="info" />
+      </div>
+      <div className="fs-muted">
+        本页统计应付单据余额（ap_documents）；财务管理 <Link to="/finance?tab=purchase">未付发票余额</Link> 统计采购发票未付余额（invoices），两者口径不同。
       </div>
 
-      <Section title="应付账龄分析" subtitle="按到期日划分未付清应付余额">
-        <div className="fs-aging-grid">
-          <div className="fs-aging-item"><span>未到期</span><strong><Money value={aging.current || 0} /></strong></div>
-          <div className="fs-aging-item"><span>逾期 1-30 天</span><strong><Money value={aging.d1_30 || 0} /></strong></div>
-          <div className="fs-aging-item"><span>逾期 31-60 天</span><strong><Money value={aging.d31_60 || 0} /></strong></div>
-          <div className="fs-aging-item"><span>逾期 61-90 天</span><strong><Money value={aging.d61_90 || 0} /></strong></div>
-          <div className="fs-aging-item fs-aging-danger"><span>逾期 90 天以上</span><strong><Money value={aging.d90_plus || 0} /></strong></div>
-        </div>
+      <Section
+        title="应付账龄分析"
+        subtitle="按到期日划分未付清应付余额"
+        actions={<button type="button" className="btn btn-secondary btn-sm" onClick={() => setAgingOpen(v => !v)} aria-expanded={agingOpen}>{agingOpen ? '收起账龄分布' : '展开账龄分布'}</button>}
+      >
+        {agingOpen ? (
+          <div className="fs-aging-grid">
+            <div className="fs-aging-item"><span>未到期</span><strong><Money value={aging.current || 0} /></strong></div>
+            <div className="fs-aging-item"><span>逾期 1-30 天</span><strong><Money value={aging.d1_30 || 0} /></strong></div>
+            <div className="fs-aging-item"><span>逾期 31-60 天</span><strong><Money value={aging.d31_60 || 0} /></strong></div>
+            <div className="fs-aging-item"><span>逾期 61-90 天</span><strong><Money value={aging.d61_90 || 0} /></strong></div>
+            <div className="fs-aging-item fs-aging-danger"><span>逾期 90 天以上</span><strong><Money value={aging.d90_plus || 0} /></strong></div>
+          </div>
+        ) : <div className="fs-muted">账龄分布已收起，点击右上角“展开账龄分布”查看。</div>}
       </Section>
 
       <div className="fs-toolbar">
         <button type="button" className="btn btn-primary" onClick={() => setModal('doc')}><i className="fa-solid fa-plus" /> 新增应付单据</button>
         <button type="button" className="btn btn-secondary" onClick={() => setModal('pay')}><i className="fa-solid fa-money-check-dollar" /> 登记付款</button>
         <button type="button" className="btn btn-secondary" onClick={() => setModal('rec')}><i className="fa-solid fa-handshake" /> 新增对账</button>
-        <button type="button" className="btn btn-secondary" onClick={reloadAll}><i className="fa-solid fa-rotate-right" /> 刷新</button>
+        <button type="button" className="btn btn-secondary" onClick={reloadAll} title="刷新应付数据" aria-label="刷新应付数据"><i className="fa-solid fa-rotate-right" /> 刷新应付数据</button>
       </div>
 
       <SubTabs
@@ -134,7 +151,7 @@ export default function ApModule() {
 
       {tab === 'documents' ? (
         <Section title="应付单据" subtitle="采购发票与应付单据管理，支持多币种折算">
-          {documents.error ? <ErrorBox error={documents.error} onRetry={documents.reload} /> : (
+          {documents.error ? <ErrorBox error={documents.error} onRetry={documents.reload} updatedAt={documents.updatedAt} /> : (
             <Table
               loading={documents.loading}
               rows={documents.data?.data || []}
@@ -157,7 +174,7 @@ export default function ApModule() {
 
       {tab === 'payments' ? (
         <Section title="付款记录" subtitle="付款单与应付单据核销记录">
-          {payments.error ? <ErrorBox error={payments.error} onRetry={payments.reload} /> : (
+          {payments.error ? <ErrorBox error={payments.error} onRetry={payments.reload} updatedAt={payments.updatedAt} /> : (
             <Table
               loading={payments.loading}
               rows={payments.data?.data || []}
@@ -178,7 +195,7 @@ export default function ApModule() {
 
       {tab === 'reconciliations' ? (
         <Section title="供应商对账" subtitle="核对供应商对账单与账面应付金额">
-          {reconciliations.error ? <ErrorBox error={reconciliations.error} onRetry={reconciliations.reload} /> : (
+          {reconciliations.error ? <ErrorBox error={reconciliations.error} onRetry={reconciliations.reload} updatedAt={reconciliations.updatedAt} /> : (
             <Table
               loading={reconciliations.loading}
               rows={reconciliations.data?.data || []}

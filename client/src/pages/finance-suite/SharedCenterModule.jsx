@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useQueryState } from '../../hooks/useQueryState'
 import api from '../../utils/api'
 import Modal from '../../components/ui/Modal'
 import { notifyError, notifySuccess } from '../../utils/feedback'
@@ -43,7 +44,9 @@ const TYPE_LABEL = {
 }
 
 export default function SharedCenterModule() {
-  const [tab, setTab] = useState('tasks')
+  const { values, setParams } = useQueryState({ tab: 'tasks' })
+  const tab = values.tab
+  const setTab = (next) => setParams({ tab: next }, { replace: false })
   const [modal, setModal] = useState(null)
   const [detail, setDetail] = useState(null)
   const [detailLoading, setDetailLoading] = useState(false)
@@ -170,24 +173,10 @@ export default function SharedCenterModule() {
     <div className="fs-module">
       <div className="fs-kpi-grid">
         <Kpi label="共享任务总数" value={s.total ?? 0} hint={`完成率 ${s.completion_rate ?? 0}%`} icon="fa-solid fa-list-check" />
-        <Kpi label="超时预警" value={s.overdue ?? 0} hint="已超期未完成任务" icon="fa-solid fa-triangle-exclamation" tone={(s.overdue || 0) > 0 ? 'danger' : 'success'} />
-        <Kpi label="平均处理时长" value={`${s.avg_completion_hours ?? 0} 小时`} hint={`SLA 达标率 ${s.sla_compliance_rate ?? 100}%`} icon="fa-solid fa-stopwatch" tone="info" />
+        <Kpi label="超时预警" value={s.overdue ?? 0} hint="未结任务中已超期数量" icon="fa-solid fa-triangle-exclamation" tone={(s.overdue || 0) > 0 ? 'danger' : 'success'} />
+        <Kpi label="平均处理时长" value={`${s.avg_completion_hours ?? 0} 小时`} hint={`已完成任务 SLA 达标率 ${s.sla_compliance_rate ?? 100}%`} icon="fa-solid fa-stopwatch" tone="info" />
         <Kpi label="质量抽检均分" value={s.quality_avg_score ?? 0} hint={`抽检 ${s.quality_checks ?? 0} 次`} icon="fa-solid fa-award" tone="success" />
       </div>
-
-      <Section title="共享运营 22 项能力" subtitle="覆盖任务池、认领分配、审批退回、转派、批量处理、知识库、质量抽检、路由规则与运营看板">
-        <div className="fs-cap-grid">
-          {capItems.map((cap, idx) => (
-            <div className="fs-cap-item" key={cap.key}>
-              <span className="fs-cap-no">{String(idx + 1).padStart(2, '0')}</span>
-              <div>
-                <div className="fs-cap-name">{cap.name}{cap.count !== null && cap.count !== undefined ? <span className="fs-cap-count">{cap.count}</span> : null}</div>
-                <div className="fs-cap-desc">{cap.description}</div>
-              </div>
-            </div>
-          ))}
-        </div>
-      </Section>
 
       <SubTabs
         active={tab}
@@ -199,6 +188,7 @@ export default function SharedCenterModule() {
           { id: 'quality', label: '质量抽检', icon: 'fa-solid fa-clipboard-check' },
           { id: 'routing', label: '路由规则', icon: 'fa-solid fa-route' },
           { id: 'workload', label: '工作量与预警', icon: 'fa-solid fa-chart-column' },
+          { id: 'capabilities', label: '能力目录', icon: 'fa-solid fa-layer-group' },
         ]}
       />
 
@@ -209,11 +199,11 @@ export default function SharedCenterModule() {
           actions={(
             <div className="fs-row-actions">
               <button type="button" className="btn btn-primary btn-sm" onClick={() => setModal('task')}><i className="fa-solid fa-plus" /> 新建任务</button>
-              <button type="button" className="btn btn-secondary btn-sm" onClick={tasks.reload}><i className="fa-solid fa-rotate-right" /> 刷新</button>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={tasks.reload} title="刷新任务池" aria-label="刷新任务池"><i className="fa-solid fa-rotate-right" /> 刷新任务池</button>
             </div>
           )}
         >
-          {tasks.error ? <ErrorBox error={tasks.error} onRetry={tasks.reload} /> : (
+          {tasks.error ? <ErrorBox error={tasks.error} onRetry={tasks.reload} updatedAt={tasks.updatedAt} /> : (
             <Table
               loading={tasks.loading}
               rows={taskRows}
@@ -225,6 +215,11 @@ export default function SharedCenterModule() {
                 { key: 'priority', title: '优先级', width: 80, render: r => { const p = PRIORITY[r.priority] || { label: r.priority, tone: 'neutral' }; return <Badge tone={p.tone}>{p.label}</Badge> } },
                 { key: 'status', title: '状态', width: 90, render: r => { const st = STATUS[r.status] || { label: r.status, tone: 'neutral' }; return <Badge tone={st.tone}>{st.label}</Badge> } },
                 { key: 'assignee_name', title: '处理人', width: 90, render: r => r.assignee_name || '-' },
+                { key: 'due_at', title: '时限', width: 130, render: r => {
+                  if (!r.due_at) return '-'
+                  const overdue = !['completed', 'closed', 'cancelled'].includes(r.status) && new Date(r.due_at).getTime() < Date.now()
+                  return <span style={{ color: overdue ? 'var(--danger)' : undefined }}>{String(r.due_at).replace('T', ' ').slice(0, 16)}</span>
+                } },
                 { key: 'amount', title: '金额', align: 'right', render: r => <Money value={r.amount} currency={r.currency} /> },
                 { key: 'actions', title: '操作', width: 210, render: r => (
                   <div className="fs-row-actions">
@@ -251,7 +246,7 @@ export default function SharedCenterModule() {
           subtitle="定义共享服务项目、分类与 SLA 时效"
           actions={<button type="button" className="btn btn-primary btn-sm" onClick={() => setModal('catalog')}><i className="fa-solid fa-plus" /> 新增服务</button>}
         >
-          {catalog.error ? <ErrorBox error={catalog.error} onRetry={catalog.reload} /> : (
+          {catalog.error ? <ErrorBox error={catalog.error} onRetry={catalog.reload} updatedAt={catalog.updatedAt} /> : (
             <Table
               loading={catalog.loading}
               rows={catalog.data || []}
@@ -274,7 +269,7 @@ export default function SharedCenterModule() {
           subtitle="沉淀审核要点、常见退回原因与政策口径"
           actions={<button type="button" className="btn btn-primary btn-sm" onClick={() => setModal('knowledge')}><i className="fa-solid fa-plus" /> 新增知识</button>}
         >
-          {knowledge.error ? <ErrorBox error={knowledge.error} onRetry={knowledge.reload} /> : (
+          {knowledge.error ? <ErrorBox error={knowledge.error} onRetry={knowledge.reload} updatedAt={knowledge.updatedAt} /> : (
             <div className="fs-card-grid">
               {(knowledge.data || []).map(item => (
                 <article className="fs-knowledge-card" key={item.id}>
@@ -298,7 +293,7 @@ export default function SharedCenterModule() {
           subtitle="对已完成任务进行质量评分与问题记录"
           actions={<button type="button" className="btn btn-primary btn-sm" onClick={() => setModal('quality')}><i className="fa-solid fa-plus" /> 新增抽检</button>}
         >
-          {quality.error ? <ErrorBox error={quality.error} onRetry={quality.reload} /> : (
+          {quality.error ? <ErrorBox error={quality.error} onRetry={quality.reload} updatedAt={quality.updatedAt} /> : (
             <Table
               loading={quality.loading}
               rows={quality.data?.data || []}
@@ -322,7 +317,7 @@ export default function SharedCenterModule() {
           subtitle="按任务类型与优先级自动路由到处理角色"
           actions={<button type="button" className="btn btn-primary btn-sm" onClick={() => setModal('rule')}><i className="fa-solid fa-plus" /> 新增规则</button>}
         >
-          {rules.error ? <ErrorBox error={rules.error} onRetry={rules.reload} /> : (
+          {rules.error ? <ErrorBox error={rules.error} onRetry={rules.reload} updatedAt={rules.updatedAt} /> : (
             <Table
               loading={rules.loading}
               rows={rules.data || []}
@@ -342,7 +337,7 @@ export default function SharedCenterModule() {
       {tab === 'workload' ? (
         <div className="fs-two-col">
           <Section title="处理人工作量" subtitle="按处理人统计任务量与完成情况">
-            {workload.error ? <ErrorBox error={workload.error} onRetry={workload.reload} /> : (
+            {workload.error ? <ErrorBox error={workload.error} onRetry={workload.reload} updatedAt={workload.updatedAt} /> : (
               <Table
                 loading={workload.loading}
                 rows={workload.data?.data || []}
@@ -358,7 +353,7 @@ export default function SharedCenterModule() {
             )}
           </Section>
           <Section title="超时预警" subtitle="已超期未完成的任务">
-            {overdue.error ? <ErrorBox error={overdue.error} onRetry={overdue.reload} /> : (
+            {overdue.error ? <ErrorBox error={overdue.error} onRetry={overdue.reload} updatedAt={overdue.updatedAt} /> : (
               <Table
                 loading={overdue.loading}
                 rows={overdue.data?.data || []}
@@ -373,6 +368,24 @@ export default function SharedCenterModule() {
             )}
           </Section>
         </div>
+      ) : null}
+
+      {tab === 'capabilities' ? (
+        <Section title="共享运营 22 项能力" subtitle="覆盖任务池、认领分配、审批退回、转派、批量处理、知识库、质量抽检、路由规则与运营看板">
+          {capabilities.error ? <ErrorBox error={capabilities.error} onRetry={capabilities.reload} updatedAt={capabilities.updatedAt} /> : (
+            <div className="fs-cap-grid">
+              {capItems.map((cap, idx) => (
+                <div className="fs-cap-item" key={cap.key}>
+                  <span className="fs-cap-no">{String(idx + 1).padStart(2, '0')}</span>
+                  <div>
+                    <div className="fs-cap-name">{cap.name}{cap.count !== null && cap.count !== undefined ? <span className="fs-cap-count">{cap.count}</span> : null}</div>
+                    <div className="fs-cap-desc">{cap.description}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </Section>
       ) : null}
 
       {modal === 'task' ? (

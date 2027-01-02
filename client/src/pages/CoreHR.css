@@ -78,6 +78,20 @@
 .chr-page .modal-body .fs-form-grid .fs-field { margin-bottom: 0; }
 .chr-page .modal-body textarea.input { width: 100%; resize: vertical; }
 
+.od-filter-layout { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 16px; align-items: start; }
+.od-filter-tree { padding: 8px; }
+.od-filter-title { padding: 6px 10px 8px; font-size: 12px; font-weight: 600; color: var(--text-muted); }
+.od-filter-item { display: flex; align-items: center; gap: 8px; width: 100%; border: none; background: transparent; padding: 7px 10px; border-radius: 7px; font-size: 13px; color: var(--text-secondary); text-align: left; cursor: pointer; }
+.od-filter-item:hover { background: var(--bg-hover); color: var(--text); }
+.od-filter-item.active { background: var(--primary-light); color: var(--primary-dark); font-weight: 600; }
+.od-filter-item i { width: 14px; font-size: 11px; text-align: center; }
+.od-filter-count { margin-left: auto; font-size: 11px; color: var(--text-muted); }
+.od-filter-main { min-width: 0; }
+.od-filter-main .table-wrap table { min-width: 860px; }
+@media (max-width: 900px) {
+  .od-filter-layout { grid-template-columns: 1fr; }
+}
+
 @media (max-width: 1200px) {
   .chr-module-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .chr-request-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }

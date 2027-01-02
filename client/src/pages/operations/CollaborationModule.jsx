@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { useQueryState } from '../../hooks/useQueryState'
 import api from '../../utils/api'
 import { notifyError, notifySuccess } from '../../utils/feedback'
 import Modal from '../../components/ui/Modal'
@@ -22,7 +23,9 @@ const emptyInstance = { definition_id: '', title: '', business_type: '', payload
 
 export default function CollaborationModule() {
   const canManage = useCanManage('collaboration')
-  const [tab, setTab] = useState('overview')
+  const { values, setParams } = useQueryState({ tab: 'overview' })
+  const tab = values.tab
+  const setTab = (next) => setParams({ tab: next }, { replace: false })
   const [taskModal, setTaskModal] = useState(null)
   const [docModal, setDocModal] = useState(null)
   const [workflowModal, setWorkflowModal] = useState(null)
@@ -142,6 +145,8 @@ export default function CollaborationModule() {
   const documents = data?.documents || []
   const workflows = data?.workflows || []
   const instances = data?.instances || []
+  const todayStr = new Date().toISOString().slice(0, 10)
+  const overdueTasks = tasks.filter(task => task.status !== 'done' && task.due_date && task.due_date < todayStr)
 
   return (
     <div className="ops-module">
@@ -161,6 +166,24 @@ export default function CollaborationModule() {
             <Kpi label="知识文档" value={summary.documents?.total || 0} hint={`已发布 ${summary.documents?.published || 0} · 草稿 ${summary.documents?.draft || 0}`} icon="fa-solid fa-book-open" />
             <Kpi label="待审批" value={summary.workflows?.pending || 0} hint={`已通过 ${summary.workflows?.approved || 0} · 已驳回 ${summary.workflows?.rejected || 0}`} icon="fa-solid fa-stamp" />
           </div>
+          <Section title="逾期任务" subtitle="未完成且已超过截止日期的协同任务" actions={<button type="button" className="btn btn-secondary btn-sm" onClick={() => setTab('tasks')}>查看全部任务</button>}>
+            {overdueTasks.length === 0 ? <Empty text="当前没有逾期任务" icon="fa-solid fa-circle-check" /> : (
+              <div className="ops-list">
+                {overdueTasks.map(task => {
+                  const meta = TASK_STATUS[task.status] || { label: task.status, tone: 'neutral' }
+                  return (
+                    <div className="ops-list-item" key={task.id}>
+                      <div className="ops-list-main">
+                        <div className="ops-list-title">{task.title} <Badge tone={meta.tone}>{meta.label}</Badge></div>
+                        <div className="ops-list-sub">{task.assignee_name || '未分配'} · {task.project_name || '日常协同'} · 截止 {formatDate(task.due_date)}</div>
+                      </div>
+                      <div className="ops-list-side"><Badge tone="danger">已逾期</Badge></div>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+          </Section>
           <div className="ops-grid-2">
             <Section title="最近协同任务" subtitle="按优先级与截止日期跟踪" actions={<button type="button" className="btn btn-secondary btn-sm" onClick={() => setTab('tasks')}>查看全部</button>}>
               {(summary.recent_tasks || []).length === 0 ? <Empty text="暂无协同任务" /> : (

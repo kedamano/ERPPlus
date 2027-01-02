@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { useQueryState } from '../../hooks/useQueryState'
 import api from '../../utils/api'
 import { notifyError, notifySuccess } from '../../utils/feedback'
 import Modal from '../../components/ui/Modal'
@@ -22,7 +23,9 @@ const emptyShipment = {
 
 export default function LogisticsModule() {
   const canManage = useCanManage('logistics')
-  const [tab, setTab] = useState('overview')
+  const { values, setParams } = useQueryState({ tab: 'overview' })
+  const tab = values.tab
+  const setTab = (next) => setParams({ tab: next }, { replace: false })
   const [shipmentModal, setShipmentModal] = useState(null)
   const [detail, setDetail] = useState(null)
   const [detailLoading, setDetailLoading] = useState(false)

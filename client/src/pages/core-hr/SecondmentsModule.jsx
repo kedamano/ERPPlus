@@ -102,12 +102,13 @@ export default function SecondmentsModule() {
   }
 
   if (list.loading && !list.data) return <Loading text="加载外派管理..." />
-  if (list.error) return <ErrorBox error={list.error} onRetry={list.reload} />
+  if (list.error && !list.data) return <ErrorBox error={list.error} onRetry={list.reload} updatedAt={list.updatedAt} />
 
   const countBy = (status) => all.filter(r => r.status === status).length
 
   return (
     <div className="fs-module">
+      {list.error ? <ErrorBox error={list.error} onRetry={list.reload} updatedAt={list.updatedAt} /> : null}
       <div className="fs-kpi-grid">
         <Kpi label="外派记录" value={all.length} hint="派出 / 派驻 / 派返全流程" icon="fa-solid fa-plane-departure" />
         <Kpi label="草稿计划" value={countBy('draft')} hint="待派出" icon="fa-solid fa-file-pen" tone="info" />

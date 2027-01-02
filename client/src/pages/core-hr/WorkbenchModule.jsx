@@ -19,10 +19,11 @@ export default function WorkbenchModule({ onNavigate }) {
   }
 
   if (wb.loading && !wb.data) return <Loading text="加载人事工作台..." />
-  if (wb.error) return <ErrorBox error={wb.error} onRetry={wb.reload} />
+  if (wb.error && !wb.data) return <ErrorBox error={wb.error} onRetry={wb.reload} updatedAt={wb.updatedAt} />
 
   return (
     <div className="fs-module">
+      {wb.error ? <ErrorBox error={wb.error} onRetry={wb.reload} updatedAt={wb.updatedAt} /> : null}
       <div className="fs-kpi-grid">
         <Kpi label="员工总数" value={stats.total_employees ?? 0} hint={`在职 ${stats.active_employees ?? 0} 人`} icon="fa-solid fa-users" />
         <Kpi label="待办理入职" value={stats.pending_onboarding ?? 0} hint={`近 30 天新入职 ${stats.new_hires_30d ?? 0} 人`} icon="fa-solid fa-user-plus" tone="info" />

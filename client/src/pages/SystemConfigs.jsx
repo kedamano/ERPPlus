@@ -4,7 +4,7 @@ import api from '../utils/api'
 import { notifyError, notifySuccess } from '../utils/feedback'
 import { ErrorState } from '../components/ui/StateView'
 import './SharedPages.css'
-import { SearchInput, SelectInput, TextArea, TextInput } from '../components/ui/FormControls'
+import { NumberInput, SearchInput, SelectInput, TextArea, TextInput } from '../components/ui/FormControls'
 
 export default function SystemConfigs() {
   const { user } = useContext(AuthContext)
@@ -12,6 +12,10 @@ export default function SystemConfigs() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [search, setSearch] = useState('')
+  const [typeFilter, setTypeFilter] = useState('')
+  const [visibilityFilter, setVisibilityFilter] = useState('')
+  const [revealed, setRevealed] = useState(() => new Set())
+  const [formError, setFormError] = useState('')
   const [showForm, setShowForm] = useState(false)
   const [editing, setEditing] = useState(null)
   const [form, setForm] = useState({ config_key: '', config_value: '', config_type: 'text', description: '', is_public: false })
@@ -32,16 +36,20 @@ export default function SystemConfigs() {
 
   const handleSubmit = async (e) => {
     e.preventDefault()
+    setFormError('')
     const configKey = (form.config_key || '').trim()
-    if (!configKey) return notifyError(null, '配置键不能为空')
-    if (form.config_type === 'number' && (String(form.config_value ?? '').trim() === '' || Number.isNaN(Number(form.config_value)))) return notifyError(null, '请输入有效的数字')
+    if (!configKey) { setFormError('配置键不能为空'); notifyError(null, '配置键不能为空'); return }
+    if (form.config_type === 'number' && (String(form.config_value ?? '').trim() === '' || Number.isNaN(Number(form.config_value)))) {
+      setFormError('请输入有效的数字'); notifyError(null, '请输入有效的数字'); return
+    }
     if (form.config_type === 'json') {
-      try { JSON.parse(form.config_value) } catch { return notifyError(null, '请输入有效的 JSON') }
+      try { JSON.parse(form.config_value) } catch { setFormError('请输入有效的 JSON'); notifyError(null, '请输入有效的 JSON'); return }
     }
     try {
       await api.post('/system/configs', { ...form, config_key: configKey })
       setShowForm(false)
       setEditing(null)
+      setFormError('')
       setForm({ config_key: '', config_value: '', config_type: 'text', description: '', is_public: false })
       notifySuccess(editing ? '配置已更新' : '配置已创建')
       fetchConfigs()
@@ -59,15 +67,41 @@ export default function SystemConfigs() {
 
   const handleEdit = (item) => {
     setEditing(item)
+    setFormError('')
     setForm({ config_key: item.config_key || '', config_value: String(item.config_value ?? ''), config_type: item.config_type || 'text', description: item.description || '', is_public: !!item.is_public })
     setShowForm(true)
   }
 
-  const filtered = search
-    ? configs.filter(c => (c.config_key || '').toLowerCase().includes(search.toLowerCase()) || (c.description || '').toLowerCase().includes(search.toLowerCase()))
-    : configs
+  const isSensitiveKey = (key) => /(password|secret|token|api[_-]?key|private[_-]?key|credential)/i.test(String(key || ''))
+
+  const filtered = configs.filter(c => {
+    if (typeFilter && (c.config_type || 'text') !== typeFilter) return false
+    if (visibilityFilter === 'public' && !c.is_public) return false
+    if (visibilityFilter === 'private' && c.is_public) return false
+    if (!search) return true
+    const kw = search.toLowerCase()
+    return (c.config_key || '').toLowerCase().includes(kw) || (c.description || '').toLowerCase().includes(kw)
+  })
 
   const typeLabels = { text: '文本', number: '数字', boolean: '布尔', json: 'JSON', select: '选项' }
+
+  const renderValue = (c) => {
+    const missing = c.config_value === null || c.config_value === undefined || c.config_value === ''
+    if (missing) return <span className="cell-muted">未设置</span>
+    if (isSensitiveKey(c.config_key) && !revealed.has(c.config_key)) {
+      return (
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+          <span>••••••••</span>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setRevealed(prev => new Set([...prev, c.config_key]))}>显示</button>
+        </span>
+      )
+    }
+    if (c.config_type === 'boolean') {
+      const truthy = c.config_value === true || c.config_value === 1 || String(c.config_value).toLowerCase() === 'true' || String(c.config_value) === '1'
+      return truthy ? '是' : '否'
+    }
+    return <span title={String(c.config_value)}>{String(c.config_value)}</span>
+  }
 
   return (
     <div>
@@ -76,10 +110,19 @@ export default function SystemConfigs() {
           <h2><i className="fa-solid fa-sliders" style={{ marginRight: 8 }} />字典管理</h2>
           <p className="page-subtitle">管理系统配置项（键值对），支持文本、数字、布尔、JSON 等类型</p>
         </div>
-        <div style={{ display: 'flex', gap: 10 }}>
-          <SearchInput className="search-input" placeholder="搜索配置..." value={search} onChange={e => setSearch(e.target.value)} />
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+          <SearchInput className="search-input" style={{ width: 240, flex: 'none' }} placeholder="搜索配置键 / 说明" value={search} onChange={e => setSearch(e.target.value)} aria-label="搜索配置" />
+          <SelectInput value={typeFilter} onChange={e => setTypeFilter(e.target.value)} aria-label="按类型筛选" style={{ width: 120 }}>
+            <option value="">全部类型</option>
+            {Object.entries(typeLabels).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          </SelectInput>
+          <SelectInput value={visibilityFilter} onChange={e => setVisibilityFilter(e.target.value)} aria-label="按可见性筛选" style={{ width: 130 }}>
+            <option value="">全部可见性</option>
+            <option value="public">公开</option>
+            <option value="private">仅管理员可见</option>
+          </SelectInput>
           {isAdmin && (
-            <button className="btn btn-primary" onClick={() => { setEditing(null); setForm({ config_key: '', config_value: '', config_type: 'text', description: '', is_public: false }); setShowForm(true) }}>
+            <button className="btn btn-primary" onClick={() => { setEditing(null); setFormError(''); setForm({ config_key: '', config_value: '', config_type: 'text', description: '', is_public: false }); setShowForm(true) }}>
               <i className="fa-solid fa-plus" style={{ marginRight: 6 }} />添加配置
             </button>
           )}
@@ -120,13 +163,16 @@ export default function SystemConfigs() {
               <div className="form-group">
                 <label className="form-label">配置值</label>
                 {form.config_type === 'boolean' ? (
-                  <SelectInput  value={form.config_value} onChange={e => setForm(f => ({ ...f, config_value: e.target.value }))}>
+                  <SelectInput value={form.config_value} onChange={e => setForm(f => ({ ...f, config_value: e.target.value }))}>
                     <option value="true">是</option>
                     <option value="false">否</option>
                   </SelectInput>
+                ) : form.config_type === 'number' ? (
+                  <NumberInput value={form.config_value} onChange={e => setForm(f => ({ ...f, config_value: e.target.value }))} placeholder="输入数字" />
                 ) : (
-                  <TextArea  rows={form.config_type === 'json' ? 4 : 2} value={form.config_value} onChange={e => setForm(f => ({ ...f, config_value: e.target.value }))} placeholder={form.config_type === 'json' ? '{' + '"key": "value"}' : '输入配置值'} />
+                  <TextArea rows={form.config_type === 'json' ? 4 : 2} value={form.config_value} onChange={e => setForm(f => ({ ...f, config_value: e.target.value }))} placeholder={form.config_type === 'json' ? '{' + '"key": "value"}' : '输入配置值'} />
                 )}
+                {formError ? <div className="form-error" role="alert">{formError}</div> : null}
               </div>
               <div className="form-group">
                 <label className="form-label">说明</label>
@@ -168,7 +214,7 @@ export default function SystemConfigs() {
                 ) : filtered.map(c => (
                   <tr key={c.id || c.config_key}>
                     <td><code className="code-chip">{c.config_key}</code></td>
-                    <td style={{ maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontFamily: 'monospace', fontSize: 13 }} title={c.config_value || ''}>{c.config_type === 'boolean' ? (String(c.config_value) === 'true' ? '是' : '否') : (c.config_value || '-')}</td>
+                    <td style={{ maxWidth: 240, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontFamily: 'monospace', fontSize: 13 }}>{renderValue(c)}</td>
                     <td><span className="badge badge-secondary">{typeLabels[c.config_type] || c.config_type || '-'}</span></td>
                     <td>{c.is_public ? <span className="badge badge-success">公开</span> : <span className="badge badge-secondary">私有</span>}</td>
                     <td className="cell-muted">{c.description || '-'}</td>

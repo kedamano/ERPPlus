@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import api from '../utils/api'
 import { notifyError, notifySuccess } from '../utils/feedback'
 import { ErrorState, LoadingState } from '../components/ui/StateView'
@@ -20,8 +20,14 @@ function formatTime(value) {
 export default function SystemMaintenance() {
   const [busy, setBusy] = useState('')
   const [verifyResult, setVerifyResult] = useState(null)
-  const { data, loading, error, reload } = useLoad(() => api.get('/system/backups'), [])
+  const [restoreTarget, setRestoreTarget] = useState('')
+  const { data, loading, error, reload } = useLoad(() => api.get('/system/backups'), [], { cacheKey: 'system:backups' })
   const backups = Array.isArray(data) ? data : (data?.data || [])
+
+  useEffect(() => {
+    if (backups.length === 0) { setRestoreTarget(''); return }
+    setRestoreTarget(prev => (prev && backups.some(b => b.name === prev) ? prev : backups[0].name))
+  }, [backups])
 
   const createBackup = async () => {
     setBusy('create')
@@ -103,9 +109,6 @@ export default function SystemMaintenance() {
                         <button type="button" className="btn btn-secondary btn-sm" onClick={() => verify(item.name)} disabled={busy === `verify-${item.name}`}>
                           {busy === `verify-${item.name}` ? '校验中...' : '校验'}
                         </button>
-                        <button type="button" className="btn btn-danger-ghost btn-sm" onClick={() => restore(item.name)} disabled={busy === `restore-${item.name}`}>
-                          {busy === `restore-${item.name}` ? '恢复中...' : '恢复'}
-                        </button>
                       </div>
                     </td>
                   </tr>
@@ -115,6 +118,30 @@ export default function SystemMaintenance() {
           </div>
         </div>
       )}
+
+      <div className="card maintenance-danger" style={{ marginTop: 16, borderColor: 'var(--danger)' }}>
+        <div className="card-header">
+          <h3 style={{ color: 'var(--danger)' }}><i className="fa-solid fa-triangle-exclamation" /> 危险操作：恢复数据库</h3>
+        </div>
+        <div className="card-body">
+          <p style={{ fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.6, marginBottom: 12 }}>
+            恢复会用所选备份覆盖当前数据库，影响全部组织与业务数据。系统会先自动创建 <code>pre-restore</code> 安全备份；恢复完成后必须重启后端服务使数据库连接生效。请确认目标版本后再操作。
+          </p>
+          <div style={{ display: 'flex', gap: 10, alignItems: 'flex-end', flexWrap: 'wrap' }}>
+            <label className="form-group" style={{ marginBottom: 0, minWidth: 260 }}>
+              <span className="form-label">目标备份版本</span>
+              <select className="form-control" value={restoreTarget} onChange={e => setRestoreTarget(e.target.value)} disabled={backups.length === 0 || !!busy}>
+                {backups.length === 0 ? <option value="">暂无可用备份</option> : backups.map(item => (
+                  <option key={item.name} value={item.name}>{item.name} · {formatTime(item.mtime)}</option>
+                ))}
+              </select>
+            </label>
+            <button type="button" className="btn btn-danger" onClick={() => restore(restoreTarget)} disabled={!restoreTarget || !!busy}>
+              {busy === `restore-${restoreTarget}` ? '恢复中...' : '恢复'}
+            </button>
+          </div>
+        </div>
+      </div>
     </div>
   )
 }

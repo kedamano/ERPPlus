@@ -7,6 +7,7 @@ import {
   STATUS_META, useCanManage, HistoryList, listOf,
 } from './shared'
 import { NumberInput, SelectInput, TextInput } from '../../components/ui/FormControls'
+import { useQueryState } from '../../hooks/useQueryState'
 
 function PositionNode({ node, depth = 0 }) {
   return (
@@ -25,7 +26,7 @@ function PositionNode({ node, depth = 0 }) {
           </div>
         </div>
         <div className="od-tree-stats">
-          <span><i className="fa-solid fa-user-group" /> {node.headcount_used ?? 0}/{node.headcount_limit ?? 0}</span>
+          <span><i className="fa-solid fa-user-group" /> {positionMeta(node).ratio}</span>
         </div>
       </div>
       {node.children?.length ? (
@@ -37,9 +38,23 @@ function PositionNode({ node, depth = 0 }) {
   )
 }
 
+function positionMeta(row = {}) {
+  const limit = Number(row.headcount_limit) || 0
+  const used = Number(row.headcount_used) || 0
+  if (limit <= 0) return { label: '无编制', tone: 'neutral', ratio: `${used}/—` }
+  if (used === 0) return { label: '完全空缺', tone: 'danger', ratio: `0/${limit}` }
+  if (used > limit) return { label: '超编', tone: 'danger', ratio: `${used}/${limit}` }
+  if (used < limit) return { label: '未满编', tone: 'warning', ratio: `${used}/${limit}` }
+  return { label: '满编', tone: 'success', ratio: `${used}/${limit}` }
+}
+
 export default function PositionsModule() {
   const canManage = useCanManage('positions')
-  const [tab, setTab] = useState('list')
+  const { values, setParams } = useQueryState({ tab: 'list', unit: '' })
+  const tab = values.tab
+  const unitFilter = values.unit || ''
+  const setTab = (next) => setParams({ tab: next }, { replace: false })
+  const setUnit = (next) => setParams({ unit: next || '' }, { replace: false })
   const [keyword, setKeyword] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
   const [modal, setModal] = useState(null)
@@ -47,26 +62,67 @@ export default function PositionsModule() {
   const [saving, setSaving] = useState(false)
   const [historyId, setHistoryId] = useState('')
 
-  const positions = useLoad(() => api.get('/org-dev/positions'))
-  const tree = useLoad(() => api.get('/org-dev/positions/reporting-tree'))
-  const units = useLoad(() => api.get('/org-dev/units'))
-  const jobPositions = useLoad(() => api.get('/org-dev/job-positions'))
-  const history = useLoad(() => (historyId ? api.get(`/org-dev/positions/${historyId}/history`) : Promise.resolve(null)), [historyId])
+  const positions = useLoad(() => api.get('/org-dev/positions'), [], { cacheKey: 'org-dev:positions' })
+  const tree = useLoad(() => api.get('/org-dev/positions/reporting-tree'), [], { cacheKey: 'org-dev:positions:tree' })
+  const units = useLoad(() => api.get('/org-dev/units'), [], { cacheKey: 'org-dev:units' })
+  const jobPositions = useLoad(() => api.get('/org-dev/job-positions'), [], { cacheKey: 'org-dev:job-positions' })
+  const history = useLoad(() => (historyId ? api.get(`/org-dev/positions/${historyId}/history`) : Promise.resolve(null)), [historyId], { cacheKey: historyId ? `org-dev:positions:history:${historyId}` : '' })
 
   const reloadAll = () => { positions.reload(); tree.reload(); if (historyId) history.reload() }
   const rows = listOf(positions.data)
+  const unitList = listOf(units.data)
+  const unitIds = (() => {
+    if (!unitFilter) return null
+    const ids = new Set([unitFilter])
+    let changed = true
+    while (changed) {
+      changed = false
+      unitList.forEach(item => {
+        if (item.parent_id && ids.has(item.parent_id) && !ids.has(item.id)) { ids.add(item.id); changed = true }
+      })
+    }
+    return ids
+  })()
+  const unitTree = (() => {
+    const byParent = new Map()
+    unitList.forEach(item => {
+      const key = item.parent_id || ''
+      if (!byParent.has(key)) byParent.set(key, [])
+      byParent.get(key).push(item)
+    })
+    return byParent
+  })()
+  const renderUnitNodes = (parentId, depth = 0) => (unitTree.get(parentId) || []).map(item => (
+    <div key={item.id}>
+      <button
+        type="button"
+        className={`od-filter-item ${unitFilter === item.id ? 'active' : ''}`.trim()}
+        style={{ paddingLeft: 10 + depth * 14 }}
+        onClick={() => setUnit(unitFilter === item.id ? '' : item.id)}
+        aria-pressed={unitFilter === item.id}
+      >
+        <i className="fa-solid fa-sitemap" aria-hidden="true" />
+        <span>{item.name}</span>
+      </button>
+      {renderUnitNodes(item.id, depth + 1)}
+    </div>
+  ))
+  const selectedUnit = unitList.find(item => item.id === unitFilter)
   const filtered = rows.filter(r => {
+    if (unitIds && !unitIds.has(r.org_unit_id)) return false
     if (statusFilter && r.status !== statusFilter) return false
     if (!keyword) return true
     const q = keyword.toLowerCase()
     return [r.code, r.name, r.org_unit_name, r.job_position_name, r.job_level].some(v => String(v || '').toLowerCase().includes(q))
   })
-  const unitList = listOf(units.data)
   const jobList = listOf(jobPositions.data)
   const treeRoots = listOf(tree.data)
   const activeCount = rows.filter(r => r.status === 'active').length
   const totalLimit = rows.reduce((s, r) => s + (Number(r.headcount_limit) || 0), 0)
   const totalUsed = rows.reduce((s, r) => s + (Number(r.headcount_used) || 0), 0)
+  const vacantCount = rows.filter(r => r.status === 'active' && (Number(r.headcount_used) || 0) === 0).length
+  const understaffedCount = rows.filter(r => r.status === 'active' && (Number(r.headcount_limit) || 0) > 0 && (Number(r.headcount_used) || 0) < (Number(r.headcount_limit) || 0)).length
+  const positionsUnavailable = positions.error && !positions.data
 
   const openCreate = () => {
     setForm({ code: '', name: '', org_unit_id: '', job_position_id: '', reports_to_position_id: '', headcount_limit: 1, description: '' })
@@ -136,10 +192,10 @@ export default function PositionsModule() {
   return (
     <div className="fs-module">
       <div className="fs-kpi-grid">
-        <Kpi label="岗位总数" value={rows.length} hint={`在用 ${activeCount} 个`} icon="fa-solid fa-id-badge" />
-        <Kpi label="岗位编制合计" value={totalLimit} hint="各岗位编制上限之和" icon="fa-solid fa-gauge-high" tone="info" />
-        <Kpi label="在岗人数" value={totalUsed} hint={`岗位满编率 ${totalLimit ? Math.round((totalUsed / totalLimit) * 100) : 0}%`} icon="fa-solid fa-user-group" tone="success" />
-        <Kpi label="空缺岗位" value={rows.filter(r => r.status === 'active' && (r.headcount_used || 0) === 0).length} hint="尚无在岗人员的岗位" icon="fa-solid fa-user-slash" tone="warning" />
+        <Kpi label="岗位总数" value={positionsUnavailable ? '—' : rows.length} hint={`在用 ${positionsUnavailable ? '—' : activeCount} 个`} icon="fa-solid fa-id-badge" />
+        <Kpi label="岗位编制合计" value={positionsUnavailable ? '—' : totalLimit} hint="各岗位编制上限之和" icon="fa-solid fa-gauge-high" tone="info" />
+        <Kpi label="在岗人数" value={positionsUnavailable ? '—' : totalUsed} hint={totalLimit > 0 ? `岗位满编率 ${Math.round((totalUsed / totalLimit) * 100)}%` : '未配置岗位编制，无法计算满编率'} icon="fa-solid fa-user-group" tone="success" />
+        <Kpi label="无人在岗岗位" value={positionsUnavailable ? '—' : vacantCount} hint={`启用岗位中在岗人数为 0（完全空缺）；另有 ${understaffedCount} 个未满编`} icon="fa-solid fa-user-slash" tone="warning" />
       </div>
 
       <SubTabs
@@ -152,9 +208,19 @@ export default function PositionsModule() {
       />
 
       {tab === 'list' ? (
+        <div className="od-filter-layout">
+          <aside className="card od-filter-tree" aria-label="按组织筛选岗位">
+            <div className="od-filter-title">组织范围</div>
+            <button type="button" className={`od-filter-item ${!unitFilter ? 'active' : ''}`.trim()} onClick={() => setUnit('')} aria-pressed={!unitFilter}>
+              <i className="fa-solid fa-sitemap" aria-hidden="true" />
+              <span>全部组织</span>
+            </button>
+            {renderUnitNodes('')}
+          </aside>
+          <div className="od-filter-main od-positions-main">
         <Section
           title="岗位设置"
-          subtitle="维护岗位、所属组织、对应职位、汇报关系与岗位编制"
+          subtitle={selectedUnit ? `当前范围：${selectedUnit.name}（含下级）· 共 ${filtered.length} 个岗位` : '维护岗位、所属组织、对应职位、汇报关系与岗位编制'}
           actions={canManage ? <button type="button" className="btn btn-primary btn-sm" onClick={openCreate}><i className="fa-solid fa-plus" /> 新增岗位</button> : null}
         >
           <div className="fs-toolbar">
@@ -168,20 +234,20 @@ export default function PositionsModule() {
                 <option value="inactive">停用</option>
               </SelectInput>
             </Field>
-            <button type="button" className="btn btn-secondary btn-sm" onClick={positions.reload}><i className="fa-solid fa-rotate-right" /> 刷新</button>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={positions.reload} title="刷新当前表格" aria-label="刷新当前表格"><i className="fa-solid fa-rotate-right" /> 刷新当前表格</button>
           </div>
-          {positions.error ? <ErrorBox error={positions.error} onRetry={positions.reload} /> : (
+          {positions.error ? <ErrorBox error={positions.error} onRetry={positions.reload} updatedAt={positions.updatedAt} /> : null}
+          {positionsUnavailable ? null : (
             <Table
               loading={positions.loading}
               rows={filtered}
               empty="暂无岗位"
               columns={[
-                { key: 'code', title: '岗位编码', width: 120 },
-                { key: 'name', title: '岗位名称', render: r => <div><div style={{ fontWeight: 600 }}>{r.name}</div><div className="fs-muted">{r.description || '-'}</div></div> },
+                { key: 'name', title: '岗位', render: r => <div><div style={{ fontWeight: 600 }}>{r.name}</div><div className="fs-muted">{r.code}{r.description ? ` · ${r.description}` : ''}</div></div> },
                 { key: 'org_unit_name', title: '所属组织', render: r => r.org_unit_name || '-' },
                 { key: 'job_position_name', title: '对应职位', render: r => r.job_position_name ? `${r.job_position_name}${r.job_level ? ` · ${r.job_level}` : ''}` : '-' },
                 { key: 'reports_to_name', title: '汇报岗位', render: r => r.reports_to_name || '-' },
-                { key: 'headcount', title: '在岗/编制', align: 'right', render: r => `${r.headcount_used ?? 0}/${r.headcount_limit ?? 0}` },
+                { key: 'headcount', title: '在岗/编制', align: 'right', render: r => { const meta = positionMeta(r); return <div><div>{meta.ratio}</div><Badge tone={meta.tone}>{meta.label}</Badge></div> } },
                 { key: 'status', title: '状态', width: 80, render: r => { const st = STATUS_META[r.status] || { label: r.status, tone: 'neutral' }; return <Badge tone={st.tone}>{st.label}</Badge> } },
                 { key: 'actions', title: '操作', width: 250, render: r => (
                   <div className="fs-row-actions">
@@ -199,11 +265,13 @@ export default function PositionsModule() {
             />
           )}
         </Section>
+          </div>
+        </div>
       ) : null}
 
       {tab === 'tree' ? (
         <Section title="岗位汇报关系树" subtitle="按汇报关系展示岗位层级与在岗/编制情况">
-          {tree.error ? <ErrorBox error={tree.error} onRetry={tree.reload} /> : tree.loading ? (
+          {tree.error ? <ErrorBox error={tree.error} onRetry={tree.reload} updatedAt={tree.updatedAt} /> : tree.loading ? (
             <div className="fs-loading" role="status"><div className="spinner" /><span>加载汇报关系...</span></div>
           ) : treeRoots.length === 0 ? <div className="fs-empty" role="status"><i className="fa-solid fa-inbox" /><span>暂无岗位</span></div> : (
             <div className="od-tree">
@@ -267,7 +335,7 @@ export default function PositionsModule() {
           onClose={() => setHistoryId('')}
           footer={<button type="button" className="btn btn-secondary" onClick={() => setHistoryId('')}>关闭</button>}
         >
-          {history.error ? <ErrorBox error={history.error} onRetry={history.reload} /> : history.loading ? (
+          {history.error ? <ErrorBox error={history.error} onRetry={history.reload} updatedAt={history.updatedAt} /> : history.loading ? (
             <div className="fs-loading" role="status"><div className="spinner" /><span>加载历史...</span></div>
           ) : (
             <HistoryList rows={historyRows} canManage={canManage} onRestore={restore} />

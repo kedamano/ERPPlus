@@ -38,8 +38,9 @@ export function useQueryState(defaults = {}) {
     return parsed
   }, [searchParams, defaultsKey])
 
-  const setParams = useCallback((patch) => {
+  const setParams = useCallback((patch, options = {}) => {
     const base = JSON.parse(defaultsKey)
+    const replace = options.replace !== false
     setSearchParams(prev => {
       const next = new URLSearchParams(prev)
       for (const [key, value] of Object.entries(patch)) {
@@ -49,10 +50,10 @@ export function useQueryState(defaults = {}) {
         else next.set(key, String(value))
       }
       return next
-    }, { replace: true })
+    }, { replace })
   }, [setSearchParams, defaultsKey])
 
-  const setParam = useCallback((key, value) => setParams({ [key]: value }), [setParams])
+  const setParam = useCallback((key, value, options) => setParams({ [key]: value }, options), [setParams])
 
   const reset = useCallback(() => {
     setSearchParams(prev => {

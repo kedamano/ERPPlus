@@ -84,12 +84,12 @@ export default function CRMPage() {
   useEffect(() => { loadTab(tab, page, query, stage) }, [tab, page, query, stage, loadTab])
   useEffect(() => { setSearch(query) }, [query])
 
-  const switchTab = (t) => setParams({ tab: t, page: 1, q: '', stage: '' })
+  const switchTab = (t) => setParams({ tab: t, page: 1, q: '', stage: '' }, { replace: false })
   const openModal = (type, data = {}) => { setModal(type); setForm(data); setModalError('') }
   const closeModal = () => { setModal(null); setForm({}); setModalError('') }
 
-  const applySearch = (value) => setParams({ q: value, page: 1 })
-  const handlePageChange = (p) => setParams({ page: p })
+  const applySearch = (value) => setParams({ q: value, page: 1 }, { replace: false })
+  const handlePageChange = (p) => setParams({ page: p }, { replace: false })
 
   const saveCustomer = async () => {
     if (!form.name?.trim()) { setModalError('请输入客户名称'); return }
@@ -320,7 +320,7 @@ export default function CRMPage() {
               aria-label="搜索客户" />
           )}
           {tab === 'leads' && (
-            <SelectInput  style={{ width: 150 }} value={stage} onChange={e => setParams({ stage: e.target.value, page: 1 })} aria-label="按阶段筛选">
+            <SelectInput  style={{ width: 150 }} value={stage} onChange={e => setParams({ stage: e.target.value, page: 1 }, { replace: false })} aria-label="按阶段筛选">
               <option value="">全部阶段</option>
               {Object.entries(STAGE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </SelectInput>
