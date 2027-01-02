@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { formatMoney } from '../../utils/currency'
+import { withRequestSignal, isCanceledError } from '../../utils/requestSignal'
 
 export function Kpi({ label, value, hint, icon, tone = 'primary' }) {
   return (
@@ -82,12 +83,17 @@ export function useLoad(loader, deps = [], options = {}) {
   const prevDepsKey = useRef(depsKey)
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const run = useCallback(loader, deps)
+  const abortRef = useRef(null)
   const reload = useCallback(() => {
     const seq = ++requestSeq.current
+    const controller = new AbortController()
+    abortRef.current = controller
     setLoading(true)
     setError(null)
+    // 把 signal 作为参数传给 loader，并通过 withRequestSignal 注入到同步发起的 api.get，
+    // 组件卸载或依赖变化时真正 abort 在途请求（共享请求仅在无其他订阅方时取消）。
     Promise.resolve()
-      .then(run)
+      .then(() => withRequestSignal(controller.signal, run))
       .then(res => {
         if (seq !== requestSeq.current) return
         const now = Date.now()
@@ -98,11 +104,15 @@ export function useLoad(loader, deps = [], options = {}) {
         writeCache(cacheKey, res)
       })
       .catch(err => {
-        if (seq !== requestSeq.current) return
+        if (seq !== requestSeq.current || isCanceledError(err)) return
         setError(err)
         setLoading(false)
       })
-    return () => { requestSeq.current += 1 }
+    return () => {
+      requestSeq.current += 1
+      if (abortRef.current === controller) abortRef.current = null
+      controller.abort()
+    }
   }, [run, cacheKey])
   useEffect(() => {
     const changed = prevDepsKey.current !== depsKey

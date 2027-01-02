@@ -6,6 +6,7 @@ import api from '../utils/api'
 import { hasMenuAccess, hasMenuOrChildAccess, parsePermissions } from '../utils/permissions'
 import { SUPPORTED_LANGS, changeLanguage } from '../i18n'
 import { CopilotContext } from '../context/CopilotContext'
+import { useScrollRestore } from '../hooks/useScrollRestore'
 import CommandPalette from './CommandPalette'
 import CopilotDrawer from './CopilotDrawer'
 import './Layout.css'
@@ -63,6 +64,9 @@ export default function Layout({ children }) {
   const [orgMenuOpen, setOrgMenuOpen] = useState(false)
   const orgMenuRef = useRef(null)
   const location = useLocation()
+  // 滚动位置按页面（路径 + 查询串）与当前组织持久化；刷新/前进后退/重新打开同页时恢复
+  const scrollKey = `${currentOrgId || ''}:${location.pathname}${location.search}`
+  useScrollRestore(scrollKey)
 
   useEffect(() => {
     api.get('/dashboard/notifications/unread-count').then(d => {

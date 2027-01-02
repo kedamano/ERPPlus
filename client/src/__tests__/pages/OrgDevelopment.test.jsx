@@ -83,7 +83,14 @@ vi.mock('@/utils/api', () => ({
       if (url === '/users') return Promise.resolve({ data: [user], total: 1 })
       if (url === '/org-dev/headcount/overview') return Promise.resolve({
         year: 2026, totals: { planned_headcount: 120, approved_headcount: 100, used_headcount: 60, available_headcount: 40, usage_rate: 60, over_limit_units: 0 },
-        rows: [{ org_unit_id: 'u1', org_unit_name: '财务部', code: 'DEPT-FIN', unit_type: 'department', planned_headcount: 12, approved_headcount: 10, used_headcount: 3, available_headcount: 7, usage_rate: 30, over_limit: false, rules: [rule] }],
+        rows: [
+          { org_unit_id: 'u1', org_unit_name: '财务部', code: 'DEPT-FIN', unit_type: 'department', planned_headcount: 12, approved_headcount: 10, used_headcount: 3, available_headcount: 7, usage_rate: 30, over_limit: false, rules: [rule] },
+          { org_unit_id: 'u3', org_unit_name: '未制定部', code: 'DEPT-NONE', unit_type: 'department', planned_headcount: 0, approved_headcount: 0, used_headcount: 0, available_headcount: 0, usage_rate: 0, over_limit: false, rules: [] },
+          { org_unit_id: 'u4', org_unit_name: '待批部', code: 'DEPT-DRAFT', unit_type: 'department', planned_headcount: 8, approved_headcount: 6, used_headcount: 0, available_headcount: 6, usage_rate: 0, over_limit: false, plan_status: 'draft', plan_id: 'plan-draft', rules: [] },
+          { org_unit_id: 'u5', org_unit_name: '零批准部', code: 'DEPT-ZERO', unit_type: 'department', planned_headcount: 5, approved_headcount: 0, used_headcount: 0, available_headcount: 0, usage_rate: 0, over_limit: false, plan_status: 'approved', plan_id: 'plan-zero', rules: [] },
+          { org_unit_id: 'u6', org_unit_name: '正常部', code: 'DEPT-OK', unit_type: 'department', planned_headcount: 12, approved_headcount: 10, used_headcount: 3, available_headcount: 7, usage_rate: 30, over_limit: false, plan_status: 'approved', plan_id: 'plan-ok', rules: [] },
+          { org_unit_id: 'u7', org_unit_name: '超编部', code: 'DEPT-OVER', unit_type: 'department', planned_headcount: 2, approved_headcount: 1, used_headcount: 2, available_headcount: -1, usage_rate: 200, over_limit: true, plan_status: 'approved', plan_id: 'plan-over', rules: [] },
+        ],
         rules_count: 1, top_usage: [],
       })
       if (url === '/org-dev/headcount/plans') return Promise.resolve({ year: 2026, data: [plan], total: 1, totals: { planned_headcount: 120, approved_headcount: 100, used_headcount: 60, available_headcount: 40, usage_rate: 60, over_limit_units: 0 } })
@@ -199,6 +206,20 @@ describe('OrgDevelopment page', () => {
     await waitFor(() => {
       expect(api.post).toHaveBeenCalledWith('/org-dev/units', expect.objectContaining({ code: 'DEPT-NEW', name: '新业务部' }))
     })
+  })
+
+  it('renders all headcount usage states in the overview table', async () => {
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: /编制管控/ }))
+    expect(await screen.findByText('编制使用情况', {}, { timeout: 5000 })).toBeInTheDocument()
+    expect(await screen.findByText('未制定部', {}, { timeout: 5000 })).toBeInTheDocument()
+    const table = screen.getByText('未制定部').closest('tbody')
+    const text = table.textContent
+    for (const label of ['未制定', '未批准', '批准为零', '正常', '超编']) {
+      expect(text).toContain(label)
+    }
+    expect(within(table).getByText('未批准')).toBeInTheDocument()
+    expect(within(table).getByText('超编')).toBeInTheDocument()
   })
 
   it('shows headcount plans and approves a plan', async () => {

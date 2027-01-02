@@ -161,23 +161,12 @@ export default function FinancePage() {
         return
       }
       if (t === 'sales' && istatus === 'overdue') {
-        const fetchAll = async (status) => {
-          const first = await api.get('/finance/invoices', { params: { page: 1, limit: 100, type: 'sales', status } })
-          const pages = first.totalPages || 1
-          if (pages <= 1) return first.data || []
-          const rest = await Promise.all(Array.from({ length: pages - 1 }, (_, i) => api.get('/finance/invoices', { params: { page: i + 2, limit: 100, type: 'sales', status } })))
-          return [...(first.data || []), ...rest.flatMap(r => r.data || [])]
-        }
-        const [unpaid, partial] = await Promise.all([fetchAll('unpaid'), fetchAll('partial')])
+        // 逾期：服务端按未结清 + due_date < today 过滤并分页，按到期日升序（不再跨页拉全量再前端过滤）
+        const r = await api.get('/finance/invoices', { params: { page: p, limit, type: 'sales', status: 'overdue' } })
         if (seq !== loadSeq.current) return
-        const today = new Date().toISOString().slice(0, 10)
-        const overdueRows = [...unpaid, ...partial]
-          .filter(inv => inv.due_date && inv.due_date < today)
-          .sort((a, b) => String(a.due_date).localeCompare(String(b.due_date)))
-        const start = (p - 1) * limit
-        setInvoices(overdueRows.slice(start, start + limit))
-        setTotal(overdueRows.length)
-        setTotalPages(Math.max(1, Math.ceil(overdueRows.length / limit)))
+        setInvoices(r.data || [])
+        setTotal(r.total || 0)
+        setTotalPages(r.totalPages || 1)
         return
       }
       const r = await api.get('/finance/invoices', { params: { page: p, limit, type: t, ...(istatus ? { status: istatus } : {}) } })
@@ -541,7 +530,7 @@ export default function FinancePage() {
             </button>
           </div>
           {tab === 'sales' && istatus === 'overdue' ? (
-            <div className="fs-muted" style={{ marginBottom: 8 }}>逾期筛选：到期日早于今天且未收清的销售发票（跨全部页汇总）。</div>
+            <div className="fs-muted" style={{ marginBottom: 8 }}>逾期筛选：到期日早于今天且未收清的销售发票（服务端筛选并分页，按到期日升序）。</div>
           ) : null}
           <DataTable
             columns={invoiceColumns}

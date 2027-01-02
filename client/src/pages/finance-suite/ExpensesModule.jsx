@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useQueryState } from '../../hooks/useQueryState'
 import api from '../../utils/api'
 import Modal from '../../components/ui/Modal'
@@ -46,10 +46,30 @@ export default function ExpensesModule() {
   const [budgetPeriod, setBudgetPeriod] = useState('')
   const [budgetDept, setBudgetDept] = useState('')
   const [budgetCategory, setBudgetCategory] = useState('')
+  const [appliedClaimKeyword, setAppliedClaimKeyword] = useState('')
+
+  // 关键词输入做 250ms 防抖，避免逐字敲击触发整表重新查询
+  useEffect(() => {
+    const t = setTimeout(() => setAppliedClaimKeyword(claimKeyword.trim()), 250)
+    return () => clearTimeout(t)
+  }, [claimKeyword])
 
   const summary = useLoad(() => api.get('/finance/expenses/summary'))
-  const claims = useLoad(() => api.get('/finance/expenses/claims', { params: { limit: 50 } }))
-  const budgets = useLoad(() => api.get('/finance/expenses/budgets'))
+  const claimParams = {
+    limit: 50,
+    ...(claimCategory ? { category: claimCategory } : {}),
+    ...(claimStatus ? { status: claimStatus } : {}),
+    ...(appliedClaimKeyword ? { keyword: appliedClaimKeyword } : {}),
+  }
+  // 报销单筛选（类别 / 状态 / 关键词）与预算筛选（期间 / 部门 / 类别）均交服务端过滤，
+  // 缓存键包含筛选条件，避免命中上一次不同筛选的缓存数据。
+  const claims = useLoad(() => api.get('/finance/expenses/claims', { params: claimParams }), [claimCategory, claimStatus, appliedClaimKeyword], { cacheKey: `finance:expenses:claims:${claimCategory}:${claimStatus}:${appliedClaimKeyword}` })
+  const budgetParams = {
+    ...(budgetPeriod ? { period: budgetPeriod } : {}),
+    ...(budgetDept ? { department_id: budgetDept } : {}),
+    ...(budgetCategory ? { category: budgetCategory } : {}),
+  }
+  const budgets = useLoad(() => api.get('/finance/expenses/budgets', { params: budgetParams }), [budgetPeriod, budgetDept, budgetCategory], { cacheKey: `finance:expenses:budgets:${budgetPeriod}:${budgetDept}:${budgetCategory}` })
   const departments = useLoad(() => api.get('/users/departments/list').then(r => r.data || r || []).catch(() => []))
   const accounts = useLoad(() => api.get('/finance/cash/accounts').catch(() => []))
   const currencies = useLoad(() => api.get('/currencies').then(r => normalizeCurrencyList(r)).catch(() => []))
@@ -111,19 +131,9 @@ export default function ExpensesModule() {
   const deptList = Array.isArray(departments.data) ? departments.data : []
   const accountList = Array.isArray(accounts.data) ? accounts.data : []
   const currencyList = Array.isArray(currencies.data) ? currencies.data : []
-  const claimRows = (claims.data?.data || []).filter(row => {
-    if (claimCategory && row.category !== claimCategory) return false
-    if (claimStatus && row.status !== claimStatus) return false
-    if (!claimKeyword) return true
-    const q = claimKeyword.toLowerCase()
-    return [row.claim_no, row.applicant_name, row.title, row.department_name].some(v => String(v || '').toLowerCase().includes(q))
-  })
-  const budgetRows = (budgets.data || []).filter(row => {
-    if (budgetPeriod && row.period !== budgetPeriod) return false
-    if (budgetDept && row.department_id !== budgetDept) return false
-    if (budgetCategory && row.category !== budgetCategory) return false
-    return true
-  })
+  const claimRows = claims.data?.data || []
+  const claimTotal = claims.data?.total ?? claimRows.length
+  const budgetRows = budgets.data || []
   const claimFilterActive = Boolean(claimKeyword || claimCategory || claimStatus)
   const budgetFilterActive = Boolean(budgetPeriod || budgetDept || budgetCategory)
 
@@ -152,7 +162,7 @@ export default function ExpensesModule() {
       />
 
       {tab === 'claims' ? (
-        <Section title="费用报销单" subtitle={claimFilterActive ? `筛选当前已加载报销单：${claimRows.length} / ${(claims.data?.data || []).length} 笔` : '报销申请、审批、付款与预算控制一体化'}>
+        <Section title="费用报销单" subtitle={claimFilterActive ? `按筛选条件共 ${claimTotal} 笔（服务端筛选）` : '报销申请、审批、付款与预算控制一体化'}>
           <div className="fs-toolbar">
             <Field label="单号 / 申请人 / 事由">
               <TextInput value={claimKeyword} onChange={e => setClaimKeyword(e.target.value)} placeholder="单号、申请人或事由" aria-label="按单号或申请人筛选报销单" />
@@ -204,7 +214,7 @@ export default function ExpensesModule() {
       ) : null}
 
       {tab === 'budgets' ? (
-        <Section title="部门费用预算" subtitle={budgetFilterActive ? `筛选当前预算：${budgetRows.length} / ${(budgets.data || []).length} 条` : '按部门与费用类别控制预算执行'}>
+        <Section title="部门费用预算" subtitle={budgetFilterActive ? `按筛选条件共 ${budgetRows.length} 条（服务端筛选）` : '按部门与费用类别控制预算执行'}>
           <div className="fs-toolbar">
             <Field label="期间">
               <TextInput type="month" value={budgetPeriod} onChange={e => setBudgetPeriod(e.target.value)} aria-label="按预算期间筛选" />

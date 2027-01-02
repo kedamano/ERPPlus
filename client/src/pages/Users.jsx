@@ -47,18 +47,6 @@ const SCOPE_OPTIONS = [
 const MODULE_LABEL = Object.fromEntries(MODULE_OPTIONS.map(m => [m.key, m.label]))
 const MENU_LABEL = Object.fromEntries(MENU_OPTIONS.map(m => [m.key, m.label]))
 
-async function fetchAllUsers(search) {
-  const first = await api.get('/users', { params: { page: 1, limit: 100, search } })
-  let rows = first.data || []
-  const total = first.total || rows.length
-  const pages = Math.ceil(total / 100)
-  for (let p = 2; p <= pages; p += 1) {
-    const res = await api.get('/users', { params: { page: p, limit: 100, search } })
-    rows = rows.concat(res.data || [])
-  }
-  return { rows, total }
-}
-
 export default function UsersPage() {
   const { values, setParams } = useQueryState({ tab: 'users', page: 1, role: '', dept: '' })
   const tab = values.tab
@@ -90,28 +78,19 @@ export default function UsersPage() {
   const loadAll = useCallback((p = page, s = search, dept = deptFilter) => {
     setLoading(true)
     setError('')
+    // 部门筛选（含下级）由服务端按 department_id 展开过滤并分页，不再跨页拉全量用户到前端过滤。
+    const userParams = { page: p, limit, search: s, ...(dept ? { department_id: dept } : {}) }
     Promise.all([
-      dept ? fetchAllUsers(s) : api.get('/users', { params: { page: p, limit, search: s } }),
+      api.get('/users', { params: userParams }),
       api.get('/users/roles/list'),
       api.get('/users/departments/list'),
-    ]).then(([u, r, d]) => {
+      // 统计卡片与「全部部门」计数始终显示系统用户总数：筛选时用 limit=1 额外取一次未过滤总数
+      dept ? api.get('/users', { params: { page: 1, limit: 1, search: s } }) : null,
+    ]).then(([u, r, d, all]) => {
       const deptList = Array.isArray(d) ? d : []
       setRoles(Array.isArray(r) ? r : []); setDepts(deptList)
-      if (dept) {
-        const ids = new Set([dept])
-        let changed = true
-        while (changed) {
-          changed = false
-          deptList.forEach(item => {
-            if (item.parent_id && ids.has(item.parent_id) && !ids.has(item.id)) { ids.add(item.id); changed = true }
-          })
-        }
-        const rows = u.rows || []
-        const filtered = rows.filter(item => item.department_id && ids.has(item.department_id))
-        setUsers(filtered); setTotal(filtered.length); setTotalPages(1); setAllUserTotal(u.total ?? rows.length)
-      } else {
-        setUsers(u.data || []); setTotal(u.total || 0); setTotalPages(u.totalPages || Math.ceil((u.total || 0) / limit)); setAllUserTotal(u.total || 0)
-      }
+      setUsers(u.data || []); setTotal(u.total || 0); setTotalPages(u.totalPages || Math.ceil((u.total || 0) / limit))
+      setAllUserTotal(all ? (all.total || 0) : (u.total || 0))
     }).catch(e => setError(e?.error || e?.message || '加载用户数据失败')).finally(() => setLoading(false))
   }, [page, search, limit, deptFilter])
 
@@ -371,10 +350,9 @@ export default function UsersPage() {
                 </div>
               </div>
               {deptFilter ? (
-                <div className="users-dept-summary">当前部门范围（含下级）：共 {total} 位用户 · 已跨页汇总全部匹配用户</div>
-              ) : (
-                <div style={{ padding: '12px 0' }}><Pagination total={total} page={page} limit={limit} totalPages={totalPages} onChange={handlePageChange} /></div>
-              )}
+                <div className="users-dept-summary">当前部门范围（含下级）：共 {total} 位用户 · 服务端按部门过滤并分页</div>
+              ) : null}
+              <div style={{ padding: '12px 0' }}><Pagination total={total} page={page} limit={limit} totalPages={totalPages} onChange={handlePageChange} /></div>
               </>
             )}
           </div>

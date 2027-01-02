@@ -5,6 +5,22 @@ const {
 
 const router = financeRouter('reports');
 
+/**
+ * 报表以本位币（currencies.is_base）记账，支持按 currency 参数折算展示。
+ * rate_to_base 表示 1 单位外币折合本位币，因此本位币→目标币 = 金额 / rate。
+ */
+function reportCurrency(db, code) {
+  const baseRow = db.prepare('SELECT code FROM currencies WHERE is_base = 1').get();
+  const baseCode = (baseRow?.code || 'CNY').toUpperCase();
+  const target = String(code || '').trim().toUpperCase() || baseCode;
+  if (target === baseCode) return { currency: baseCode, convert: (v) => round2(v) };
+  const row = db.prepare('SELECT code, rate_to_base FROM currencies WHERE code = ?').get(target);
+  if (!row) throw badRequest(`不支持的币种：${target}`);
+  const rate = Number(row.rate_to_base);
+  if (!Number.isFinite(rate) || rate <= 0) throw badRequest(`币种 ${target} 汇率配置无效`);
+  return { currency: target, convert: (v) => round2((Number(v) || 0) / rate) };
+}
+
 function periodActivity(db, orgId, period) {
   return db.prepare(`
     SELECT a.code, a.name, a.type,
@@ -23,13 +39,13 @@ function accountBalances(db) {
   return db.prepare('SELECT * FROM accounts ORDER BY code').all();
 }
 
-function buildBalanceSheet(db, orgId, period) {
+function buildBalanceSheet(db, orgId, period, convert = round2) {
   const accounts = accountBalances(db);
   const assets = accounts.filter(a => a.type === 'asset').map(a => ({
-    code: a.code, name: a.name, amount: round2(a.code === '1602' ? -Math.abs(a.balance) : a.balance),
+    code: a.code, name: a.name, amount: convert(a.code === '1602' ? -Math.abs(a.balance) : a.balance),
   }));
-  const liabilities = accounts.filter(a => a.type === 'liability').map(a => ({ code: a.code, name: a.name, amount: round2(a.balance) }));
-  const equity = accounts.filter(a => a.type === 'equity').map(a => ({ code: a.code, name: a.name, amount: round2(a.balance) }));
+  const liabilities = accounts.filter(a => a.type === 'liability').map(a => ({ code: a.code, name: a.name, amount: convert(a.balance) }));
+  const equity = accounts.filter(a => a.type === 'equity').map(a => ({ code: a.code, name: a.name, amount: convert(a.balance) }));
   const totalAssets = round2(assets.reduce((s, r) => s + r.amount, 0));
   const totalLiabilities = round2(liabilities.reduce((s, r) => s + r.amount, 0));
   const totalEquity = round2(equity.reduce((s, r) => s + r.amount, 0));
@@ -46,13 +62,13 @@ function buildBalanceSheet(db, orgId, period) {
   };
 }
 
-function buildIncomeStatement(db, orgId, period) {
+function buildIncomeStatement(db, orgId, period, convert = round2) {
   const rows = periodActivity(db, orgId, period);
   const revenueRows = rows.filter(r => r.type === 'revenue').map(r => ({
-    code: r.code, name: r.name, amount: round2(r.credit - r.debit),
+    code: r.code, name: r.name, amount: convert(r.credit - r.debit),
   }));
   const expenseRows = rows.filter(r => r.type === 'expense').map(r => ({
-    code: r.code, name: r.name, amount: round2(r.debit - r.credit),
+    code: r.code, name: r.name, amount: convert(r.debit - r.credit),
   }));
   const totalRevenue = round2(revenueRows.reduce((s, r) => s + r.amount, 0));
   const totalExpense = round2(expenseRows.reduce((s, r) => s + r.amount, 0));
@@ -66,21 +82,22 @@ function buildIncomeStatement(db, orgId, period) {
   };
 }
 
-function buildCashFlow(db, orgId, period) {
+function buildCashFlow(db, orgId, period, convert = round2) {
   const rows = db.prepare(`
     SELECT type, reference_type, method, COUNT(*) as cnt, COALESCE(SUM(base_amount), 0) as amount
     FROM cash_transactions
     WHERE org_id = ? AND substr(txn_date, 1, 7) = ? AND status = 'posted'
     GROUP BY type, reference_type, method
   `).all(orgId, period);
-  const receipts = round2(rows.filter(r => r.type === 'receipt').reduce((s, r) => s + r.amount, 0));
-  const payments = round2(rows.filter(r => r.type === 'payment').reduce((s, r) => s + r.amount, 0));
+  const receipts = round2(rows.filter(r => r.type === 'receipt').reduce((s, r) => s + convert(r.amount), 0));
+  const payments = round2(rows.filter(r => r.type === 'payment').reduce((s, r) => s + convert(r.amount), 0));
   const byReference = {};
   for (const r of rows) {
     const key = r.reference_type || 'other';
+    const amount = convert(r.amount);
     if (!byReference[key]) byReference[key] = { reference_type: key, receipt: 0, payment: 0 };
-    if (r.type === 'receipt') byReference[key].receipt = round2(byReference[key].receipt + r.amount);
-    else byReference[key].payment = round2(byReference[key].payment + r.amount);
+    if (r.type === 'receipt') byReference[key].receipt = round2(byReference[key].receipt + amount);
+    else byReference[key].payment = round2(byReference[key].payment + amount);
   }
   const accounts = db.prepare('SELECT COALESCE(SUM(balance), 0) as total FROM cash_accounts WHERE org_id = ?').get(orgId).total;
   return {
@@ -88,9 +105,9 @@ function buildCashFlow(db, orgId, period) {
     receipts,
     payments,
     net_flow: round2(receipts - payments),
-    cash_balance: round2(accounts),
+    cash_balance: convert(accounts),
     by_reference: Object.values(byReference).map(r => ({ ...r, net: round2(r.receipt - r.payment) })),
-    details: rows.map(r => ({ ...r, amount: round2(r.amount) })),
+    details: rows.map(r => ({ ...r, amount: convert(r.amount) })),
   };
 }
 
@@ -134,23 +151,27 @@ router.delete('/templates/:id', auditLog('finance', 'delete_report_template', { 
 
 router.get('/balance-sheet', wrap((req) => {
   const db = getDb();
-  return buildBalanceSheet(db, currentOrgId(req), req.query.period || currentPeriod());
+  const { currency, convert } = reportCurrency(db, req.query.currency);
+  return { ...buildBalanceSheet(db, currentOrgId(req), req.query.period || currentPeriod(), convert), currency };
 }));
 
 router.get('/income-statement', wrap((req) => {
   const db = getDb();
-  return buildIncomeStatement(db, currentOrgId(req), req.query.period || currentPeriod());
+  const { currency, convert } = reportCurrency(db, req.query.currency);
+  return { ...buildIncomeStatement(db, currentOrgId(req), req.query.period || currentPeriod(), convert), currency };
 }));
 
 router.get('/cash-flow', wrap((req) => {
   const db = getDb();
-  return buildCashFlow(db, currentOrgId(req), req.query.period || currentPeriod());
+  const { currency, convert } = reportCurrency(db, req.query.currency);
+  return { ...buildCashFlow(db, currentOrgId(req), req.query.period || currentPeriod(), convert), currency };
 }));
 
 router.get('/custom/:code', wrap((req) => {
   const db = getDb();
   const orgId = currentOrgId(req);
   const period = req.query.period || currentPeriod();
+  const { currency, convert } = reportCurrency(db, req.query.currency);
   const tpl = db.prepare('SELECT * FROM report_templates WHERE org_id = ? AND code = ?').get(orgId, req.params.code);
   if (!tpl) throw badRequest('报表模板不存在', 404);
   const formula = parseJson(tpl.formula, []);
@@ -170,13 +191,14 @@ router.get('/custom/:code', wrap((req) => {
         amount += acc.balance;
       }
     }
-    return { label: line.label || codes.join('+'), account_codes: codes, amount: round2(amount * (Number(line.sign) || 1)) };
+    return { label: line.label || codes.join('+'), account_codes: codes, amount: convert(amount * (Number(line.sign) || 1)) };
   });
   return {
     code: tpl.code,
     name: tpl.name,
     type: tpl.type,
     period,
+    currency,
     lines,
     total: round2(lines.reduce((s, l) => s + l.amount, 0)),
   };
@@ -186,11 +208,13 @@ router.get('/summary', wrap((req) => {
   const db = getDb();
   const orgId = currentOrgId(req);
   const period = req.query.period || currentPeriod();
-  const bs = buildBalanceSheet(db, orgId, period);
-  const is = buildIncomeStatement(db, orgId, period);
-  const cf = buildCashFlow(db, orgId, period);
+  const { currency, convert } = reportCurrency(db, req.query.currency);
+  const bs = buildBalanceSheet(db, orgId, period, convert);
+  const is = buildIncomeStatement(db, orgId, period, convert);
+  const cf = buildCashFlow(db, orgId, period, convert);
   return {
     period,
+    currency,
     total_assets: bs.total_assets,
     total_liabilities: bs.total_liabilities,
     total_equity: bs.total_equity,

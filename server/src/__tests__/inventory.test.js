@@ -141,6 +141,31 @@ describe('供应链模块', () => {
       expect(res.body).toHaveProperty('data');
     });
 
+    it('采购订单支持按单号 / 供应商名称搜索（服务端过滤 + 分页）', async () => {
+      const created = await request(app)
+        .post('/api/inventory/purchase-orders')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ supplier_id: supplierId, items: [{ product_id: productId, quantity: 2, unit_price: 30 }] });
+      expect(created.status).toBe(200);
+      const byNo = await request(app)
+        .get('/api/inventory/purchase-orders')
+        .query({ search: created.body.order_no })
+        .set('Authorization', `Bearer ${authToken}`);
+      expect(byNo.status).toBe(200);
+      expect(byNo.body.data.some(o => o.id === created.body.id)).toBe(true);
+      const suppliers = await request(app).get('/api/inventory/suppliers?limit=100').set('Authorization', `Bearer ${authToken}`);
+      const supList = suppliers.body.data || suppliers.body;
+      const sup = supList.find(s => s.id === supplierId);
+      expect(sup).toBeTruthy();
+      const bySup = await request(app)
+        .get('/api/inventory/purchase-orders')
+        .query({ search: sup.name, limit: 100 })
+        .set('Authorization', `Bearer ${authToken}`);
+      expect(bySup.status).toBe(200);
+      expect(bySup.body.data.some(o => o.id === created.body.id)).toBe(true);
+      for (const o of bySup.body.data) expect(o.supplier_name).toBe(sup.name);
+    });
+
     it('POST /api/inventory/purchase-orders 应该创建采购订单', async () => {
       const res = await request(app)
         .post('/api/inventory/purchase-orders')

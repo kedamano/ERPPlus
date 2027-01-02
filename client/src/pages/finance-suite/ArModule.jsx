@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import api from '../../utils/api'
 import Modal from '../../components/ui/Modal'
 import { notifyError, notifySuccess } from '../../utils/feedback'
@@ -34,9 +34,23 @@ export default function ArModule() {
   const [docKeyword, setDocKeyword] = useState('')
   const [docAging, setDocAging] = useState('')
   const [docMinRemaining, setDocMinRemaining] = useState('')
+  const [appliedDocKeyword, setAppliedDocKeyword] = useState('')
+
+  // 关键词输入做 250ms 防抖，避免逐字敲击触发整表重新查询
+  useEffect(() => {
+    const t = setTimeout(() => setAppliedDocKeyword(docKeyword.trim()), 250)
+    return () => clearTimeout(t)
+  }, [docKeyword])
 
   const summary = useLoad(() => api.get('/finance/ar/summary'), [], { cacheKey: 'finance:ar:summary' })
-  const documents = useLoad(() => api.get('/finance/ar/documents', { params: { limit: 50 } }), [], { cacheKey: 'finance:ar:documents' })
+  const docParams = {
+    limit: 50,
+    ...(appliedDocKeyword ? { keyword: appliedDocKeyword } : {}),
+    ...(docAging ? { aging: docAging } : {}),
+    ...(String(docMinRemaining).trim() !== '' && Number.isFinite(Number(docMinRemaining)) ? { min_remaining: Number(docMinRemaining) } : {}),
+  }
+  // 应收单据筛选（关键词 / 账龄 / 最低未收金额）由服务端过滤，不再只筛当前已加载的 50 条
+  const documents = useLoad(() => api.get('/finance/ar/documents', { params: docParams }), [appliedDocKeyword, docAging, docMinRemaining], { cacheKey: `finance:ar:documents:${appliedDocKeyword}:${docAging}:${docMinRemaining}` })
   const receipts = useLoad(() => api.get('/finance/ar/receipts', { params: { limit: 50 } }), [], { cacheKey: 'finance:ar:receipts' })
   const collections = useLoad(() => api.get('/finance/ar/collections', { params: { limit: 50 } }), [], { cacheKey: 'finance:ar:collections' })
   const reconciliations = useLoad(() => api.get('/finance/ar/reconciliations', { params: { limit: 50 } }), [], { cacheKey: 'finance:ar:reconciliations' })
@@ -144,28 +158,10 @@ export default function ArModule() {
   const customerList = Array.isArray(customers.data) ? customers.data : []
   const currencyList = Array.isArray(currencies.data) ? currencies.data : []
   const docRows = documents.data?.data || []
+  const docTotal = documents.data?.total ?? docRows.length
   const agingBuckets = aging.data?.buckets || s.aging || {}
   const agingUnavailable = aging.error && !aging.data
-  const todayStr = new Date().toISOString().slice(0, 10)
-  const agingKeyOf = (dueDate) => {
-    if (!dueDate) return 'current'
-    if (dueDate >= todayStr) return 'current'
-    const days = Math.floor((new Date(todayStr) - new Date(dueDate)) / 86400000)
-    if (days <= 30) return 'd1_30'
-    if (days <= 60) return 'd31_60'
-    if (days <= 90) return 'd61_90'
-    return 'd90_plus'
-  }
-  const filteredDocs = docRows.filter(row => {
-    if (docKeyword) {
-      const q = docKeyword.toLowerCase()
-      if (![row.doc_no, row.customer_name, row.invoice_no].some(v => String(v || '').toLowerCase().includes(q))) return false
-    }
-    if (docAging && agingKeyOf(row.due_date) !== docAging) return false
-    if (docMinRemaining && !(Number(row.remaining) >= Number(docMinRemaining))) return false
-    return true
-  })
-  const docFilterActive = Boolean(docKeyword || docAging || docMinRemaining)
+  const docFilterActive = Boolean(docKeyword || docAging || String(docMinRemaining).trim() !== '')
 
   return (
     <div className="fs-module">
@@ -215,7 +211,7 @@ export default function ArModule() {
       />
 
       {tab === 'documents' ? (
-        <Section title="应收单据" subtitle={docFilterActive ? `筛选当前已加载单据：${filteredDocs.length} / ${docRows.length} 张` : '销售发票与应收单据管理，支持多币种折算'}>
+        <Section title="应收单据" subtitle={docFilterActive ? `按筛选条件共 ${docTotal} 张（服务端筛选）` : '销售发票与应收单据管理，支持多币种折算'}>
           <div className="fs-toolbar">
             <Field label="客户 / 单据号">
               <TextInput value={docKeyword} onChange={e => setDocKeyword(e.target.value)} placeholder="客户、单据号或发票号" aria-label="按客户或单据号筛选" />
@@ -238,7 +234,7 @@ export default function ArModule() {
           {documents.error ? <ErrorBox error={documents.error} onRetry={documents.reload} updatedAt={documents.updatedAt} /> : (
             <Table
               loading={documents.loading}
-              rows={filteredDocs}
+              rows={docRows}
               empty={docFilterActive ? '当前筛选条件下暂无应收单据' : '暂无应收单据'}
               columns={[
                 { key: 'doc_no', title: '单据编号', width: 150 },

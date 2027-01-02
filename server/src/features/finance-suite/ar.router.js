@@ -35,12 +35,27 @@ function agingBuckets(docs) {
 
 router.get('/documents', wrap((req) => {
   const db = getDb();
-  const { status = '', customer_id = '', keyword = '' } = req.query;
+  const { status = '', customer_id = '', keyword = '', aging = '', min_remaining = '' } = req.query;
   const extra = [];
   const params = [];
   if (status) { extra.push('d.status = ?'); params.push(status); }
   if (customer_id) { extra.push('d.customer_id = ?'); params.push(customer_id); }
   if (keyword) { extra.push('(d.doc_no LIKE ? OR d.invoice_no LIKE ? OR c.name LIKE ?)'); params.push(`%${keyword}%`, `%${keyword}%`, `%${keyword}%`); }
+  // 未收金额下限（服务端筛选，分页总数因此准确）
+  if (min_remaining !== '' && Number.isFinite(Number(min_remaining))) {
+    extra.push('(d.total - d.received_amount) >= ?');
+    params.push(Number(min_remaining));
+  }
+  // 账龄：与前端账龄桶同口径（到期末收为「未到期」，按到期日距今天数分桶）
+  const overdueDays = "CAST(julianday(date('now')) - julianday(d.due_date) AS INTEGER)";
+  const agingExpr = {
+    current: "(d.due_date IS NULL OR d.due_date = '' OR d.due_date >= date('now'))",
+    d1_30: `d.due_date < date('now') AND ${overdueDays} BETWEEN 1 AND 30`,
+    d31_60: `d.due_date < date('now') AND ${overdueDays} BETWEEN 31 AND 60`,
+    d61_90: `d.due_date < date('now') AND ${overdueDays} BETWEEN 61 AND 90`,
+    d90_plus: `d.due_date < date('now') AND ${overdueDays} > 90`,
+  }[aging];
+  if (agingExpr) extra.push(`(${agingExpr})`);
   const result = pagedQuery(db, {
     req,
     select: 'd.*, c.name as customer_name',

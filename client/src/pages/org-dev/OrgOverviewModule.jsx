@@ -56,7 +56,9 @@ export default function OrgOverviewModule() {
   const setSelectedId = useCallback((id, options = {}) => {
     const next = id || ''
     setSelectedIdState(next)
-    setParams({ unit: next }, { replace: options.replace === true })
+    // 自动选中默认节点（根节点）不写 URL：保持默认地址干净；
+    // 只有用户主动选择节点时才把 ?unit= 写入，用于刷新/分享后恢复。
+    if (options.writeUrl !== false) setParams({ unit: next }, { replace: options.replace === true })
   }, [setParams])
   const detail = useLoad(() => (selectedId ? api.get(`/org-dev/units/${selectedId}`) : Promise.resolve(null)), [selectedId])
 
@@ -115,7 +117,7 @@ export default function OrgOverviewModule() {
         pendingSelectIdRef.current = ''
         if (!selectedId || !treeIndex.byId.has(selectedId)) {
           const root = chartRoots[0]
-          setSelectedId(root.id, { replace: true })
+          setSelectedId(root.id, { replace: true, writeUrl: false })
           setExpandedIds(prev => new Set([...prev, root.id]))
         }
       }
@@ -123,7 +125,7 @@ export default function OrgOverviewModule() {
     }
     if (!selectedId || !treeIndex.byId.has(selectedId)) {
       const root = chartRoots[0]
-      setSelectedId(root.id, { replace: true })
+      setSelectedId(root.id, { replace: true, writeUrl: false })
       if (!initializedRef.current) {
         initializedRef.current = true
         setExpandedIds(collectIdsAtDepth(chartRoots, 2))

@@ -47,6 +47,37 @@ describe('用户管理模块', () => {
       const res = await request(app).get('/api/users');
       expect(res.status).toBe(401);
     });
+
+    it('应按部门（含下级）在服务端过滤并分页', async () => {
+      const deptsRes = await request(app)
+        .get('/api/users/departments/list')
+        .set('Authorization', `Bearer ${authToken}`);
+      const depts = deptsRes.body;
+      // 选一个带下级部门的节点，验证「含下级」展开
+      const parent = depts.find(d => depts.some(c => c.parent_id === d.id)) || depts[0];
+      const ids = new Set([parent.id]);
+      let changed = true;
+      while (changed) {
+        changed = false;
+        for (const d of depts) {
+          if (d.parent_id && ids.has(d.parent_id) && !ids.has(d.id)) { ids.add(d.id); changed = true; }
+        }
+      }
+      const res = await request(app)
+        .get(`/api/users?department_id=${parent.id}&page=1&limit=100`)
+        .set('Authorization', `Bearer ${authToken}`);
+      expect(res.status).toBe(200);
+      expect(res.body.data.every(u => ids.has(u.department_id))).toBe(true);
+      // 总数 = 各子部门分别筛选的总数之和（部门集合互不相交）
+      let expectedTotal = 0;
+      for (const id of ids) {
+        const r = await request(app)
+          .get(`/api/users?department_id=${id}&page=1&limit=1`)
+          .set('Authorization', `Bearer ${authToken}`);
+        expectedTotal += r.body.total;
+      }
+      expect(res.body.total).toBe(expectedTotal);
+    });
   });
 
   describe('POST /api/users', () => {

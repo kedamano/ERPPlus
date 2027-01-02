@@ -63,13 +63,14 @@ export default function InventoryPage() {
     setLoading(true)
     setError('')
     const params = { page: p, limit }
-    if (t !== 'orders' && search) params.search = search
+    if (search) params.search = search
     if (t === 'products' && categoryFilter) params.category = categoryFilter
     if (t === 'products' && lowStock === '1') params.low_stock = '1'
     const calls = {
       products: () => api.get('/inventory/products', { params }),
       suppliers: () => api.get('/inventory/suppliers', { params }),
-      orders: () => api.get('/inventory/purchase-orders', { params: { page: p, limit } }),
+      // 采购订单同样支持按单号 / 供应商名称搜索（服务端过滤 + 分页）
+      orders: () => api.get('/inventory/purchase-orders', { params }),
     }
     return (calls[t] || (() => Promise.resolve({ data: [], total: 0 })))()
       .then(r => {
@@ -325,16 +326,14 @@ export default function InventoryPage() {
 
       {tab !== 'analysis' && (
         <div className="search-bar">
-          {tab !== 'orders' && (
-            <SearchInput
-              className="search-input"
-              placeholder={tab === 'products' ? '搜索产品名称 / 编码，回车确认' : '搜索供应商名称 / 联系人，回车确认'}
-              value={searchInput}
-              onChange={e => setSearchInput(e.target.value)}
-              onSearch={submitSearch}
-              aria-label={tab === 'products' ? '搜索产品' : '搜索供应商'}
-            />
-          )}
+          <SearchInput
+            className="search-input"
+            placeholder={tab === 'products' ? '搜索产品名称 / 编码，回车确认' : tab === 'suppliers' ? '搜索供应商名称 / 联系人，回车确认' : '搜索采购单号 / 供应商，回车确认'}
+            value={searchInput}
+            onChange={e => setSearchInput(e.target.value)}
+            onSearch={submitSearch}
+            aria-label={tab === 'products' ? '搜索产品' : tab === 'suppliers' ? '搜索供应商' : '搜索采购订单'}
+          />
           {tab === 'products' && (
             <>
               <SelectInput value={categoryFilter} onChange={e => setParams({ category: e.target.value, page: 1 }, { replace: false })} aria-label="按产品分类筛选" style={{ width: 140 }}>

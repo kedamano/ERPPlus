@@ -112,14 +112,15 @@ router.put('/products/:id', productValidation.update, (req, res) => {
 router.get('/purchase-orders', paginationValidation, (req, res) => {
   const db = getDb();
   const { page, limit, offset } = parsePagination(req.query);
-  const { status = '' } = req.query;
+  const { status = '', search = '' } = req.query;
   let where = 'WHERE 1=1';
   const params = [];
   if (status) { where += ' AND po.status = ?'; params.push(status); }
+  if (search) { where += ' AND (po.order_no LIKE ? OR s.name LIKE ?)'; params.push(`%${search}%`, `%${search}%`); }
   const org = orgFilter(req, 'po');
   where += org.sql; params.push(...org.params);
 
-  const total = db.prepare(`SELECT COUNT(*) as cnt FROM purchase_orders po ${where}`).get(...params).cnt;
+  const total = db.prepare(`SELECT COUNT(*) as cnt FROM purchase_orders po LEFT JOIN suppliers s ON po.supplier_id = s.id ${where}`).get(...params).cnt;
   
   // 先分页取当前页订单（只 JOIN 供应商/用户，不聚合明细），再按当前页 id 批量取明细。
   // 避免对全表 GROUP BY 聚合后才 LIMIT —— 十万级订单下该写法需先聚合全部明细再排序截断。

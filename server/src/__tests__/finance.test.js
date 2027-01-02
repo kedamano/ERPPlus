@@ -187,6 +187,29 @@ describe('财务管理模块', () => {
       for (const inv of withCustomer) expect(inv.customer_name).toBeTruthy();
     });
 
+    it('status=overdue 应由服务端筛选未结清且已到期发票并按到期日升序', async () => {
+      const created = await request(app)
+        .post('/api/finance/invoices')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ type: 'sales', amount: 200, tax_rate: 0, due_date: '2020-01-15', customer_id: customerId });
+      expect(created.status).toBe(200);
+      const res = await request(app)
+        .get('/api/finance/invoices')
+        .query({ type: 'sales', status: 'overdue', page: 1, limit: 100 })
+        .set('Authorization', `Bearer ${authToken}`);
+      expect(res.status).toBe(200);
+      expect(res.body.data.length).toBeGreaterThan(0);
+      expect(res.body.data.some(inv => inv.id === created.body.id)).toBe(true);
+      for (const inv of res.body.data) {
+        expect(['unpaid', 'partial']).toContain(inv.status);
+        expect(inv.due_date).toBeTruthy();
+        expect(inv.due_date < new Date().toISOString().slice(0, 10)).toBe(true);
+      }
+      const dueDates = res.body.data.map(inv => inv.due_date);
+      expect(dueDates).toEqual([...dueDates].sort());
+      expect(res.body.total).toBeGreaterThanOrEqual(res.body.data.length);
+    });
+
     it('应付发票应关联供应商并支持零税率', async () => {
       const res = await request(app)
         .post('/api/finance/invoices')

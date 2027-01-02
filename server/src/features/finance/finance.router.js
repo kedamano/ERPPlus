@@ -142,7 +142,11 @@ router.get('/invoices', (req, res) => {
   let where = 'WHERE 1=1';
   const params = [];
   if (type) { where += ' AND i.type = ?'; params.push(type); }
-  if (status) { where += ' AND i.status = ?'; params.push(status); }
+  const overdueOnly = status === 'overdue';
+  if (overdueOnly) {
+    // 逾期：未结清（unpaid/partial）且到期日早于今天；由服务端筛选 + 分页，避免前端跨页拉全量再过滤
+    where += " AND i.status IN ('unpaid', 'partial') AND i.due_date IS NOT NULL AND i.due_date <> '' AND i.due_date < date('now')";
+  } else if (status) { where += ' AND i.status = ?'; params.push(status); }
   const org = orgFilter(req, 'i');
   where += org.sql; params.push(...org.params);
 
@@ -152,7 +156,7 @@ router.get('/invoices', (req, res) => {
     SELECT i.*, c.name as customer_name, s.name as supplier_name FROM invoices i
     LEFT JOIN customers c ON i.customer_id = c.id
     LEFT JOIN suppliers s ON i.supplier_id = s.id
-    ${where}${scope.sql} ORDER BY i.created_at DESC LIMIT ? OFFSET ?
+    ${where}${scope.sql} ORDER BY ${overdueOnly ? 'i.due_date ASC, i.created_at DESC' : 'i.created_at DESC'} LIMIT ? OFFSET ?
   `).all(...params, ...scope.params, limit, offset);
   res.json(paginate(invoices, total, page, limit));
 });

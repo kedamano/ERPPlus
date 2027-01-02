@@ -221,6 +221,24 @@ describe('财务云 10 大模块', () => {
       expect(res.body).toHaveProperty('total_assets');
       expect(res.body).toHaveProperty('net_profit');
     });
+
+    it('报表支持按币种折算展示（USD 汇率 7.2），未知币种返回 400', async () => {
+      const base = await request(app).get('/api/finance/reports/balance-sheet').set(auth(adminToken));
+      expect(base.status).toBe(200);
+      const usd = await request(app).get('/api/finance/reports/balance-sheet?currency=USD').set(auth(adminToken));
+      expect(usd.status).toBe(200);
+      expect(usd.body.currency).toBe('USD');
+      expect(Math.abs(usd.body.total_assets - base.body.total_assets / 7.2)).toBeLessThan(1);
+      const summary = await request(app).get('/api/finance/reports/summary?currency=USD').set(auth(adminToken));
+      expect(summary.status).toBe(200);
+      expect(summary.body.currency).toBe('USD');
+      expect(summary.body.total_assets).toBe(usd.body.total_assets);
+      const custom = await request(app).get('/api/finance/reports/custom/EXPENSE-ANALYSIS?currency=USD').set(auth(adminToken));
+      expect(custom.status).toBe(200);
+      expect(custom.body.currency).toBe('USD');
+      const bad = await request(app).get('/api/finance/reports/summary?currency=XXX').set(auth(adminToken));
+      expect(bad.status).toBe(400);
+    });
   });
 
   describe('04 共享任务中心 & 共享运营管理', () => {
@@ -443,6 +461,23 @@ describe('财务云 10 大模块', () => {
       expect(summary.body).toHaveProperty('budget_usage_rate');
     });
 
+    it('预算列表支持按部门 / 类别 / 期间在服务端过滤', async () => {
+      const all = await request(app).get('/api/finance/expenses/budgets').set(auth(adminToken));
+      const sample = all.body.find(b => b.department_id && b.category && b.period);
+      expect(sample).toBeTruthy();
+      const filtered = await request(app)
+        .get('/api/finance/expenses/budgets')
+        .query({ department_id: sample.department_id, category: sample.category, period: sample.period })
+        .set(auth(adminToken));
+      expect(filtered.status).toBe(200);
+      expect(filtered.body.some(b => b.id === sample.id)).toBe(true);
+      for (const b of filtered.body) {
+        expect(b.department_id).toBe(sample.department_id);
+        expect(b.category).toBe(sample.category);
+        expect(b.period).toBe(sample.period);
+      }
+    });
+
     it('创建报销单（含明细与美元折算）', async () => {
       const depts = await request(app).get('/api/users/departments/list').set(auth(adminToken));
       const deptList = depts.body.data || depts.body;
@@ -563,6 +598,31 @@ describe('财务云 10 大模块', () => {
       const summary = await request(app).get('/api/finance/ar/summary').set(auth(adminToken));
       expect(summary.status).toBe(200);
       expect(summary.body.receivable_amount).toBeGreaterThan(0);
+    });
+
+    it('应收单据筛选（关键词 / 账龄 / 最低未收金额）由服务端过滤', async () => {
+      const all = await request(app).get('/api/finance/ar/documents?limit=100').set(auth(adminToken));
+      expect(all.status).toBe(200);
+      const target = all.body.data.find(d => d.due_date && d.remaining > 0);
+      expect(target).toBeTruthy();
+      const kw = await request(app).get('/api/finance/ar/documents').query({ keyword: target.doc_no, limit: 100 }).set(auth(adminToken));
+      expect(kw.status).toBe(200);
+      expect(kw.body.data.some(d => d.id === target.id)).toBe(true);
+      const today = new Date().toISOString().slice(0, 10);
+      const diffDays = Math.floor((Date.parse(today) - Date.parse(target.due_date)) / 86400000);
+      const bucket = diffDays <= 0 ? 'current' : diffDays <= 30 ? 'd1_30' : diffDays <= 60 ? 'd31_60' : diffDays <= 90 ? 'd61_90' : 'd90_plus';
+      const aging = await request(app).get('/api/finance/ar/documents').query({ aging: bucket, limit: 100 }).set(auth(adminToken));
+      expect(aging.status).toBe(200);
+      expect(aging.body.data.some(d => d.id === target.id)).toBe(true);
+      for (const d of aging.body.data) {
+        const days = d.due_date ? Math.floor((Date.parse(today) - Date.parse(d.due_date)) / 86400000) : null;
+        const key = (days === null || days <= 0) ? 'current' : days <= 30 ? 'd1_30' : days <= 60 ? 'd31_60' : days <= 90 ? 'd61_90' : 'd90_plus';
+        expect(key).toBe(bucket);
+      }
+      const minRes = await request(app).get('/api/finance/ar/documents').query({ min_remaining: target.remaining, limit: 100 }).set(auth(adminToken));
+      expect(minRes.status).toBe(200);
+      expect(minRes.body.data.some(d => d.id === target.id)).toBe(true);
+      for (const d of minRes.body.data) expect(d.remaining).toBeGreaterThanOrEqual(target.remaining);
     });
 
     it('创建美元应收单据并收款核销', async () => {

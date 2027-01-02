@@ -38,7 +38,10 @@ router.get('/claims', wrap((req) => {
   if (status) { extra.push('c.status = ?'); params.push(status); }
   if (category) { extra.push('c.category = ?'); params.push(category); }
   if (department_id) { extra.push('c.department_id = ?'); params.push(department_id); }
-  if (keyword) { extra.push('(c.claim_no LIKE ? OR c.title LIKE ?)'); params.push(`%${keyword}%`, `%${keyword}%`); }
+  if (keyword) {
+    extra.push('(c.claim_no LIKE ? OR c.title LIKE ? OR u.full_name LIKE ? OR d.name LIKE ?)');
+    params.push(`%${keyword}%`, `%${keyword}%`, `%${keyword}%`, `%${keyword}%`);
+  }
   return pagedQuery(db, {
     req,
     select: 'c.*, u.full_name as applicant_name, d.name as department_name, a.full_name as approver_name',
@@ -194,10 +197,12 @@ router.delete('/claims/:id', auditLog('finance', 'delete_expense_claim', { getTa
 
 router.get('/budgets', wrap((req) => {
   const db = getDb();
-  const { period = '' } = req.query;
+  const { period = '', department_id = '', category = '' } = req.query;
   const extra = [];
   const params = [];
   if (period) { extra.push('b.period = ?'); params.push(period); }
+  if (department_id) { extra.push('b.department_id = ?'); params.push(department_id); }
+  if (category) { extra.push('b.category = ?'); params.push(category); }
   const rows = db.prepare(`SELECT b.*, d.name as department_name,
       CASE WHEN b.budget_amount > 0 THEN ROUND(b.used_amount * 100.0 / b.budget_amount, 2) ELSE 0 END as usage_rate
     FROM expense_budgets b LEFT JOIN departments d ON d.id = b.department_id

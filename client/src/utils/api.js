@@ -1,4 +1,7 @@
 import axios from 'axios';
+import { getAmbientSignal, createCanceledError, isCanceledError } from './requestSignal';
+
+export { withRequestSignal, createCanceledError, isCanceledError } from './requestSignal';
 
 const api = axios.create({
   baseURL: '/api',
@@ -6,6 +9,9 @@ const api = axios.create({
 });
 
 // 同一权限、组织、参数下的 GET 请求复用进行中的 Promise，避免快速切换页面时重复打满限流。
+// 取消语义：每个调用方通过自己的 AbortSignal 订阅共享请求；仅当所有订阅方都取消时，
+// 才真正 abort 底层 XHR —— 这样组件卸载能释放网络请求，又不会误取消被其他页面复用的请求。
+// inFlightGet: key -> { controller, promise, waiters }
 const inFlightGet = new Map();
 
 function stableStringify(value) {
@@ -16,21 +22,58 @@ function stableStringify(value) {
 
 function getRequestKey(url, config = {}) {
   const token = localStorage.getItem('erp_token') || '';
-  const orgId = localStorage.getItem('erp_org_id') || '';
+  const orgId = config._orgId || localStorage.getItem('erp_org_id') || '';
   const params = config.params ? stableStringify(config.params) : '';
   return `GET:${url}:${params}:${orgId}:${token}`;
 }
 
 const originalGet = api.get.bind(api);
 api.get = (url, config = {}) => {
-  if (config?._noDedupe || config?.signal) return originalGet(url, config);
+  if (config?._noDedupe) return originalGet(url, config);
+  const signal = config?.signal || getAmbientSignal() || null;
+  if (signal?.aborted) return Promise.reject(createCanceledError());
   const key = getRequestKey(url, config);
-  if (inFlightGet.has(key)) return inFlightGet.get(key);
-  const promise = originalGet(url, config).finally(() => {
-    if (inFlightGet.get(key) === promise) inFlightGet.delete(key);
+  let entry = inFlightGet.get(key);
+  if (!entry) {
+    const controller = new AbortController();
+    const sharedConfig = { ...config };
+    delete sharedConfig.signal;
+    const promise = originalGet(url, { ...sharedConfig, signal: controller.signal });
+    entry = { controller, promise, waiters: 0 };
+    inFlightGet.set(key, entry);
+    const cleanup = () => { if (inFlightGet.get(key) === entry) inFlightGet.delete(key); };
+    // 用 then(onFulfilled, onRejected) 挂清理，避免把既有的拒绝转成未处理异常。
+    promise.then(cleanup, cleanup);
+  }
+  entry.waiters += 1;
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const onAbort = () => {
+      if (settled) return;
+      settled = true;
+      entry.waiters -= 1;
+      if (entry.waiters <= 0) {
+        if (inFlightGet.get(key) === entry) inFlightGet.delete(key);
+        entry.controller.abort();
+      }
+      reject(createCanceledError());
+    };
+    if (signal) signal.addEventListener('abort', onAbort, { once: true });
+    entry.promise.then(
+      res => {
+        if (settled) return;
+        settled = true;
+        if (signal) signal.removeEventListener('abort', onAbort);
+        resolve(res);
+      },
+      err => {
+        if (settled) return;
+        settled = true;
+        if (signal) signal.removeEventListener('abort', onAbort);
+        reject(err);
+      }
+    );
   });
-  inFlightGet.set(key, promise);
-  return promise;
 };
 
 // 是否正在刷新 Token（防止多个并发请求同时触发刷新）
@@ -66,7 +109,7 @@ function newIdempotencyKey() {
 api.interceptors.request.use(config => {
   const token = localStorage.getItem('erp_token');
   if (token) config.headers.Authorization = `Bearer ${token}`;
-  const orgId = localStorage.getItem('erp_org_id');
+  const orgId = config._orgId || localStorage.getItem('erp_org_id');
   if (orgId) config.headers['X-Org-Id'] = orgId;
   const method = (config.method || 'get').toLowerCase();
   if (['post', 'put', 'patch'].includes(method) && !config.headers['Idempotency-Key']) {
@@ -78,6 +121,10 @@ api.interceptors.request.use(config => {
 api.interceptors.response.use(
   res => res.data,
   async err => {
+    // 主动取消（组件卸载、切换查询条件）不是错误，归一化为可识别的取消标记
+    if (isCanceledError(err)) {
+      return Promise.reject(createCanceledError());
+    }
     const originalRequest = err.config;
 
     // 401 且不是刷新接口本身 → 尝试自动刷新 Token

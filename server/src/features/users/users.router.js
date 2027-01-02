@@ -75,12 +75,33 @@ router.get('/authz/fields', (req, res) => {
 // 获取用户列表（含每个用户的角色 ID 集合）
 router.get('/', requirePermission('users'), paginationValidation, (req, res) => {
   const db = getDb();
-  const { page = 1, limit = 20, search = '', status = '' } = req.query;
+  const { page = 1, limit = 20, search = '', status = '', department_id = '' } = req.query;
   const offset = (page - 1) * limit;
   let where = 'WHERE 1=1';
   const params = [];
   if (search) { where += ' AND (u.full_name LIKE ? OR u.username LIKE ? OR u.email LIKE ?)'; params.push(`%${search}%`, `%${search}%`, `%${search}%`); }
   if (status) { where += ' AND u.status = ?'; params.push(status); }
+  if (department_id) {
+    // 部门筛选含下级部门：按 parent_id 广度优先展开，服务端过滤 + 分页（不再拉全量用户到前端过滤）
+    const allDepts = db.prepare('SELECT id, parent_id FROM departments').all();
+    const childrenByParent = new Map();
+    for (const d of allDepts) {
+      if (!childrenByParent.has(d.parent_id)) childrenByParent.set(d.parent_id, []);
+      childrenByParent.get(d.parent_id).push(d.id);
+    }
+    const deptIds = [];
+    const queue = [department_id];
+    const seen = new Set();
+    while (queue.length > 0) {
+      const id = queue.shift();
+      if (seen.has(id)) continue;
+      seen.add(id);
+      deptIds.push(id);
+      for (const child of childrenByParent.get(id) || []) queue.push(child);
+    }
+    where += ` AND u.department_id IN (${deptIds.map(() => '?').join(',')})`;
+    params.push(...deptIds);
+  }
 
   const total = db.prepare(`SELECT COUNT(*) as cnt FROM users u ${where}`).get(...params).cnt;
   const users = db.prepare(`
