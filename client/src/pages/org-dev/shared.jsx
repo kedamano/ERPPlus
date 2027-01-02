@@ -1,6 +1,6 @@
 import { useContext } from 'react'
 import { AuthContext } from '../../App'
-import { parsePermissions } from '../../utils/permissions'
+import { hasPermission, parsePermissions } from '../../utils/permissions'
 import { Empty } from '../finance-suite/shared'
 
 export { Kpi, Section, Badge, Money, useLoad, Loading, ErrorBox, Empty, Field, Table, SubTabs } from '../finance-suite/shared'
@@ -67,10 +67,12 @@ export const SEVERITY_META = {
   low: { label: '低风险', tone: 'info' },
 }
 
-export function useCanManage() {
+export function useCanManage(moduleKey) {
   const { user } = useContext(AuthContext)
+  if (!moduleKey) return false
   const perms = parsePermissions(user?.permissions)
-  return perms.includes('*') || perms.includes('system') || perms.includes('org_dev') || perms.includes('org_dev.*')
+  if (perms.includes('*') || perms.includes('system') || perms.includes('org_dev') || perms.includes('org_dev.*')) return true
+  return hasPermission(user?.permissions, `org_dev.${moduleKey}`)
 }
 
 export function listOf(res) {

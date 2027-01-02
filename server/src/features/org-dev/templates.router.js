@@ -31,7 +31,7 @@ router.get('/templates', canRead('templates'), wrap((req) => {
   return { data: rows.map(r => ({ ...r, payload: parseJson(r.payload_json, {}) })), total: rows.length };
 }));
 
-router.post('/templates', canWrite, auditLog('org_dev', 'create_org_template'), wrap((req) => {
+router.post('/templates', canWrite('templates'), auditLog('org_dev', 'create_org_template'), wrap((req) => {
   const db = getDb();
   const orgId = currentOrgId(req);
   const d = req.body || {};
@@ -47,7 +47,7 @@ router.post('/templates', canWrite, auditLog('org_dev', 'create_org_template'), 
   return { id, code, name, message: '样板间模板创建成功' };
 }));
 
-router.put('/templates/:id', canWrite, auditLog('org_dev', 'update_org_template', { getTargetId: (req) => req.params.id }), wrap((req) => {
+router.put('/templates/:id', canWrite('templates'), auditLog('org_dev', 'update_org_template', { getTargetId: (req) => req.params.id }), wrap((req) => {
   const db = getDb();
   const orgId = currentOrgId(req);
   const existing = getTemplate(db, req.params.id, orgId);
@@ -60,7 +60,7 @@ router.put('/templates/:id', canWrite, auditLog('org_dev', 'update_org_template'
   return { message: '样板间模板更新成功' };
 }));
 
-router.delete('/templates/:id', canWrite, auditLog('org_dev', 'delete_org_template', { getTargetId: (req) => req.params.id }), wrap((req) => {
+router.delete('/templates/:id', canWrite('templates'), auditLog('org_dev', 'delete_org_template', { getTargetId: (req) => req.params.id }), wrap((req) => {
   const db = getDb();
   const orgId = currentOrgId(req);
   const existing = getTemplate(db, req.params.id, orgId);
@@ -92,7 +92,7 @@ router.get('/templates/:id/history', canRead('templates'), wrap((req) => {
   return { data: rows.map(r => ({ ...r, before: parseJson(r.before_json, null), after: parseJson(r.after_json, null) })), total: rows.length };
 }));
 
-router.post('/templates/:id/apply', canWrite, auditLog('org_dev', 'apply_org_template'), wrap((req) => {
+router.post('/templates/:id/apply', canWrite('templates'), auditLog('org_dev', 'apply_org_template'), wrap((req) => {
   const db = getDb();
   const orgId = currentOrgId(req);
   const tpl = getTemplate(db, req.params.id, orgId);

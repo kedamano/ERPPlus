@@ -14,7 +14,7 @@ const DEFAULT_PAYLOAD = JSON.stringify({
 }, null, 2)
 
 export default function TemplatesModule() {
-  const canManage = useCanManage()
+  const canManage = useCanManage('templates')
   const [tab, setTab] = useState('library')
   const [modal, setModal] = useState(null)
   const [form, setForm] = useState({})

@@ -65,7 +65,7 @@ router.get('/matrix/assignments', canRead('matrix'), wrap((req) => {
   return { data: rows, total: rows.length };
 }));
 
-router.post('/matrix/assignments', canWrite, auditLog('org_dev', 'create_matrix_assignment'), wrap((req) => {
+router.post('/matrix/assignments', canWrite('matrix'), auditLog('org_dev', 'create_matrix_assignment'), wrap((req) => {
   const db = getDb();
   const orgId = currentOrgId(req);
   const d = req.body || {};
@@ -101,7 +101,7 @@ router.post('/matrix/assignments', canWrite, auditLog('org_dev', 'create_matrix_
   return { id, message: '任职记录创建成功' };
 }));
 
-router.put('/matrix/assignments/:id', canWrite, auditLog('org_dev', 'update_matrix_assignment', { getTargetId: (req) => req.params.id }), wrap((req) => {
+router.put('/matrix/assignments/:id', canWrite('matrix'), auditLog('org_dev', 'update_matrix_assignment', { getTargetId: (req) => req.params.id }), wrap((req) => {
   const db = getDb();
   const orgId = currentOrgId(req);
   const existing = assignmentRow(db, req.params.id, orgId);
@@ -125,7 +125,7 @@ router.put('/matrix/assignments/:id', canWrite, auditLog('org_dev', 'update_matr
   return { message: '任职记录更新成功' };
 }));
 
-router.post('/matrix/assignments/:id/end', canWrite, auditLog('org_dev', 'end_matrix_assignment', { getTargetId: (req) => req.params.id }), wrap((req) => {
+router.post('/matrix/assignments/:id/end', canWrite('matrix'), auditLog('org_dev', 'end_matrix_assignment', { getTargetId: (req) => req.params.id }), wrap((req) => {
   const db = getDb();
   const orgId = currentOrgId(req);
   const existing = assignmentRow(db, req.params.id, orgId);
@@ -135,7 +135,7 @@ router.post('/matrix/assignments/:id/end', canWrite, auditLog('org_dev', 'end_ma
   return { message: '任职已结束', status: 'ended' };
 }));
 
-router.delete('/matrix/assignments/:id', canWrite, auditLog('org_dev', 'delete_matrix_assignment', { getTargetId: (req) => req.params.id }), wrap((req) => {
+router.delete('/matrix/assignments/:id', canWrite('matrix'), auditLog('org_dev', 'delete_matrix_assignment', { getTargetId: (req) => req.params.id }), wrap((req) => {
   const db = getDb();
   const orgId = currentOrgId(req);
   const existing = assignmentRow(db, req.params.id, orgId);
@@ -164,7 +164,7 @@ router.get('/matrix/relations', canRead('matrix'), wrap((req) => {
   return { data: rows, total: rows.length };
 }));
 
-router.post('/matrix/relations', canWrite, auditLog('org_dev', 'create_matrix_relation'), wrap((req) => {
+router.post('/matrix/relations', canWrite('matrix'), auditLog('org_dev', 'create_matrix_relation'), wrap((req) => {
   const db = getDb();
   const orgId = currentOrgId(req);
   const d = req.body || {};
@@ -182,7 +182,7 @@ router.post('/matrix/relations', canWrite, auditLog('org_dev', 'create_matrix_re
   return { id, message: '矩阵汇报关系创建成功' };
 }));
 
-router.put('/matrix/relations/:id', canWrite, auditLog('org_dev', 'update_matrix_relation', { getTargetId: (req) => req.params.id }), wrap((req) => {
+router.put('/matrix/relations/:id', canWrite('matrix'), auditLog('org_dev', 'update_matrix_relation', { getTargetId: (req) => req.params.id }), wrap((req) => {
   const db = getDb();
   const orgId = currentOrgId(req);
   const existing = relationRow(db, req.params.id, orgId);
@@ -196,7 +196,7 @@ router.put('/matrix/relations/:id', canWrite, auditLog('org_dev', 'update_matrix
   return { message: '矩阵汇报关系更新成功' };
 }));
 
-router.post('/matrix/relations/:id/end', canWrite, auditLog('org_dev', 'end_matrix_relation', { getTargetId: (req) => req.params.id }), wrap((req) => {
+router.post('/matrix/relations/:id/end', canWrite('matrix'), auditLog('org_dev', 'end_matrix_relation', { getTargetId: (req) => req.params.id }), wrap((req) => {
   const db = getDb();
   const orgId = currentOrgId(req);
   const existing = relationRow(db, req.params.id, orgId);
@@ -206,7 +206,7 @@ router.post('/matrix/relations/:id/end', canWrite, auditLog('org_dev', 'end_matr
   return { message: '矩阵汇报关系已结束', status: 'ended' };
 }));
 
-router.delete('/matrix/relations/:id', canWrite, auditLog('org_dev', 'delete_matrix_relation', { getTargetId: (req) => req.params.id }), wrap((req) => {
+router.delete('/matrix/relations/:id', canWrite('matrix'), auditLog('org_dev', 'delete_matrix_relation', { getTargetId: (req) => req.params.id }), wrap((req) => {
   const db = getDb();
   const orgId = currentOrgId(req);
   const existing = relationRow(db, req.params.id, orgId);

@@ -9,7 +9,7 @@ import {
 import { SelectInput, TextInput } from '../../components/ui/FormControls'
 
 export default function JobSystemModule() {
-  const canManage = useCanManage()
+  const canManage = useCanManage('job_system')
   const [tab, setTab] = useState('systems')
   const [modal, setModal] = useState(null)
   const [form, setForm] = useState({})

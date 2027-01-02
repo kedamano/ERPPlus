@@ -89,11 +89,11 @@
 ## 三、权限与多组织隔离
 
 - **读接口**：要求 `system`、`org_dev` 或对应 `org_dev.<module>`；跨模块共享的 `/units`、`/positions`、`/job-positions`、`/insights` 允许任一 `org_dev.*` 读取；普通员工返回 403。
-- **写接口**：要求 `system` 或 `org_dev` 权限（`requireAnyPermission('system', 'org_dev')`）；普通员工写入返回 403。
+- **写接口**：要求 `system`、`org_dev` 或对应 `org_dev.<module>`；组织单元按 `unit_type` 映射 `admin` / `project` / `team`，历史回溯按实体类型映射模块；普通员工写入返回 403。
 - **组织隔离**：组织单元、编制计划、任职、汇报关系、模板、变更历史均带 `org_id`；总部与华东分公司各自维护自己的组织发展数据。
 - **分片键**：`org_change_logs` 写入 `shard_key = org_id:YYYY-MM`，并建 `(org_id, shard_key, created_at)` 索引；旧库幂等补列并回填。
 - **事务边界**：非 GET 请求由 `wrap` 使用 `db.transaction` 包裹，任一步抛错整体回滚；审计日志在事务外执行。
-- **前端**：`/org-dev` 路由与「组织发展云」一级入口按 `org_dev` 或子菜单授权；写操作按钮对 `*` / `system` / `org_dev` / `org_dev.*` 展示；云导航页与模块按 `org_dev.<module>` 过滤。
+- **前端**：`/org-dev` 路由与「组织发展云」一级入口按 `org_dev` 或子菜单授权；写操作按钮通过 `useCanManage(moduleKey)` 按当前模块 `org_dev.<module>` 展示；云导航页与模块按 `org_dev.<module>` 过滤。
 
 ---
 
@@ -155,7 +155,7 @@
 
 ## 七、后续扩展
 
-- 为 HRBP / 经理人开放细粒度写权限（当前写操作要求 `system` 或 `org_dev`，后续可细化到 `org_dev.<module>`）。
+- 读写权限分离：当前 `org_dev.<module>` 同时覆盖读写，后续可拆分只读 / 写权限（如 `org_dev.<module>.read` / `.write`）。
 - 组织变更审批流与生效日期调度。
 - 更多行业对标模板与自定义诊断规则。
 - 组织发展数据接入 AI 洞察与自然语言取数。

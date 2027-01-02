@@ -396,7 +396,7 @@ npm run lint
 
 - **数据模型**：`organizations` 扩展集团层级字段；新增 `org_units`、`job_systems`、`job_positions`、`standard_positions`、`positions`、`headcount_plans`、`headcount_rules`、`employee_org_assignments`、`matrix_relations`、`org_templates`、`org_template_usages`、`org_change_logs` 及索引。
 - **路由**：`server/src/features/org-dev/` 下按领域拆分 `units / positions / headcount / matrix / templates / insights` 路由，统一挂载 `/api/org-dev/*` 并兼容 `/api/v1`；`organizations.router.js` 新增 `/tree`、`/:id` 与集团层级字段维护。
-- **权限与隔离**：读接口登录即可访问，写接口 `requireAnyPermission('system', 'org_dev')`；非 GET 请求由 `wrap` 事务包裹；`org_change_logs` 写入 `shard_key = org_id:YYYY-MM` 并建分片索引；所有查询与写入按 `currentOrgId(req)` 隔离；写操作接入 `auditLog`。
+- **权限与隔离**：读接口按 `org_dev.<module>` 授权（跨模块共享接口允许任一 `org_dev.*`）；写接口按模块授权（`canWrite(moduleKey)`），组织单元按 `unit_type` 映射 `admin` / `project` / `team`，历史回溯按实体类型映射模块；普通员工返回 403；非 GET 请求由 `wrap` 事务包裹；`org_change_logs` 写入 `shard_key = org_id:YYYY-MM` 并建分片索引；所有查询与写入按 `currentOrgId(req)` 隔离；写操作接入 `auditLog`。
 - **关键规则**：主岗唯一（设置新主岗自动取消旧主岗）；分配比例跨任职累计；占编标记决定编制使用；冲突检测覆盖多主岗、分配超 100%、缺主岗、自汇报、循环汇报与编制超编；历史回溯支持组织单元、岗位、职位与编制计划。
 - **演示数据**：`seed-org-dev.js` 写入 21 个组织单元（总部 16 + 华东 5）、4 套职位体系、11 个职位、5 个标准岗位、11 个岗位、21 条编制计划、5 条编制规则、17 条矩阵任职、9 条汇报关系、4 个模板、7 条使用记录与 67 条变更历史；每人分配比例合计 100%，总部矩阵冲突为 0。
 
@@ -404,15 +404,15 @@ npm run lint
 
 - 新增 `/org-dev` 页面与「组织发展云」入口（后续已重构为独立云导航页 + 模块页，见第十六节）；模块按 `org_dev.<module>` 过滤并写入 URL；`/org-dev` 路由按 `org_dev` 或子菜单守卫。
 - 子模块位于 `client/src/pages/org-dev/`，复用财务云 `fs-` 设计 token 与公共组件，新增 `od-` 样式命名空间；包含组织树、架构图、岗位汇报树、矩阵图谱（SVG 双列布局）、冲突卡片、对标表、诊断建议、服务调用 JSON 预览与自助搜索。
-- 写操作按钮对 `*` / `system` / `org_dev` / `org_dev.*` 展示；支持暗色模式与移动端。
+- 写操作按钮通过 `useCanManage(moduleKey)` 按当前模块 `org_dev.<module>` 展示；支持暗色模式与移动端。
 
 ### 12.4 本轮验证
 
-| 层级   | 新增/更新                         | 覆盖点                                                                                                                                                                                                                                                                   |
-| ------ | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 后端   | `org-dev.test.js`（44 例）        | 权限 401/403 与 v1、集团组织层级、组织单元 CRUD/树/架构图/停用启用/删除约束/历史回溯、职位体系/职位/标准岗位/岗位、编制计划/使用/规则/审批/超编、矩阵任职/主岗唯一/汇报关系/总览/冲突/图谱、样板间 CRUD/应用/统计、洞察/搜索/HRBP/经理人/协同/服务/对标/诊断、多组织隔离 |
-| 前端   | `OrgDevelopment.test.jsx`（8 例） | 12 模块渲染与总览、行政组织新增、编制计划审批、矩阵任职与冲突、样板间应用、自助搜索、洞察对标、业务协同                                                                                                                                                                  |
-| 端到端 | Playwright                        | 登录 → 组织发展云 12 模块逐一切换 → 行政组织新增/删除 → 编制计划审批 → 矩阵任职与冲突 → 样板间应用弹窗 → 自助搜索 → 服务调用 → 暗色模式 → 移动端；控制台 0 error、接口 0 4xx/5xx、移动端无横向溢出                                                                       |
+| 层级   | 新增/更新                          | 覆盖点                                                                                                                                                                                                                                                                                                             |
+| ------ | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 后端   | `org-dev.test.js`（51 例）         | 权限 401/403 与 v1、模块级写权限、组织类型隔离、历史回溯权限、集团组织层级、组织单元 CRUD/树/架构图/停用启用/删除约束/历史回溯、职位体系/职位/标准岗位/岗位、编制计划/使用/规则/审批/超编、矩阵任职/主岗唯一/汇报关系/总览/冲突/图谱、样板间 CRUD/应用/统计、洞察/搜索/HRBP/经理人/协同/服务/对标/诊断、多组织隔离 |
+| 前端   | `OrgDevelopment.test.jsx`（10 例） | 12 模块渲染与总览、模块级写操作按钮、行政组织新增、编制计划审批、矩阵任职与冲突、样板间应用、自助搜索、洞察对标、业务协同                                                                                                                                                                                          |
+| 端到端 | Playwright                         | 登录 → 组织发展云 12 模块逐一切换 → 行政组织新增/删除 → 编制计划审批 → 矩阵任职与冲突 → 样板间应用弹窗 → 自助搜索 → 服务调用 → 暗色模式 → 移动端；控制台 0 error、接口 0 4xx/5xx、移动端无横向溢出                                                                                                                 |
 
 **全量回归**：后端 32 套件 **530 passed + 3 todo**（行覆盖率 85%+）；前端 39 文件 **243 passed**（行覆盖率 57%+）；构建与 lint 通过。
 
@@ -476,7 +476,7 @@ npm run lint
 
 ### 14.2 权限与导航
 
-- 权限父子语义：父级 `finance` / `hr` / `org_dev` / `operations` 覆盖子级，子级不反向覆盖父级；`requireAnyPermission` 支持模块级守卫；组织发展云读接口按 `org_dev.<module>` 授权，跨模块共享接口允许任一 `org_dev.*` 读取。
+- 权限父子语义：父级 `finance` / `hr` / `org_dev` / `operations` 覆盖子级，子级不反向覆盖父级；`requireAnyPermission` 支持模块级守卫；组织发展云读接口与写接口均按 `org_dev.<module>` 授权，跨模块共享读接口允许任一 `org_dev.*` 读取；组织单元写权限按 `unit_type` 映射 `admin` / `project` / `team`，历史回溯按实体类型映射模块。
 - 菜单父子语义：`hasMenuAccess` 只允许父级覆盖子级；`hasMenuOrChildAccess` 用于云产品父级路由守卫；旧 `/finance`、`/hr` 入口只对父级授权用户显示。
 - 导航结构：侧边栏只保留一级入口；`/finance-suite`、`/org-dev`、`/hr-suite`、`/operations` 使用 `CloudHub` 展示分组功能卡片，点击进入 `/cloud/:moduleId` 模块页；模块页使用 `CloudWorkspace` 壳并提供「返回导航」，兼容旧 `?module=` 链接。
 - 前端模块过滤：四个云页面按权限过滤模块、分组与徽标；无权限模块展示空态；普通员工仍只看到核心人力云自助服务中心。
@@ -488,7 +488,7 @@ npm run lint
 - 新增 `cloud-architecture.test.js`：分片键 helper、父子权限/菜单、事务回滚、分片键落库；`permissions.test.js` 增加细粒度 API 403；前端权限工具、Layout 一级导航与云页面增加过滤断言。
 - 文档新增 [docs/cloud-architecture.md](cloud-architecture.md)，记录业务复杂度、分库分表迁移路径、权限矩阵、事务边界与测试策略。
 
-**全量回归**：后端 40 套件 **723 passed + 3 todo**；前端 43 文件 **283 passed**；构建与 lint 通过；依赖审计无 high/critical；Docker 镜像构建与冒烟通过；Playwright E2E 6 项通过。
+**全量回归**：后端 40 套件 **729 passed + 3 todo**；前端 43 文件 **284 passed**；构建与 lint 通过；依赖审计无 high/critical；Docker 镜像构建与冒烟通过；Playwright E2E 6 项通过。
 
 ---
 
@@ -515,5 +515,6 @@ npm run lint
 
 - **导航重构**：移除侧边栏二级菜单与云工作区左侧模块导航，改为「一级侧边栏 + 独立云导航页 + 模块页」；新增 `CloudHub` 导航页与 `cloudRoute` 路由解析，模块页保留「返回导航」并兼容旧 `?module=` 链接；清理旧导航 CSS。
 - **安全加固**：AI / BI / Dashboard 权限与数据范围裁剪、组织详情授权、自审批拦截、用户与角色提权防护、生产与物流库存闭环；组织发展云读接口按模块授权，普通员工读取返回 403；新增 `security-hardening.test.js`。
+- **模块级写权限**：组织发展云写接口从父级 `org_dev` 细化为 `org_dev.<module>`；组织单元按 `unit_type` 映射 `admin` / `project` / `team`，历史回溯按实体类型映射模块；前端 `useCanManage(moduleKey)` 按当前模块展示写操作按钮。
 - **测试与 CI**：共享依赖解析回退到 `server/node_modules`，共享数据库复用单体连接；Jest 测试库按 worker + 测试文件隔离；补充用户角色与部门管理测试，`users.router.js` 行覆盖率提升到 93.71%；修复依赖审计并升级 `react-router-dom` 到 7.18.8。
 - **文档**：README 精简并更新当前界面截图；`docs/cloud-architecture.md`、`docs/core-hr.md`、`docs/org-development.md` 同步新导航架构与测试数据。

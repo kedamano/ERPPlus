@@ -1,6 +1,6 @@
 const { getDb } = require('../../database/db');
 const { currentOrgId } = require('../../utils/org');
-const { requireAnyPermission } = require('../../middleware/auth');
+const { requireAnyPermission, hasAnyPermission } = require('../../middleware/auth');
 const { v4: uuidv4 } = require('uuid');
 const { buildShardKey } = require('../../database/sharding');
 
@@ -39,8 +39,27 @@ const ORG_DEV_MODULE_KEYS = [
   'job_system', 'templates', 'matrix', 'insights', 'collaboration', 'workspace',
 ];
 
-const canWrite = requireAnyPermission('system', 'org_dev');
-const canReadAny = requireAnyPermission('system', 'org_dev', ...ORG_DEV_MODULE_KEYS.map(key => `org_dev.${key}`));
+const modulePermissions = ORG_DEV_MODULE_KEYS.map(key => `org_dev.${key}`);
+const canWriteAny = requireAnyPermission('system', 'org_dev', ...modulePermissions);
+const canReadAny = requireAnyPermission('system', 'org_dev', ...modulePermissions);
+
+function canWrite(moduleKey) {
+  return requireAnyPermission('system', 'org_dev', `org_dev.${moduleKey}`);
+}
+
+function canWriteAnyOf(...moduleKeys) {
+  const keys = moduleKeys.flat().filter(Boolean);
+  return requireAnyPermission('system', 'org_dev', ...keys.map(key => `org_dev.${key}`));
+}
+
+function canWriteModules(...moduleKeys) {
+  const keys = moduleKeys.flat().filter(Boolean);
+  return (req, res, next) => {
+    const allowed = keys.every(key => hasAnyPermission(req.authz, ['system', 'org_dev', `org_dev.${key}`]));
+    if (!allowed) return res.status(403).json({ error: '无权访问此模块', code: 10020000004 });
+    next();
+  };
+}
 
 function canRead(moduleKey) {
   return requireAnyPermission('system', 'org_dev', `org_dev.${moduleKey}`);
@@ -169,6 +188,6 @@ function headcountUsage(db, orgId, year = currentYear()) {
 }
 
 module.exports = {
-  getDb, currentOrgId, uuidv4, today, currentYear, fmtDate, parseJson, wrap, badRequest, canWrite, canRead, canReadAny,
+  getDb, currentOrgId, uuidv4, today, currentYear, fmtDate, parseJson, wrap, badRequest, canWrite, canWriteAny, canWriteAnyOf, canWriteModules, canRead, canReadAny,
   logChange, getUnit, getPosition, getJobPosition, getPlan, getTemplate, buildUnitTree, headcountUsage,
 };

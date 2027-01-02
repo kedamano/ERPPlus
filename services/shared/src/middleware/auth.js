@@ -148,5 +148,7 @@ module.exports = {
   requireMenu,
   attachAuthz,
   loadRolesForUser,
+  hasPermission,
+  hasAnyPermission,
   JWT_SECRET,
 }

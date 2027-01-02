@@ -16,7 +16,7 @@ router.get('/job-systems', canRead('job_system'), wrap((req) => {
   return { data: rows, total: rows.length };
 }));
 
-router.post('/job-systems', canWrite, auditLog('org_dev', 'create_job_system'), wrap((req) => {
+router.post('/job-systems', canWrite('job_system'), auditLog('org_dev', 'create_job_system'), wrap((req) => {
   const db = getDb();
   const orgId = currentOrgId(req);
   const d = req.body || {};
@@ -32,7 +32,7 @@ router.post('/job-systems', canWrite, auditLog('org_dev', 'create_job_system'), 
   return { id, code, name, message: '职位体系创建成功' };
 }));
 
-router.put('/job-systems/:id', canWrite, auditLog('org_dev', 'update_job_system', { getTargetId: (req) => req.params.id }), wrap((req) => {
+router.put('/job-systems/:id', canWrite('job_system'), auditLog('org_dev', 'update_job_system', { getTargetId: (req) => req.params.id }), wrap((req) => {
   const db = getDb();
   const orgId = currentOrgId(req);
   const existing = db.prepare('SELECT * FROM job_systems WHERE id = ? AND org_id = ?').get(req.params.id, orgId);
@@ -45,7 +45,7 @@ router.put('/job-systems/:id', canWrite, auditLog('org_dev', 'update_job_system'
   return { message: '职位体系更新成功' };
 }));
 
-router.delete('/job-systems/:id', canWrite, auditLog('org_dev', 'delete_job_system', { getTargetId: (req) => req.params.id }), wrap((req) => {
+router.delete('/job-systems/:id', canWrite('job_system'), auditLog('org_dev', 'delete_job_system', { getTargetId: (req) => req.params.id }), wrap((req) => {
   const db = getDb();
   const orgId = currentOrgId(req);
   const existing = db.prepare('SELECT * FROM job_systems WHERE id = ? AND org_id = ?').get(req.params.id, orgId);
@@ -73,7 +73,7 @@ router.get('/job-positions', canReadAny, wrap((req) => {
   return { data: rows, total: rows.length };
 }));
 
-router.post('/job-positions', canWrite, auditLog('org_dev', 'create_job_position'), wrap((req) => {
+router.post('/job-positions', canWrite('job_system'), auditLog('org_dev', 'create_job_position'), wrap((req) => {
   const db = getDb();
   const orgId = currentOrgId(req);
   const d = req.body || {};
@@ -89,7 +89,7 @@ router.post('/job-positions', canWrite, auditLog('org_dev', 'create_job_position
   return { id, code, name, message: '职位创建成功' };
 }));
 
-router.put('/job-positions/:id', canWrite, auditLog('org_dev', 'update_job_position', { getTargetId: (req) => req.params.id }), wrap((req) => {
+router.put('/job-positions/:id', canWrite('job_system'), auditLog('org_dev', 'update_job_position', { getTargetId: (req) => req.params.id }), wrap((req) => {
   const db = getDb();
   const orgId = currentOrgId(req);
   const existing = getJobPosition(db, req.params.id, orgId);
@@ -103,7 +103,7 @@ router.put('/job-positions/:id', canWrite, auditLog('org_dev', 'update_job_posit
   return { message: '职位更新成功' };
 }));
 
-router.post('/job-positions/:id/disable', canWrite, auditLog('org_dev', 'disable_job_position', { getTargetId: (req) => req.params.id }), wrap((req) => {
+router.post('/job-positions/:id/disable', canWrite('job_system'), auditLog('org_dev', 'disable_job_position', { getTargetId: (req) => req.params.id }), wrap((req) => {
   const db = getDb();
   const orgId = currentOrgId(req);
   const existing = getJobPosition(db, req.params.id, orgId);
@@ -113,7 +113,7 @@ router.post('/job-positions/:id/disable', canWrite, auditLog('org_dev', 'disable
   return { message: '职位已禁用', status: 'inactive' };
 }));
 
-router.post('/job-positions/:id/enable', canWrite, auditLog('org_dev', 'enable_job_position', { getTargetId: (req) => req.params.id }), wrap((req) => {
+router.post('/job-positions/:id/enable', canWrite('job_system'), auditLog('org_dev', 'enable_job_position', { getTargetId: (req) => req.params.id }), wrap((req) => {
   const db = getDb();
   const orgId = currentOrgId(req);
   const existing = getJobPosition(db, req.params.id, orgId);
@@ -123,7 +123,7 @@ router.post('/job-positions/:id/enable', canWrite, auditLog('org_dev', 'enable_j
   return { message: '职位已启用', status: 'active' };
 }));
 
-router.delete('/job-positions/:id', canWrite, auditLog('org_dev', 'delete_job_position', { getTargetId: (req) => req.params.id }), wrap((req) => {
+router.delete('/job-positions/:id', canWrite('job_system'), auditLog('org_dev', 'delete_job_position', { getTargetId: (req) => req.params.id }), wrap((req) => {
   const db = getDb();
   const orgId = currentOrgId(req);
   const existing = getJobPosition(db, req.params.id, orgId);
@@ -156,7 +156,7 @@ router.get('/standard-positions', canRead('job_system'), wrap((req) => {
   return { data: rows, total: rows.length };
 }));
 
-router.post('/standard-positions', canWrite, auditLog('org_dev', 'create_standard_position'), wrap((req) => {
+router.post('/standard-positions', canWrite('positions'), auditLog('org_dev', 'create_standard_position'), wrap((req) => {
   const db = getDb();
   const orgId = currentOrgId(req);
   const d = req.body || {};
@@ -170,7 +170,7 @@ router.post('/standard-positions', canWrite, auditLog('org_dev', 'create_standar
   return { id, code, name, message: '标准岗位创建成功' };
 }));
 
-router.put('/standard-positions/:id', canWrite, auditLog('org_dev', 'update_standard_position', { getTargetId: (req) => req.params.id }), wrap((req) => {
+router.put('/standard-positions/:id', canWrite('positions'), auditLog('org_dev', 'update_standard_position', { getTargetId: (req) => req.params.id }), wrap((req) => {
   const db = getDb();
   const orgId = currentOrgId(req);
   const existing = db.prepare('SELECT * FROM standard_positions WHERE id = ? AND org_id = ?').get(req.params.id, orgId);
@@ -181,7 +181,7 @@ router.put('/standard-positions/:id', canWrite, auditLog('org_dev', 'update_stan
   return { message: '标准岗位更新成功' };
 }));
 
-router.delete('/standard-positions/:id', canWrite, auditLog('org_dev', 'delete_standard_position', { getTargetId: (req) => req.params.id }), wrap((req) => {
+router.delete('/standard-positions/:id', canWrite('positions'), auditLog('org_dev', 'delete_standard_position', { getTargetId: (req) => req.params.id }), wrap((req) => {
   const db = getDb();
   const orgId = currentOrgId(req);
   const existing = db.prepare('SELECT id FROM standard_positions WHERE id = ? AND org_id = ?').get(req.params.id, orgId);
@@ -227,7 +227,7 @@ router.get('/positions/reporting-tree', canRead('positions'), wrap((req) => {
   return { data: roots, total: rows.length };
 }));
 
-router.post('/positions', canWrite, auditLog('org_dev', 'create_position'), wrap((req) => {
+router.post('/positions', canWrite('positions'), auditLog('org_dev', 'create_position'), wrap((req) => {
   const db = getDb();
   const orgId = currentOrgId(req);
   const d = req.body || {};
@@ -248,7 +248,7 @@ router.post('/positions', canWrite, auditLog('org_dev', 'create_position'), wrap
   return { id, code, name, message: '岗位创建成功' };
 }));
 
-router.put('/positions/:id', canWrite, auditLog('org_dev', 'update_position', { getTargetId: (req) => req.params.id }), wrap((req) => {
+router.put('/positions/:id', canWrite('positions'), auditLog('org_dev', 'update_position', { getTargetId: (req) => req.params.id }), wrap((req) => {
   const db = getDb();
   const orgId = currentOrgId(req);
   const existing = getPosition(db, req.params.id, orgId);
@@ -267,7 +267,7 @@ router.put('/positions/:id', canWrite, auditLog('org_dev', 'update_position', { 
   return { message: '岗位更新成功' };
 }));
 
-router.post('/positions/:id/disable', canWrite, auditLog('org_dev', 'disable_position', { getTargetId: (req) => req.params.id }), wrap((req) => {
+router.post('/positions/:id/disable', canWrite('positions'), auditLog('org_dev', 'disable_position', { getTargetId: (req) => req.params.id }), wrap((req) => {
   const db = getDb();
   const orgId = currentOrgId(req);
   const existing = getPosition(db, req.params.id, orgId);
@@ -277,7 +277,7 @@ router.post('/positions/:id/disable', canWrite, auditLog('org_dev', 'disable_pos
   return { message: '岗位已停用', status: 'inactive' };
 }));
 
-router.post('/positions/:id/enable', canWrite, auditLog('org_dev', 'enable_position', { getTargetId: (req) => req.params.id }), wrap((req) => {
+router.post('/positions/:id/enable', canWrite('positions'), auditLog('org_dev', 'enable_position', { getTargetId: (req) => req.params.id }), wrap((req) => {
   const db = getDb();
   const orgId = currentOrgId(req);
   const existing = getPosition(db, req.params.id, orgId);
@@ -287,7 +287,7 @@ router.post('/positions/:id/enable', canWrite, auditLog('org_dev', 'enable_posit
   return { message: '岗位已启用', status: 'active' };
 }));
 
-router.delete('/positions/:id', canWrite, auditLog('org_dev', 'delete_position', { getTargetId: (req) => req.params.id }), wrap((req) => {
+router.delete('/positions/:id', canWrite('positions'), auditLog('org_dev', 'delete_position', { getTargetId: (req) => req.params.id }), wrap((req) => {
   const db = getDb();
   const orgId = currentOrgId(req);
   const existing = getPosition(db, req.params.id, orgId);

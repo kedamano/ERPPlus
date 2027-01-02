@@ -11,7 +11,7 @@ import { NumberInput, SearchInput, SelectInput, TextArea, TextInput } from '../.
 const currentYear = new Date().getFullYear()
 
 export default function HeadcountModule() {
-  const canManage = useCanManage()
+  const canManage = useCanManage('headcount')
   const [tab, setTab] = useState('usage')
   const [year, setYear] = useState(currentYear)
   const [yearInput, setYearInput] = useState(String(currentYear))

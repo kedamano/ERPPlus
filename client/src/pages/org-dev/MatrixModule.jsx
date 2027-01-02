@@ -91,7 +91,7 @@ function MatrixGraph({ graph }) {
 }
 
 export default function MatrixModule() {
-  const canManage = useCanManage()
+  const canManage = useCanManage('matrix')
   const [tab, setTab] = useState('assignments')
   const [modal, setModal] = useState(null)
   const [form, setForm] = useState({})

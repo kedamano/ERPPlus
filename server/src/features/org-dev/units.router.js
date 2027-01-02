@@ -1,6 +1,6 @@
 const express = require('express');
 const {
-  getDb, currentOrgId, uuidv4, today, currentYear, parseJson, wrap, badRequest, canWrite, canRead, canReadAny,
+  getDb, currentOrgId, uuidv4, today, currentYear, parseJson, wrap, badRequest, canWrite, canWriteAny, canWriteAnyOf, canWriteModules, canRead, canReadAny,
   logChange, getUnit, buildUnitTree, headcountUsage,
 } = require('./common');
 const { auditLog } = require('../../middleware/audit');
@@ -19,6 +19,46 @@ function normalizeTypes(raw) {
     else if (UNIT_TYPES.includes(p)) out.add(p);
   }
   return out.size ? [...out] : null;
+}
+
+function unitModuleKey(unitType) {
+  if (unitType === 'project') return 'project';
+  if (unitType === 'team') return 'team';
+  return 'admin';
+}
+
+function canWriteUnit(req, res, next) {
+  const db = getDb();
+  const orgId = currentOrgId(req);
+  const keys = new Set();
+  if (req.params.id) {
+    const unit = db.prepare('SELECT unit_type FROM org_units WHERE id = ? AND org_id = ?').get(req.params.id, orgId);
+    if (unit) keys.add(unitModuleKey(unit.unit_type));
+  }
+  if (req.body?.unit_type) keys.add(unitModuleKey(req.body.unit_type));
+  if (keys.size === 0) {
+    if (!req.params.id) keys.add('admin');
+    else return canWriteAny(req, res, next);
+  }
+  return canWriteModules(...keys)(req, res, next);
+}
+
+function canWriteRestore(req, res, next) {
+  const db = getDb();
+  const orgId = currentOrgId(req);
+  const log = db.prepare('SELECT * FROM org_change_logs WHERE id = ? AND org_id = ?').get(req.params.logId, orgId);
+  if (!log) return canWriteAny(req, res, next);
+  if (log.entity_type === 'position') return canWrite('positions')(req, res, next);
+  if (log.entity_type === 'job_position') return canWrite('job_system')(req, res, next);
+  if (log.entity_type === 'headcount_plan') return canWrite('headcount')(req, res, next);
+  if (log.entity_type === 'org_unit') {
+    const unit = db.prepare('SELECT unit_type FROM org_units WHERE id = ? AND org_id = ?').get(log.entity_id, orgId);
+    const before = parseJson(log.before_json, null);
+    const after = parseJson(log.after_json, null);
+    const unitType = unit?.unit_type || before?.unit_type || after?.unit_type;
+    return canWriteAnyOf('overview', unitModuleKey(unitType))(req, res, next);
+  }
+  return canWriteAny(req, res, next);
 }
 
 function refreshUnitPaths(db, id) {
@@ -116,7 +156,7 @@ router.get('/units/:id', canReadAny, wrap((req) => {
   return { ...unit, children, positions, assignments, headcount: usage, history };
 }));
 
-router.post('/units', canWrite, auditLog('org_dev', 'create_org_unit'), wrap((req) => {
+router.post('/units', canWriteUnit, auditLog('org_dev', 'create_org_unit'), wrap((req) => {
   const db = getDb();
   const orgId = currentOrgId(req);
   const d = req.body || {};
@@ -146,7 +186,7 @@ router.post('/units', canWrite, auditLog('org_dev', 'create_org_unit'), wrap((re
   return { id, code, name, level, path, message: '组织创建成功' };
 }));
 
-router.put('/units/:id', canWrite, auditLog('org_dev', 'update_org_unit', { getTargetId: (req) => req.params.id }), wrap((req) => {
+router.put('/units/:id', canWriteUnit, auditLog('org_dev', 'update_org_unit', { getTargetId: (req) => req.params.id }), wrap((req) => {
   const db = getDb();
   const orgId = currentOrgId(req);
   const existing = getUnit(db, req.params.id, orgId);
@@ -183,7 +223,7 @@ router.put('/units/:id', canWrite, auditLog('org_dev', 'update_org_unit', { getT
   return { message: '组织更新成功', unit: updated };
 }));
 
-router.post('/units/:id/deactivate', canWrite, auditLog('org_dev', 'deactivate_org_unit', { getTargetId: (req) => req.params.id }), wrap((req) => {
+router.post('/units/:id/deactivate', canWriteUnit, auditLog('org_dev', 'deactivate_org_unit', { getTargetId: (req) => req.params.id }), wrap((req) => {
   const db = getDb();
   const orgId = currentOrgId(req);
   const unit = getUnit(db, req.params.id, orgId);
@@ -195,7 +235,7 @@ router.post('/units/:id/deactivate', canWrite, auditLog('org_dev', 'deactivate_o
   return { message: '组织已停用', status: 'inactive' };
 }));
 
-router.post('/units/:id/activate', canWrite, auditLog('org_dev', 'activate_org_unit', { getTargetId: (req) => req.params.id }), wrap((req) => {
+router.post('/units/:id/activate', canWriteUnit, auditLog('org_dev', 'activate_org_unit', { getTargetId: (req) => req.params.id }), wrap((req) => {
   const db = getDb();
   const orgId = currentOrgId(req);
   const unit = getUnit(db, req.params.id, orgId);
@@ -209,7 +249,7 @@ router.post('/units/:id/activate', canWrite, auditLog('org_dev', 'activate_org_u
   return { message: '组织已启用', status: 'active' };
 }));
 
-router.delete('/units/:id', canWrite, auditLog('org_dev', 'delete_org_unit', { getTargetId: (req) => req.params.id }), wrap((req) => {
+router.delete('/units/:id', canWriteUnit, auditLog('org_dev', 'delete_org_unit', { getTargetId: (req) => req.params.id }), wrap((req) => {
   const db = getDb();
   const orgId = currentOrgId(req);
   const unit = getUnit(db, req.params.id, orgId);
@@ -275,7 +315,7 @@ router.get('/history', canRead('overview'), wrap((req) => {
   return { data: rows.map(r => ({ ...r, before: parseJson(r.before_json, null), after: parseJson(r.after_json, null) })), total: rows.length };
 }));
 
-router.post('/history/:logId/restore', canWrite, auditLog('org_dev', 'restore_org_history'), wrap((req) => {
+router.post('/history/:logId/restore', canWriteRestore, auditLog('org_dev', 'restore_org_history'), wrap((req) => {
   const db = getDb();
   const orgId = currentOrgId(req);
   const log = db.prepare('SELECT * FROM org_change_logs WHERE id = ? AND org_id = ?').get(req.params.logId, orgId);

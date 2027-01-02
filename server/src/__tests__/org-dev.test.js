@@ -24,6 +24,30 @@ const auth = (token, orgId) => {
 let seq = 0;
 const uniq = (prefix) => `${prefix}-${Date.now()}-${++seq}`;
 
+async function createScopedUser(adminToken, permissions, label) {
+  const roleRes = await request(app).post('/api/users/roles').set(auth(adminToken)).send({
+    name: uniq(`${label}-role`),
+    description: `${label} 权限角色`,
+    permissions,
+    menus: ['org_dev'],
+    data_scope: 'all',
+    fields: {},
+  });
+  expect(roleRes.status).toBe(200);
+  const username = uniq(label).replace(/[^a-zA-Z0-9_]/g, '_');
+  const userRes = await request(app).post('/api/users').set(auth(adminToken)).send({
+    username,
+    full_name: `${label} 用户`,
+    email: `${username}@example.com`,
+    password: 'TestPassword123',
+    role_ids: [roleRes.body.id],
+  });
+  expect(userRes.status).toBe(200);
+  const loginRes = await request(app).post('/api/auth/login').send({ username, password: 'TestPassword123' });
+  expect(loginRes.status).toBe(200);
+  return loginRes.body.token;
+}
+
 describe('组织发展云', () => {
   let adminToken;
   let salesToken;
@@ -101,6 +125,216 @@ describe('组织发展云', () => {
       const res = await request(app).get('/api/v1/org-dev/insights').set(auth(adminToken));
       expect(res.status).toBe(200);
       expect(res.body).toHaveProperty('total_units');
+    });
+  });
+
+  describe('模块级写权限', () => {
+    let tokens;
+    let adminUnitId;
+    let positionId;
+    let jobPositionId;
+    let headcountPlanId;
+    let orgUnitUpdateLogId;
+    let positionUpdateLogId;
+    let jobPositionUpdateLogId;
+    let headcountUpdateLogId;
+
+    beforeAll(async () => {
+      tokens = {
+        overview: await createScopedUser(adminToken, ['org_dev.overview'], 'orgwrite-overview'),
+        admin: await createScopedUser(adminToken, ['org_dev.admin'], 'orgwrite-admin'),
+        project: await createScopedUser(adminToken, ['org_dev.project'], 'orgwrite-project'),
+        team: await createScopedUser(adminToken, ['org_dev.team'], 'orgwrite-team'),
+        headcount: await createScopedUser(adminToken, ['org_dev.headcount'], 'orgwrite-headcount'),
+        positions: await createScopedUser(adminToken, ['org_dev.positions'], 'orgwrite-positions'),
+        jobSystem: await createScopedUser(adminToken, ['org_dev.job_system'], 'orgwrite-job-system'),
+        templates: await createScopedUser(adminToken, ['org_dev.templates'], 'orgwrite-templates'),
+        matrix: await createScopedUser(adminToken, ['org_dev.matrix'], 'orgwrite-matrix'),
+        parent: await createScopedUser(adminToken, ['org_dev'], 'orgwrite-parent'),
+      };
+
+      const adminUnit = await request(app).post('/api/org-dev/units').set(auth(adminToken)).send({
+        code: uniq('PERM-ADMIN').toUpperCase(), name: '权限测试行政组织', unit_type: 'department', parent_id: deptFinId,
+      });
+      expect(adminUnit.status).toBe(200);
+      adminUnitId = adminUnit.body.id;
+      const adminUpdate = await request(app).put(`/api/org-dev/units/${adminUnitId}`).set(auth(adminToken)).send({ name: '权限测试行政组织-改' });
+      expect(adminUpdate.status).toBe(200);
+      const unitHistory = await request(app).get(`/api/org-dev/units/${adminUnitId}/history`).set(auth(adminToken));
+      orgUnitUpdateLogId = unitHistory.body.data.find(h => h.action === 'update').id;
+
+      const position = await request(app).post('/api/org-dev/positions').set(auth(adminToken)).send({
+        code: uniq('PERM-POS').toUpperCase(), name: '权限测试岗位', org_unit_id: deptItId, headcount_limit: 1,
+      });
+      expect(position.status).toBe(200);
+      positionId = position.body.id;
+      const posUpdate = await request(app).put(`/api/org-dev/positions/${positionId}`).set(auth(adminToken)).send({ headcount_limit: 2 });
+      expect(posUpdate.status).toBe(200);
+      const posHistory = await request(app).get(`/api/org-dev/positions/${positionId}/history`).set(auth(adminToken));
+      positionUpdateLogId = posHistory.body.data.find(h => h.action === 'update').id;
+
+      const systems = await request(app).get('/api/org-dev/job-systems').set(auth(adminToken));
+      const jobPosition = await request(app).post('/api/org-dev/job-positions').set(auth(adminToken)).send({
+        code: uniq('PERM-JP').toUpperCase(), name: '权限测试职位', job_system_id: systems.body.data[0].id, level: 'P4',
+      });
+      expect(jobPosition.status).toBe(200);
+      jobPositionId = jobPosition.body.id;
+      const jpUpdate = await request(app).put(`/api/org-dev/job-positions/${jobPositionId}`).set(auth(adminToken)).send({ level: 'P5' });
+      expect(jpUpdate.status).toBe(200);
+      const jpHistory = await request(app).get(`/api/org-dev/job-positions/${jobPositionId}/history`).set(auth(adminToken));
+      jobPositionUpdateLogId = jpHistory.body.data.find(h => h.action === 'update').id;
+
+      const plan = await request(app).post('/api/org-dev/headcount/plans').set(auth(adminToken)).send({
+        org_unit_id: adminUnitId, year: 2099, planned_headcount: 5, approved_headcount: 5,
+      });
+      expect(plan.status).toBe(200);
+      headcountPlanId = plan.body.id;
+      const planUpdate = await request(app).put(`/api/org-dev/headcount/plans/${headcountPlanId}`).set(auth(adminToken)).send({ planned_headcount: 6, approved_headcount: 6 });
+      expect(planUpdate.status).toBe(200);
+      const planHistory = await request(app).get(`/api/org-dev/headcount/plans/${headcountPlanId}/history`).set(auth(adminToken));
+      headcountUpdateLogId = planHistory.body.data.find(h => h.action === 'update').id;
+    });
+
+    it('编制模块写权限仅限编制接口', async () => {
+      const rule = await request(app).post('/api/org-dev/headcount/rules').set(auth(tokens.headcount)).send({
+        name: uniq('权限规则'), rule_type: 'control_strategy', max_occupancy: 100,
+      });
+      expect(rule.status).toBe(200);
+      const unit = await request(app).post('/api/org-dev/units').set(auth(tokens.headcount)).send({
+        code: uniq('DENY-HC').toUpperCase(), name: '越权组织', unit_type: 'department',
+      });
+      expect(unit.status).toBe(403);
+      const position = await request(app).post('/api/org-dev/positions').set(auth(tokens.headcount)).send({
+        code: uniq('DENY-HC-POS').toUpperCase(), name: '越权岗位',
+      });
+      expect(position.status).toBe(403);
+      const template = await request(app).post('/api/org-dev/templates').set(auth(tokens.headcount)).send({
+        code: uniq('DENY-HC-TPL').toUpperCase(), name: '越权模板', type: 'org',
+      });
+      expect(template.status).toBe(403);
+    });
+
+    it('岗位与职位体系写权限相互隔离', async () => {
+      const position = await request(app).post('/api/org-dev/positions').set(auth(tokens.positions)).send({
+        code: uniq('PERM-POS-W').toUpperCase(), name: '权限岗位', org_unit_id: deptItId,
+      });
+      expect(position.status).toBe(200);
+      const deniedSystem = await request(app).post('/api/org-dev/job-systems').set(auth(tokens.positions)).send({
+        code: uniq('DENY-POS-JS').toUpperCase(), name: '越权职位体系',
+      });
+      expect(deniedSystem.status).toBe(403);
+      const system = await request(app).post('/api/org-dev/job-systems').set(auth(tokens.jobSystem)).send({
+        code: uniq('PERM-JS-W').toUpperCase(), name: '权限职位体系',
+      });
+      expect(system.status).toBe(200);
+      const deniedPosition = await request(app).post('/api/org-dev/positions').set(auth(tokens.jobSystem)).send({
+        code: uniq('DENY-JS-POS').toUpperCase(), name: '越权岗位',
+      });
+      expect(deniedPosition.status).toBe(403);
+    });
+
+    it('矩阵与样板间写权限相互隔离', async () => {
+      const assignment = await request(app).post('/api/org-dev/matrix/assignments').set(auth(tokens.matrix)).send({
+        user_id: chenjunId, org_unit_id: deptItId, assignment_type: 'project', is_primary: false, allocation_pct: 10,
+      });
+      expect(assignment.status).toBe(200);
+      const delAssignment = await request(app).delete(`/api/org-dev/matrix/assignments/${assignment.body.id}`).set(auth(tokens.matrix));
+      expect(delAssignment.status).toBe(200);
+      const relation = await request(app).post('/api/org-dev/matrix/relations').set(auth(tokens.matrix)).send({
+        user_id: chenjunId, manager_user_id: wangfangId, relation_type: 'dotted', org_unit_id: deptItId,
+      });
+      expect(relation.status).toBe(200);
+      const delRelation = await request(app).delete(`/api/org-dev/matrix/relations/${relation.body.id}`).set(auth(tokens.matrix));
+      expect(delRelation.status).toBe(200);
+      const deniedTemplate = await request(app).post('/api/org-dev/templates').set(auth(tokens.matrix)).send({
+        code: uniq('DENY-MX-TPL').toUpperCase(), name: '越权模板', type: 'org',
+      });
+      expect(deniedTemplate.status).toBe(403);
+      const template = await request(app).post('/api/org-dev/templates').set(auth(tokens.templates)).send({
+        code: uniq('PERM-TPL-W').toUpperCase(), name: '权限模板', type: 'org', payload: { units: [], positions: [] },
+      });
+      expect(template.status).toBe(200);
+      const apply = await request(app).post(`/api/org-dev/templates/${template.body.id}/apply`).set(auth(tokens.templates)).send({});
+      expect(apply.status).toBe(200);
+      const deniedAssignment = await request(app).post('/api/org-dev/matrix/assignments').set(auth(tokens.templates)).send({
+        user_id: chenjunId, org_unit_id: deptItId, assignment_type: 'project', is_primary: false, allocation_pct: 10,
+      });
+      expect(deniedAssignment.status).toBe(403);
+    });
+
+    it('组织单元写权限按组织类型隔离', async () => {
+      const adminUnit = await request(app).post('/api/org-dev/units').set(auth(tokens.admin)).send({
+        code: uniq('PERM-ADMIN-W').toUpperCase(), name: '权限行政组织', unit_type: 'department', parent_id: deptFinId,
+      });
+      expect(adminUnit.status).toBe(200);
+      const deniedProject = await request(app).post('/api/org-dev/units').set(auth(tokens.admin)).send({
+        code: uniq('DENY-ADMIN-PRJ').toUpperCase(), name: '越权项目团队', unit_type: 'project', parent_id: deptFinId,
+      });
+      expect(deniedProject.status).toBe(403);
+      const deniedTeam = await request(app).post('/api/org-dev/units').set(auth(tokens.admin)).send({
+        code: uniq('DENY-ADMIN-TEAM').toUpperCase(), name: '越权工作组', unit_type: 'team', parent_id: deptFinId,
+      });
+      expect(deniedTeam.status).toBe(403);
+      const projectUnit = await request(app).post('/api/org-dev/units').set(auth(tokens.project)).send({
+        code: uniq('PERM-PROJECT-W').toUpperCase(), name: '权限项目团队', unit_type: 'project', parent_id: deptFinId,
+      });
+      expect(projectUnit.status).toBe(200);
+      const deniedUpdate = await request(app).put(`/api/org-dev/units/${adminUnit.body.id}`).set(auth(tokens.project)).send({ name: '越权修改' });
+      expect(deniedUpdate.status).toBe(403);
+      const projectUpdate = await request(app).put(`/api/org-dev/units/${projectUnit.body.id}`).set(auth(tokens.project)).send({ name: '权限项目团队-改' });
+      expect(projectUpdate.status).toBe(200);
+      const deniedTypeChange = await request(app).put(`/api/org-dev/units/${adminUnit.body.id}`).set(auth(tokens.admin)).send({ unit_type: 'project' });
+      expect(deniedTypeChange.status).toBe(403);
+      const teamUnit = await request(app).post('/api/org-dev/units').set(auth(tokens.team)).send({
+        code: uniq('PERM-TEAM-W').toUpperCase(), name: '权限工作组', unit_type: 'team', parent_id: deptFinId,
+      });
+      expect(teamUnit.status).toBe(200);
+      const deniedTeamUpdate = await request(app).put(`/api/org-dev/units/${projectUnit.body.id}`).set(auth(tokens.team)).send({ name: '越权修改' });
+      expect(deniedTeamUpdate.status).toBe(403);
+      const adminDelete = await request(app).delete(`/api/org-dev/units/${adminUnit.body.id}`).set(auth(tokens.admin));
+      expect(adminDelete.status).toBe(200);
+    });
+
+    it('历史回溯按实体类型校验模块写权限', async () => {
+      const overviewRestore = await request(app).post(`/api/org-dev/history/${orgUnitUpdateLogId}/restore`).set(auth(tokens.overview));
+      expect(overviewRestore.status).toBe(200);
+      const adminRestore = await request(app).post(`/api/org-dev/history/${orgUnitUpdateLogId}/restore`).set(auth(tokens.admin));
+      expect(adminRestore.status).toBe(200);
+      const projectRestoreAdmin = await request(app).post(`/api/org-dev/history/${orgUnitUpdateLogId}/restore`).set(auth(tokens.project));
+      expect(projectRestoreAdmin.status).toBe(403);
+      const positionsRestore = await request(app).post(`/api/org-dev/history/${positionUpdateLogId}/restore`).set(auth(tokens.positions));
+      expect(positionsRestore.status).toBe(200);
+      const headcountRestorePosition = await request(app).post(`/api/org-dev/history/${positionUpdateLogId}/restore`).set(auth(tokens.headcount));
+      expect(headcountRestorePosition.status).toBe(403);
+      const jobSystemRestore = await request(app).post(`/api/org-dev/history/${jobPositionUpdateLogId}/restore`).set(auth(tokens.jobSystem));
+      expect(jobSystemRestore.status).toBe(200);
+      const positionsRestoreJob = await request(app).post(`/api/org-dev/history/${jobPositionUpdateLogId}/restore`).set(auth(tokens.positions));
+      expect(positionsRestoreJob.status).toBe(403);
+      const headcountRestore = await request(app).post(`/api/org-dev/history/${headcountUpdateLogId}/restore`).set(auth(tokens.headcount));
+      expect(headcountRestore.status).toBe(200);
+      const overviewRestoreHeadcount = await request(app).post(`/api/org-dev/history/${headcountUpdateLogId}/restore`).set(auth(tokens.overview));
+      expect(overviewRestoreHeadcount.status).toBe(403);
+    });
+
+    it('父级 org_dev 仍可写入全部模块', async () => {
+      const unit = await request(app).post('/api/org-dev/units').set(auth(tokens.parent)).send({
+        code: uniq('PERM-PARENT-UNIT').toUpperCase(), name: '父级权限组织', unit_type: 'project', parent_id: deptFinId,
+      });
+      expect(unit.status).toBe(200);
+      const rule = await request(app).post('/api/org-dev/headcount/rules').set(auth(tokens.parent)).send({
+        name: uniq('父级权限规则'), rule_type: 'control_strategy', max_occupancy: 100,
+      });
+      expect(rule.status).toBe(200);
+      const position = await request(app).post('/api/org-dev/positions').set(auth(tokens.parent)).send({
+        code: uniq('PERM-PARENT-POS').toUpperCase(), name: '父级权限岗位', org_unit_id: deptItId,
+      });
+      expect(position.status).toBe(200);
+      const template = await request(app).post('/api/org-dev/templates').set(auth(tokens.parent)).send({
+        code: uniq('PERM-PARENT-TPL').toUpperCase(), name: '父级权限模板', type: 'org', payload: { units: [], positions: [] },
+      });
+      expect(template.status).toBe(200);
+      const delUnit = await request(app).delete(`/api/org-dev/units/${unit.body.id}`).set(auth(tokens.parent));
+      expect(delUnit.status).toBe(200);
     });
   });
 

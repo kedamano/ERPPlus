@@ -158,7 +158,7 @@ function ChartBranch({ node, selectedId, onSelect, collapsed, onToggle, searchin
 }
 
 export default function OrgOverviewModule() {
-  const canManage = useCanManage()
+  const canManage = useCanManage('overview')
   const [selectedId, setSelectedId] = useState('')
   const [chartKeyword, setChartKeyword] = useState('')
   const [collapsed, setCollapsed] = useState(() => new Set())

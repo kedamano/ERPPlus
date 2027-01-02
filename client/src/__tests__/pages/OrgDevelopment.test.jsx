@@ -232,4 +232,21 @@ describe('OrgDevelopment page', () => {
     expect(await screen.findByText('薪酬管理', {}, { timeout: 5000 })).toBeInTheDocument()
     expect(await screen.findByText('行政组织服务', {}, { timeout: 5000 })).toBeInTheDocument()
   })
+
+  it('shows write actions for module-scoped permissions', async () => {
+    const overview = renderPage({ permissions: '["org_dev.overview"]' })
+    fireEvent.click(screen.getAllByRole('button', { name: /组织架构/ })[0])
+    expect(await screen.findByRole('button', { name: /回溯到此版本/ }, { timeout: 5000 })).toBeInTheDocument()
+    overview.unmount()
+
+    const admin = renderPage({ permissions: '["org_dev.admin"]' })
+    fireEvent.click(screen.getByRole('button', { name: /行政组织/ }))
+    expect(await screen.findByRole('button', { name: /新增组织/ }, { timeout: 5000 })).toBeInTheDocument()
+    admin.unmount()
+
+    renderPage({ permissions: '["org_dev.headcount"]' })
+    fireEvent.click(screen.getByRole('button', { name: /编制管控/ }))
+    fireEvent.click(await screen.findByRole('tab', { name: /编制计划/ }, { timeout: 5000 }))
+    expect(await screen.findByRole('button', { name: '审批' }, { timeout: 5000 })).toBeInTheDocument()
+  })
 })

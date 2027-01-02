@@ -17,7 +17,7 @@
 ### 设计原则
 
 1. **后端是业务规则的唯一来源**：状态机、金额平衡、编制占用、主岗唯一、组织隔离都在服务端校验，前端只负责展示与触发。
-2. **模块级授权而不是整云授权**：财务云按 `finance.<module>`、核心人力云按 `hr.<module>` 授权；父级 `finance` / `hr` 覆盖全部子模块，子模块不反向覆盖父级。
+2. **模块级授权而不是整云授权**：财务云按 `finance.<module>`、核心人力云按 `hr.<module>`、组织发展云按 `org_dev.<module>` 授权；父级 `finance` / `hr` / `org_dev` 覆盖全部子模块，子模块不反向覆盖父级。
 3. **导航与路由同源**：侧边栏一级入口、独立云导航页、模块页 URL `/cloud/:moduleId`（兼容旧 `?module=`）、面包屑与命令面板使用同一套权限键，避免「入口看不到但 URL 能进」。
 4. **写操作原子化**：云业务写接口统一通过 `wrap` 在非 GET 请求上开启 SQLite 事务，任一步抛错整体回滚。
 5. **单机边界清晰**：当前运行形态是 SQLite WAL 单机；分库分表以逻辑分片键、复合索引与迁移设计落地，不伪装成已物理拆库。
@@ -85,14 +85,14 @@
 
 ### 2. 后端守卫
 
-| 云 / 路由          | 守卫                                                                                   | 说明                                                                                                                 |
-| ------------------ | -------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| 财务云 10 个模块   | `financeRouter(moduleKey)` → `requireAnyPermission('finance', 'finance.' + moduleKey)` | 父级 `finance` 或对应子模块权限；旧 `/api/finance/*` 仍要求 `finance`                                                |
-| 核心人力云管理模块 | `modulePermission(moduleKey)` → `requireAnyPermission('hr', 'hr.' + moduleKey)`        | 入职/试用/调配/外派/合同/离职/人员/工作台/分析/风控/基础服务分别授权                                                 |
-| 核心人力云自助服务 | 登录即可访问；审批/驳回 `requireAnyPermission('hr', 'hr.self_service')`                | 普通员工可提交/撤回自己的申请；只有 `hr` 或 `hr.self_service` 可查看全部与审批                                       |
-| 组织发展云读接口   | `canRead(moduleKey)` / `canReadAny` → `system`、`org_dev` 或对应 `org_dev.<module>`    | 模块专属接口按模块授权；跨模块共享的 `/units`、`/positions`、`/job-positions`、`/insights` 允许任一 `org_dev.*` 读取 |
-| 组织发展云写接口   | `canWrite = requireAnyPermission('system', 'org_dev')`                                 | 写接口仍要求父级 `org_dev` 或 `system`；普通员工与无 org_dev 权限用户返回 403                                        |
-| 组织发展云前端路由 | `AuthorizedRoute permission="org_dev" menu="org_dev" includeChildren`                  | 只授权 `org_dev.overview` 也可进入，但只看到组织架构模块                                                             |
+| 云 / 路由          | 守卫                                                                                                        | 说明                                                                                                                                 |
+| ------------------ | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| 财务云 10 个模块   | `financeRouter(moduleKey)` → `requireAnyPermission('finance', 'finance.' + moduleKey)`                      | 父级 `finance` 或对应子模块权限；旧 `/api/finance/*` 仍要求 `finance`                                                                |
+| 核心人力云管理模块 | `modulePermission(moduleKey)` → `requireAnyPermission('hr', 'hr.' + moduleKey)`                             | 入职/试用/调配/外派/合同/离职/人员/工作台/分析/风控/基础服务分别授权                                                                 |
+| 核心人力云自助服务 | 登录即可访问；审批/驳回 `requireAnyPermission('hr', 'hr.self_service')`                                     | 普通员工可提交/撤回自己的申请；只有 `hr` 或 `hr.self_service` 可查看全部与审批                                                       |
+| 组织发展云读接口   | `canRead(moduleKey)` / `canReadAny` → `system`、`org_dev` 或对应 `org_dev.<module>`                         | 模块专属接口按模块授权；跨模块共享的 `/units`、`/positions`、`/job-positions`、`/insights` 允许任一 `org_dev.*` 读取                 |
+| 组织发展云写接口   | `canWrite(moduleKey)` / `canWriteAnyOf` / `canWriteModules` → `system`、`org_dev` 或对应 `org_dev.<module>` | 写接口按模块授权；组织单元按 `unit_type` 映射 `admin` / `project` / `team`，历史回溯按实体类型映射模块；普通员工与无权限用户返回 403 |
+| 组织发展云前端路由 | `AuthorizedRoute permission="org_dev" menu="org_dev" includeChildren`                                       | 只授权 `org_dev.overview` 也可进入，但只看到组织架构模块                                                                             |
 
 ### 3. 演示角色矩阵
 
@@ -220,7 +220,7 @@
 ### 2. 本轮新增测试
 
 - `server/src/__tests__/cloud-architecture.test.js`：分片键生成/解析/租户分桶/物理表名；父子权限与菜单语义；`wrap` 事务回滚；核心人力与组织发展日志 `shard_key` 落库。
-- `server/src/__tests__/permissions.test.js`：`finance.gl` 仅可访问总账、不可访问固定资产与旧财务；`finance` 父级覆盖子级；`hr.onboarding` 仅可访问入职、不可访问合同/旧 HR/自助审批；`org_dev` 可写组织发展、普通员工不可写。
+- `server/src/__tests__/permissions.test.js`：`finance.gl` 仅可访问总账、不可访问固定资产与旧财务；`finance` 父级覆盖子级；`hr.onboarding` 仅可访问入职、不可访问合同/旧 HR/自助审批；`org_dev` 可写组织发展、普通员工不可写。`org-dev.test.js` 覆盖 `org_dev.<module>` 模块级写权限、组织类型隔离与历史回溯权限。
 - `client/src/__tests__/utils/permissions.test.js`：`hasPermission` 父子语义、`hasMenuAccess` 与 `hasMenuOrChildAccess`、旧令牌回退。
 - `client/src/__tests__/components/Layout.test.jsx`：一级导航只显示授权入口，不再渲染二级菜单。
 - 云页面测试：`FinanceSuite.test.jsx`、`OrgDevelopment.test.jsx`、`CoreHR.test.jsx`、`OperationsSuite.test.jsx` 覆盖云导航页卡片、模块页「返回导航」与细粒度权限过滤。
@@ -232,8 +232,8 @@
 
 | 范围 | 测试文件 |                    结果 |
 | ---- | -------: | ----------------------: |
-| 后端 |       40 | **723 passed + 3 todo** |
-| 前端 |       43 |          **283 passed** |
+| 后端 |       40 | **729 passed + 3 todo** |
+| 前端 |       43 |          **284 passed** |
 
 - 前端生产构建通过；前后端 ESLint 0 error；依赖审计无 high/critical；Docker 镜像构建与冒烟通过；Playwright E2E 6 项通过。
 - 测试数据库按 Jest worker + 测试文件隔离（`test-<workerId>-<file>.db`），启动前清理旧库，避免残留数据互相影响。
@@ -244,6 +244,6 @@
 ## 七、后续演进
 
 1. **物理分库分表**：按 `tenantBucket` 拆分 MySQL/PostgreSQL 实例，按 `shard_key` 月份分区；补齐 `hr_secondment_logs`、`audit_logs`、`gl_vouchers`、`shared_task_logs` 的 `shard_key` 写入与归档任务。
-2. **组织发展云模块级写权限**：当前写接口要求 `system` 或 `org_dev`；后续可细化为 `org_dev.<module>`，与前端模块过滤完全对齐。
+2. **组织发展云读写分离**：当前 `org_dev.<module>` 同时覆盖读写，后续可拆分只读 / 写权限（如 `org_dev.<module>.read` / `.write`），进一步支持只读观察员角色。
 3. **跨分片事务**：引入幂等键 + 事件补偿，避免分布式事务；对跨租户统计走离线汇总表。
 4. **可观测性**：为分片路由、事务回滚、权限拒绝增加指标与慢查询告警。

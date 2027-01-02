@@ -6,6 +6,7 @@
 
 ### Changed
 
+- **组织发展云模块级写权限**：写接口从父级 `org_dev` 细化为 `org_dev.<module>`；组织单元按 `unit_type` 映射 `admin` / `project` / `team`，历史回溯按实体类型映射模块；前端 `useCanManage(moduleKey)` 按当前模块展示写操作按钮。
 - **云产品导航重构**：移除侧边栏二级菜单与云工作区左侧模块导航，改为「一级侧边栏 + 独立云导航页 + 模块页」；新增 `CloudHub` 导航页与 `cloudRoute` 路由解析，模块页保留「返回导航」并兼容旧 `?module=` 链接；清理旧导航 CSS。
 - **README 精简**：README 从 506 行精简到 207 行，更新当前界面截图与 GitHub About 描述。
 

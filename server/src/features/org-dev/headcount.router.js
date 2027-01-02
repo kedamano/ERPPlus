@@ -29,7 +29,7 @@ router.get('/headcount/plans', canRead('headcount'), wrap((req) => {
   return { year, data, total: data.length, totals: usage.totals };
 }));
 
-router.post('/headcount/plans', canWrite, auditLog('org_dev', 'save_headcount_plan'), wrap((req) => {
+router.post('/headcount/plans', canWrite('headcount'), auditLog('org_dev', 'save_headcount_plan'), wrap((req) => {
   const db = getDb();
   const orgId = currentOrgId(req);
   const d = req.body || {};
@@ -55,7 +55,7 @@ router.post('/headcount/plans', canWrite, auditLog('org_dev', 'save_headcount_pl
   return { id, message: '编制计划创建成功' };
 }));
 
-router.put('/headcount/plans/:id', canWrite, auditLog('org_dev', 'update_headcount_plan', { getTargetId: (req) => req.params.id }), wrap((req) => {
+router.put('/headcount/plans/:id', canWrite('headcount'), auditLog('org_dev', 'update_headcount_plan', { getTargetId: (req) => req.params.id }), wrap((req) => {
   const db = getDb();
   const orgId = currentOrgId(req);
   const existing = getPlan(db, req.params.id, orgId);
@@ -70,7 +70,7 @@ router.put('/headcount/plans/:id', canWrite, auditLog('org_dev', 'update_headcou
   return { message: '编制计划更新成功' };
 }));
 
-router.post('/headcount/plans/:id/approve', canWrite, auditLog('org_dev', 'approve_headcount_plan', { getTargetId: (req) => req.params.id }), wrap((req) => {
+router.post('/headcount/plans/:id/approve', canWrite('headcount'), auditLog('org_dev', 'approve_headcount_plan', { getTargetId: (req) => req.params.id }), wrap((req) => {
   const db = getDb();
   const orgId = currentOrgId(req);
   const existing = getPlan(db, req.params.id, orgId);
@@ -110,7 +110,7 @@ router.get('/headcount/rules', canRead('headcount'), wrap((req) => {
   return { data: rows.map(r => ({ ...r, condition: parseJson(r.condition_json, {}) })), total: rows.length };
 }));
 
-router.post('/headcount/rules', canWrite, auditLog('org_dev', 'create_headcount_rule'), wrap((req) => {
+router.post('/headcount/rules', canWrite('headcount'), auditLog('org_dev', 'create_headcount_rule'), wrap((req) => {
   const db = getDb();
   const orgId = currentOrgId(req);
   const d = req.body || {};
@@ -123,7 +123,7 @@ router.post('/headcount/rules', canWrite, auditLog('org_dev', 'create_headcount_
   return { id, message: '编制规则创建成功' };
 }));
 
-router.put('/headcount/rules/:id', canWrite, auditLog('org_dev', 'update_headcount_rule', { getTargetId: (req) => req.params.id }), wrap((req) => {
+router.put('/headcount/rules/:id', canWrite('headcount'), auditLog('org_dev', 'update_headcount_rule', { getTargetId: (req) => req.params.id }), wrap((req) => {
   const db = getDb();
   const orgId = currentOrgId(req);
   const existing = db.prepare('SELECT * FROM headcount_rules WHERE id = ? AND org_id = ?').get(req.params.id, orgId);
@@ -134,7 +134,7 @@ router.put('/headcount/rules/:id', canWrite, auditLog('org_dev', 'update_headcou
   return { message: '编制规则更新成功' };
 }));
 
-router.delete('/headcount/rules/:id', canWrite, auditLog('org_dev', 'delete_headcount_rule', { getTargetId: (req) => req.params.id }), wrap((req) => {
+router.delete('/headcount/rules/:id', canWrite('headcount'), auditLog('org_dev', 'delete_headcount_rule', { getTargetId: (req) => req.params.id }), wrap((req) => {
   const db = getDb();
   const orgId = currentOrgId(req);
   const existing = db.prepare('SELECT id FROM headcount_rules WHERE id = ? AND org_id = ?').get(req.params.id, orgId);

@@ -17,7 +17,7 @@ const COPY = {
 }
 
 export default function UnitsModule({ unitType = 'admin' }) {
-  const canManage = useCanManage()
+  const canManage = useCanManage(unitType)
   const copy = COPY[unitType] || COPY.admin
   const [keyword, setKeyword] = useState('')
   const [statusFilter, setStatusFilter] = useState('')

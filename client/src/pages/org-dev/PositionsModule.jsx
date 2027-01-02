@@ -38,7 +38,7 @@ function PositionNode({ node, depth = 0 }) {
 }
 
 export default function PositionsModule() {
-  const canManage = useCanManage()
+  const canManage = useCanManage('positions')
   const [tab, setTab] = useState('list')
   const [keyword, setKeyword] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
