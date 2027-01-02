@@ -476,7 +476,7 @@ npm run lint
 
 ### 14.2 权限与导航
 
-- 权限父子语义：父级 `finance` / `hr` / `org_dev` / `operations` 覆盖子级，子级不反向覆盖父级；`requireAnyPermission` 支持模块级守卫。
+- 权限父子语义：父级 `finance` / `hr` / `org_dev` / `operations` 覆盖子级，子级不反向覆盖父级；`requireAnyPermission` 支持模块级守卫；组织发展云读接口按 `org_dev.<module>` 授权，跨模块共享接口允许任一 `org_dev.*` 读取。
 - 菜单父子语义：`hasMenuAccess` 只允许父级覆盖子级；`hasMenuOrChildAccess` 用于云产品父级路由守卫；旧 `/finance`、`/hr` 入口只对父级授权用户显示。
 - 导航结构：侧边栏只保留一级入口；`/finance-suite`、`/org-dev`、`/hr-suite`、`/operations` 使用 `CloudHub` 展示分组功能卡片，点击进入 `/cloud/:moduleId` 模块页；模块页使用 `CloudWorkspace` 壳并提供「返回导航」，兼容旧 `?module=` 链接。
 - 前端模块过滤：四个云页面按权限过滤模块、分组与徽标；无权限模块展示空态；普通员工仍只看到核心人力云自助服务中心。
@@ -488,7 +488,7 @@ npm run lint
 - 新增 `cloud-architecture.test.js`：分片键 helper、父子权限/菜单、事务回滚、分片键落库；`permissions.test.js` 增加细粒度 API 403；前端权限工具、Layout 一级导航与云页面增加过滤断言。
 - 文档新增 [docs/cloud-architecture.md](cloud-architecture.md)，记录业务复杂度、分库分表迁移路径、权限矩阵、事务边界与测试策略。
 
-**全量回归**：后端 40 套件 **722 passed + 3 todo**；前端 43 文件 **283 passed**；构建与 lint 通过；依赖审计无 high/critical；Docker 镜像构建与冒烟通过；Playwright E2E 6 项通过。
+**全量回归**：后端 40 套件 **723 passed + 3 todo**；前端 43 文件 **283 passed**；构建与 lint 通过；依赖审计无 high/critical；Docker 镜像构建与冒烟通过；Playwright E2E 6 项通过。
 
 ---
 
@@ -514,6 +514,6 @@ npm run lint
 ## 十六、2027-01 迭代：导航重构、安全加固与 CI 修复
 
 - **导航重构**：移除侧边栏二级菜单与云工作区左侧模块导航，改为「一级侧边栏 + 独立云导航页 + 模块页」；新增 `CloudHub` 导航页与 `cloudRoute` 路由解析，模块页保留「返回导航」并兼容旧 `?module=` 链接；清理旧导航 CSS。
-- **安全加固**：AI / BI / Dashboard 权限与数据范围裁剪、组织详情授权、自审批拦截、用户与角色提权防护、生产与物流库存闭环；新增 `security-hardening.test.js`。
+- **安全加固**：AI / BI / Dashboard 权限与数据范围裁剪、组织详情授权、自审批拦截、用户与角色提权防护、生产与物流库存闭环；组织发展云读接口按模块授权，普通员工读取返回 403；新增 `security-hardening.test.js`。
 - **测试与 CI**：共享依赖解析回退到 `server/node_modules`，共享数据库复用单体连接；Jest 测试库按 worker + 测试文件隔离；补充用户角色与部门管理测试，`users.router.js` 行覆盖率提升到 93.71%；修复依赖审计并升级 `react-router-dom` 到 7.18.8。
 - **文档**：README 精简并更新当前界面截图；`docs/cloud-architecture.md`、`docs/core-hr.md`、`docs/org-development.md` 同步新导航架构与测试数据。

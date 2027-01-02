@@ -1,6 +1,6 @@
 const express = require('express');
 const {
-  getDb, currentOrgId, uuidv4, today, parseJson, wrap, badRequest, canWrite,
+  getDb, currentOrgId, uuidv4, today, parseJson, wrap, badRequest, canWrite, canRead,
   logChange, getTemplate,
 } = require('./common');
 const { auditLog } = require('../../middleware/audit');
@@ -18,7 +18,7 @@ function uniqueCode(db, table, orgId, base) {
   return candidate;
 }
 
-router.get('/templates', wrap((req) => {
+router.get('/templates', canRead('templates'), wrap((req) => {
   const db = getDb();
   const orgId = currentOrgId(req);
   const { type = '', status = '', keyword = '' } = req.query;
@@ -69,7 +69,7 @@ router.delete('/templates/:id', canWrite, auditLog('org_dev', 'delete_org_templa
   return { message: '样板间模板已删除' };
 }));
 
-router.get('/templates/usage', wrap((req) => {
+router.get('/templates/usage', canRead('templates'), wrap((req) => {
   const db = getDb();
   const orgId = currentOrgId(req);
   const templates = db.prepare(`SELECT t.id, t.code, t.name, t.type, t.usage_count,
@@ -83,7 +83,7 @@ router.get('/templates/usage', wrap((req) => {
   return { templates, usages, total: templates.length };
 }));
 
-router.get('/templates/:id/history', wrap((req) => {
+router.get('/templates/:id/history', canRead('templates'), wrap((req) => {
   const db = getDb();
   const orgId = currentOrgId(req);
   const existing = getTemplate(db, req.params.id, orgId);

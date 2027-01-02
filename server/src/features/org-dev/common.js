@@ -34,7 +34,17 @@ function badRequest(message, status = 400) {
   return err;
 }
 
+const ORG_DEV_MODULE_KEYS = [
+  'overview', 'admin', 'project', 'team', 'headcount', 'positions',
+  'job_system', 'templates', 'matrix', 'insights', 'collaboration', 'workspace',
+];
+
 const canWrite = requireAnyPermission('system', 'org_dev');
+const canReadAny = requireAnyPermission('system', 'org_dev', ...ORG_DEV_MODULE_KEYS.map(key => `org_dev.${key}`));
+
+function canRead(moduleKey) {
+  return requireAnyPermission('system', 'org_dev', `org_dev.${moduleKey}`);
+}
 
 function logChange(db, { orgId, entityType, entityId, entityName, action, before, after, operatorId, comment, effectiveDate }) {
   const effective = effectiveDate || today();
@@ -159,6 +169,6 @@ function headcountUsage(db, orgId, year = currentYear()) {
 }
 
 module.exports = {
-  getDb, currentOrgId, uuidv4, today, currentYear, fmtDate, parseJson, wrap, badRequest, canWrite,
+  getDb, currentOrgId, uuidv4, today, currentYear, fmtDate, parseJson, wrap, badRequest, canWrite, canRead, canReadAny,
   logChange, getUnit, getPosition, getJobPosition, getPlan, getTemplate, buildUnitTree, headcountUsage,
 };

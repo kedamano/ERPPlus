@@ -1,6 +1,6 @@
 const express = require('express');
 const {
-  getDb, currentOrgId, uuidv4, today, parseJson, wrap, badRequest, canWrite,
+  getDb, currentOrgId, uuidv4, today, parseJson, wrap, badRequest, canWrite, canRead, canReadAny,
   logChange, getPosition, getJobPosition,
 } = require('./common');
 const { auditLog } = require('../../middleware/audit');
@@ -8,7 +8,7 @@ const { auditLog } = require('../../middleware/audit');
 const router = express.Router();
 
 // ===================== 职位体系 =====================
-router.get('/job-systems', wrap((req) => {
+router.get('/job-systems', canRead('job_system'), wrap((req) => {
   const db = getDb();
   const orgId = currentOrgId(req);
   const rows = db.prepare(`SELECT s.*, (SELECT COUNT(*) FROM job_positions j WHERE j.job_system_id = s.id) as positions_count
@@ -57,7 +57,7 @@ router.delete('/job-systems/:id', canWrite, auditLog('org_dev', 'delete_job_syst
 }));
 
 // ===================== 职位 =====================
-router.get('/job-positions', wrap((req) => {
+router.get('/job-positions', canReadAny, wrap((req) => {
   const db = getDb();
   const orgId = currentOrgId(req);
   const { job_system_id = '', status = '', keyword = '' } = req.query;
@@ -133,7 +133,7 @@ router.delete('/job-positions/:id', canWrite, auditLog('org_dev', 'delete_job_po
   return { message: '职位已删除' };
 }));
 
-router.get('/job-positions/:id/history', wrap((req) => {
+router.get('/job-positions/:id/history', canRead('job_system'), wrap((req) => {
   const db = getDb();
   const orgId = currentOrgId(req);
   const existing = getJobPosition(db, req.params.id, orgId);
@@ -143,7 +143,7 @@ router.get('/job-positions/:id/history', wrap((req) => {
 }));
 
 // ===================== 标准岗位 =====================
-router.get('/standard-positions', wrap((req) => {
+router.get('/standard-positions', canRead('job_system'), wrap((req) => {
   const db = getDb();
   const orgId = currentOrgId(req);
   const { category = '', status = '', keyword = '' } = req.query;
@@ -191,7 +191,7 @@ router.delete('/standard-positions/:id', canWrite, auditLog('org_dev', 'delete_s
 }));
 
 // ===================== 岗位 =====================
-router.get('/positions', wrap((req) => {
+router.get('/positions', canReadAny, wrap((req) => {
   const db = getDb();
   const orgId = currentOrgId(req);
   const { org_unit_id = '', job_position_id = '', status = '', keyword = '' } = req.query;
@@ -211,7 +211,7 @@ router.get('/positions', wrap((req) => {
   return { data: rows, total: rows.length };
 }));
 
-router.get('/positions/reporting-tree', wrap((req) => {
+router.get('/positions/reporting-tree', canRead('positions'), wrap((req) => {
   const db = getDb();
   const orgId = currentOrgId(req);
   const rows = db.prepare(`SELECT p.*, u.name as org_unit_name, j.name as job_position_name, j.level as job_level,
@@ -298,7 +298,7 @@ router.delete('/positions/:id', canWrite, auditLog('org_dev', 'delete_position',
   return { message: '岗位已删除' };
 }));
 
-router.get('/positions/:id/history', wrap((req) => {
+router.get('/positions/:id/history', canRead('positions'), wrap((req) => {
   const db = getDb();
   const orgId = currentOrgId(req);
   const existing = getPosition(db, req.params.id, orgId);

@@ -55,10 +55,45 @@ describe('组织发展云', () => {
       expect(res.status).toBe(401);
     });
 
-    it('普通员工可读取组织洞察但不能写入', async () => {
+    it('普通员工不能读取或写入组织发展数据', async () => {
       const read = await request(app).get('/api/org-dev/insights').set(auth(salesToken));
-      expect(read.status).toBe(200);
+      expect(read.status).toBe(403);
       const write = await request(app).post('/api/org-dev/units').set(auth(salesToken)).send({ code: uniq('DENY'), name: '越权组织' });
+      expect(write.status).toBe(403);
+    });
+
+    it('仅授权单个模块时只能读取对应模块数据', async () => {
+      const roleRes = await request(app).post('/api/users/roles').set(auth(adminToken)).send({
+        name: uniq('org-dev-overview-role'),
+        description: '仅组织架构只读',
+        permissions: ['org_dev.overview'],
+        menus: ['org_dev'],
+        data_scope: 'all',
+        fields: {},
+      });
+      expect(roleRes.status).toBe(200);
+      const username = uniq('orgview').replace(/[^a-zA-Z0-9_]/g, '_');
+      const userRes = await request(app).post('/api/users').set(auth(adminToken)).send({
+        username,
+        full_name: '组织架构只读用户',
+        email: `${username}@example.com`,
+        password: 'TestPassword123',
+        role_ids: [roleRes.body.id],
+      });
+      expect(userRes.status).toBe(200);
+      const loginRes = await request(app).post('/api/auth/login').send({ username, password: 'TestPassword123' });
+      expect(loginRes.status).toBe(200);
+      const token = loginRes.body.token;
+
+      const chart = await request(app).get('/api/org-dev/org-chart').set(auth(token));
+      expect(chart.status).toBe(200);
+      const units = await request(app).get('/api/org-dev/units').set(auth(token));
+      expect(units.status).toBe(200);
+      const headcount = await request(app).get('/api/org-dev/headcount/plans').set(auth(token));
+      expect(headcount.status).toBe(403);
+      const workspace = await request(app).get('/api/org-dev/workspace/hrbp').set(auth(token));
+      expect(workspace.status).toBe(403);
+      const write = await request(app).post('/api/org-dev/units').set(auth(token)).send({ code: uniq('DENY'), name: '越权组织' });
       expect(write.status).toBe(403);
     });
 

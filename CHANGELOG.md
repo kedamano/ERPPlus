@@ -11,7 +11,7 @@
 
 ### Fixed
 
-- **权限与数据隔离加固**：AI / BI / Dashboard 权限与数据范围裁剪、组织详情授权、自审批拦截、用户与角色提权防护、生产与物流库存闭环；新增 `security-hardening.test.js`。
+- **权限与数据隔离加固**：AI / BI / Dashboard 权限与数据范围裁剪、组织详情授权、自审批拦截、用户与角色提权防护、生产与物流库存闭环；组织发展云读接口按 `org_dev.<module>` 授权，普通员工读取返回 403；新增 `security-hardening.test.js`。
 - **CI 修复**：共享依赖解析回退到 `server/node_modules`，共享数据库复用单体连接；Jest 测试库按 worker + 测试文件隔离；补充用户角色与部门管理测试，`users.router.js` 行覆盖率提升到 93.71%；修复依赖审计并升级 `react-router-dom` 到 7.18.8。
 
 ### Added

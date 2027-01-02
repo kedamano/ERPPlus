@@ -1,13 +1,13 @@
 const express = require('express');
 const {
-  getDb, currentOrgId, uuidv4, currentYear, parseJson, wrap, badRequest, canWrite,
+  getDb, currentOrgId, uuidv4, currentYear, parseJson, wrap, badRequest, canWrite, canRead,
   logChange, getPlan, headcountUsage,
 } = require('./common');
 const { auditLog } = require('../../middleware/audit');
 
 const router = express.Router();
 
-router.get('/headcount/plans', wrap((req) => {
+router.get('/headcount/plans', canRead('headcount'), wrap((req) => {
   const db = getDb();
   const orgId = currentOrgId(req);
   const year = Number(req.query.year) || currentYear();
@@ -80,7 +80,7 @@ router.post('/headcount/plans/:id/approve', canWrite, auditLog('org_dev', 'appro
   return { message: '编制计划已审批', status: 'approved' };
 }));
 
-router.get('/headcount/plans/:id/history', wrap((req) => {
+router.get('/headcount/plans/:id/history', canRead('headcount'), wrap((req) => {
   const db = getDb();
   const orgId = currentOrgId(req);
   const existing = getPlan(db, req.params.id, orgId);
@@ -89,14 +89,14 @@ router.get('/headcount/plans/:id/history', wrap((req) => {
   return { data: rows.map(r => ({ ...r, before: parseJson(r.before_json, null), after: parseJson(r.after_json, null) })), total: rows.length };
 }));
 
-router.get('/headcount/usage', wrap((req) => {
+router.get('/headcount/usage', canRead('headcount'), wrap((req) => {
   const db = getDb();
   const orgId = currentOrgId(req);
   const year = Number(req.query.year) || currentYear();
   return headcountUsage(db, orgId, year);
 }));
 
-router.get('/headcount/rules', wrap((req) => {
+router.get('/headcount/rules', canRead('headcount'), wrap((req) => {
   const db = getDb();
   const orgId = currentOrgId(req);
   const { rule_type = '', enabled = '' } = req.query;
@@ -143,7 +143,7 @@ router.delete('/headcount/rules/:id', canWrite, auditLog('org_dev', 'delete_head
   return { message: '编制规则已删除' };
 }));
 
-router.get('/headcount/overview', wrap((req) => {
+router.get('/headcount/overview', canRead('headcount'), wrap((req) => {
   const db = getDb();
   const orgId = currentOrgId(req);
   const year = Number(req.query.year) || currentYear();

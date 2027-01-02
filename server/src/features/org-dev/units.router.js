@@ -1,6 +1,6 @@
 const express = require('express');
 const {
-  getDb, currentOrgId, uuidv4, today, currentYear, parseJson, wrap, badRequest, canWrite,
+  getDb, currentOrgId, uuidv4, today, currentYear, parseJson, wrap, badRequest, canWrite, canRead, canReadAny,
   logChange, getUnit, buildUnitTree, headcountUsage,
 } = require('./common');
 const { auditLog } = require('../../middleware/audit');
@@ -86,7 +86,7 @@ function unitQuery(db, req) {
   return enrichUnits(db, currentOrgId(req), rows);
 }
 
-router.get('/units', wrap((req) => {
+router.get('/units', canReadAny, wrap((req) => {
   const db = getDb();
   const rows = unitQuery(db, req);
   if (req.query.tree === '1' || req.query.tree === 'true') {
@@ -95,13 +95,13 @@ router.get('/units', wrap((req) => {
   return { data: rows, total: rows.length };
 }));
 
-router.get('/units/tree', wrap((req) => {
+router.get('/units/tree', canReadAny, wrap((req) => {
   const db = getDb();
   const rows = unitQuery(db, req);
   return { data: buildUnitTree(rows), total: rows.length };
 }));
 
-router.get('/units/:id', wrap((req) => {
+router.get('/units/:id', canReadAny, wrap((req) => {
   const db = getDb();
   const orgId = currentOrgId(req);
   const unit = getUnit(db, req.params.id, orgId);
@@ -222,7 +222,7 @@ router.delete('/units/:id', canWrite, auditLog('org_dev', 'delete_org_unit', { g
   return { message: '组织已删除' };
 }));
 
-router.get('/units/:id/history', wrap((req) => {
+router.get('/units/:id/history', canReadAny, wrap((req) => {
   const db = getDb();
   const orgId = currentOrgId(req);
   const unit = getUnit(db, req.params.id, orgId);
@@ -231,7 +231,7 @@ router.get('/units/:id/history', wrap((req) => {
   return { data: rows.map(r => ({ ...r, before: parseJson(r.before_json, null), after: parseJson(r.after_json, null) })), total: rows.length };
 }));
 
-router.get('/units/:id/org-chart', wrap((req) => {
+router.get('/units/:id/org-chart', canRead('overview'), wrap((req) => {
   const db = getDb();
   const orgId = currentOrgId(req);
   const root = getUnit(db, req.params.id, orgId);
@@ -245,7 +245,7 @@ router.get('/units/:id/org-chart', wrap((req) => {
   return { ...rootNode, positions };
 }));
 
-router.get('/org-chart', wrap((req) => {
+router.get('/org-chart', canRead('overview'), wrap((req) => {
   const db = getDb();
   const orgId = currentOrgId(req);
   const rows = unitQuery(db, req);
@@ -260,7 +260,7 @@ router.get('/org-chart', wrap((req) => {
   return { data: attach(tree), total: rows.length };
 }));
 
-router.get('/history', wrap((req) => {
+router.get('/history', canRead('overview'), wrap((req) => {
   const db = getDb();
   const orgId = currentOrgId(req);
   const { entity_type = '', entity_id = '', action = '', limit = '100' } = req.query;

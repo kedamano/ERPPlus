@@ -1,6 +1,6 @@
 const express = require('express');
 const {
-  getDb, currentOrgId, uuidv4, today, currentYear, wrap, badRequest, canWrite,
+  getDb, currentOrgId, uuidv4, today, currentYear, wrap, badRequest, canWrite, canRead,
   logChange, headcountUsage,
 } = require('./common');
 const { auditLog } = require('../../middleware/audit');
@@ -40,7 +40,7 @@ function clearOtherPrimary(db, orgId, userId, keepId) {
 }
 
 // ===================== 任职（多组织单元任职） =====================
-router.get('/matrix/assignments', wrap((req) => {
+router.get('/matrix/assignments', canRead('matrix'), wrap((req) => {
   const db = getDb();
   const orgId = currentOrgId(req);
   const { user_id = '', org_unit_id = '', assignment_type = '', status = '', is_primary = '', keyword = '' } = req.query;
@@ -145,7 +145,7 @@ router.delete('/matrix/assignments/:id', canWrite, auditLog('org_dev', 'delete_m
 }));
 
 // ===================== 矩阵汇报关系 =====================
-router.get('/matrix/relations', wrap((req) => {
+router.get('/matrix/relations', canRead('matrix'), wrap((req) => {
   const db = getDb();
   const orgId = currentOrgId(req);
   const { user_id = '', manager_user_id = '', relation_type = '', status = '' } = req.query;
@@ -216,7 +216,7 @@ router.delete('/matrix/relations/:id', canWrite, auditLog('org_dev', 'delete_mat
 }));
 
 // ===================== 矩阵总览 / 冲突 / 图谱 =====================
-router.get('/matrix/overview', wrap((req) => {
+router.get('/matrix/overview', canRead('matrix'), wrap((req) => {
   const db = getDb();
   const orgId = currentOrgId(req);
   const userId = req.query.user_id || '';
@@ -252,7 +252,7 @@ router.get('/matrix/overview', wrap((req) => {
   return { data, total: data.length };
 }));
 
-router.get('/matrix/conflicts', wrap((req) => {
+router.get('/matrix/conflicts', canRead('matrix'), wrap((req) => {
   const db = getDb();
   const orgId = currentOrgId(req);
   const assignments = db.prepare(`SELECT a.*, us.full_name as user_name, u.name as org_unit_name
@@ -323,7 +323,7 @@ router.get('/matrix/conflicts', wrap((req) => {
   return { data: conflicts, total: conflicts.length, summary, by_severity: { high: conflicts.filter(c => c.severity === 'high').length, medium: conflicts.filter(c => c.severity === 'medium').length } };
 }));
 
-router.get('/matrix/graph', wrap((req) => {
+router.get('/matrix/graph', canRead('matrix'), wrap((req) => {
   const db = getDb();
   const orgId = currentOrgId(req);
   const users = db.prepare('SELECT id, full_name, username FROM users').all();

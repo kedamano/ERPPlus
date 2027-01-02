@@ -1,6 +1,6 @@
 const express = require('express');
 const {
-  getDb, currentOrgId, currentYear, parseJson, wrap, headcountUsage,
+  getDb, currentOrgId, currentYear, parseJson, wrap, headcountUsage, canRead, canReadAny,
 } = require('./common');
 
 const router = express.Router();
@@ -145,21 +145,21 @@ function computeMetrics(db, orgId, year = currentYear()) {
   };
 }
 
-router.get('/insights', wrap((req) => {
+router.get('/insights', canReadAny, wrap((req) => {
   const db = getDb();
   const orgId = currentOrgId(req);
   const year = Number(req.query.year) || currentYear();
   return computeMetrics(db, orgId, year);
 }));
 
-router.get('/overview', wrap((req) => {
+router.get('/overview', canReadAny, wrap((req) => {
   const db = getDb();
   const orgId = currentOrgId(req);
   const year = Number(req.query.year) || currentYear();
   return computeMetrics(db, orgId, year);
 }));
 
-router.get('/search', wrap((req) => {
+router.get('/search', canRead('workspace'), wrap((req) => {
   const db = getDb();
   const orgId = currentOrgId(req);
   const q = String(req.query.q || '').trim();
@@ -179,7 +179,7 @@ router.get('/search', wrap((req) => {
   return { query: q, groups, total };
 }));
 
-router.get('/workspace/hrbp', wrap((req) => {
+router.get('/workspace/hrbp', canRead('workspace'), wrap((req) => {
   const db = getDb();
   const orgId = currentOrgId(req);
   const year = Number(req.query.year) || currentYear();
@@ -212,7 +212,7 @@ router.get('/workspace/hrbp', wrap((req) => {
   };
 }));
 
-router.get('/workspace/manager', wrap((req) => {
+router.get('/workspace/manager', canRead('workspace'), wrap((req) => {
   const db = getDb();
   const orgId = currentOrgId(req);
   const userId = req.user.id;
@@ -264,7 +264,7 @@ router.get('/workspace/manager', wrap((req) => {
   };
 }));
 
-router.get('/collaboration', wrap((req) => {
+router.get('/collaboration', canRead('collaboration'), wrap((req) => {
   const db = getDb();
   const count = (sql) => db.prepare(sql).get()?.cnt || 0;
   const modules = [
@@ -280,7 +280,7 @@ router.get('/collaboration', wrap((req) => {
   return { modules, total: modules.length, linked_modules: ['hr', 'projects', 'finance'] };
 }));
 
-router.get('/services', wrap(() => {
+router.get('/services', canRead('collaboration'), wrap(() => {
   const dataServices = [
     { key: 'admin_org', name: '行政组织服务', method: 'GET', endpoint: '/api/org-dev/units?unit_type=admin', description: '查询行政组织树、层级与负责人' },
     { key: 'position', name: '岗位服务', method: 'GET', endpoint: '/api/org-dev/positions', description: '查询岗位、汇报关系与在岗人数' },
@@ -296,7 +296,7 @@ router.get('/services', wrap(() => {
   return { data_services: dataServices, external_services: externalServices, total: dataServices.length + externalServices.length };
 }));
 
-router.get('/external/benchmarks', wrap((req) => {
+router.get('/external/benchmarks', canRead('insights'), wrap((req) => {
   const db = getDb();
   const orgId = currentOrgId(req);
   const metrics = computeMetrics(db, orgId, Number(req.query.year) || currentYear());
@@ -320,7 +320,7 @@ router.get('/external/benchmarks', wrap((req) => {
   return { industry, metrics: { span_of_control: metrics.matrix.avg_span_of_control, org_depth: metrics.org_depth, headcount_utilization: metrics.headcount.utilization, matrix_ratio: metrics.matrix.matrix_ratio, manager_ratio: metrics.matrix.manager_ratio }, rows, summary: { above, within: rows.length - above, total: rows.length, score: Math.round((above / rows.length) * 100) } };
 }));
 
-router.get('/external/diagnostics', wrap((req) => {
+router.get('/external/diagnostics', canRead('insights'), wrap((req) => {
   const db = getDb();
   const orgId = currentOrgId(req);
   const metrics = computeMetrics(db, orgId, Number(req.query.year) || currentYear());

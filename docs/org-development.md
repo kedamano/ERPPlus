@@ -88,7 +88,7 @@
 
 ## 三、权限与多组织隔离
 
-- **读接口**：登录即可访问，按 `X-Org-Id` 组织上下文过滤（兼容既有集成；后续可收紧到 `org_dev`）。
+- **读接口**：要求 `system`、`org_dev` 或对应 `org_dev.<module>`；跨模块共享的 `/units`、`/positions`、`/job-positions`、`/insights` 允许任一 `org_dev.*` 读取；普通员工返回 403。
 - **写接口**：要求 `system` 或 `org_dev` 权限（`requireAnyPermission('system', 'org_dev')`）；普通员工写入返回 403。
 - **组织隔离**：组织单元、编制计划、任职、汇报关系、模板、变更历史均带 `org_id`；总部与华东分公司各自维护自己的组织发展数据。
 - **分片键**：`org_change_logs` 写入 `shard_key = org_id:YYYY-MM`，并建 `(org_id, shard_key, created_at)` 索引；旧库幂等补列并回填。
